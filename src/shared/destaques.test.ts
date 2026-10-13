@@ -3,6 +3,7 @@ import { configuracoesSchema, resolverConfiguracao } from './configuracoes';
 import {
   descreverRegra,
   destaqueDaNota,
+  REGRA_AGENDADA_HOJE,
   REGRAS_DESTAQUE_PADRAO,
   type RegraDestaque,
 } from './destaques';
@@ -53,6 +54,24 @@ describe('destaques globais', () => {
     expect(descreverRegra(regra({ status: 'em-transferencia', diasMaisQue: 5 }))).toBe(
       'Em Transferência, entrada há mais de 5 dias',
     );
+  });
+
+  it('em transferência agendada para hoje', () => {
+    const regras = [REGRA_AGENDADA_HOJE];
+    const nota = { status: 'em-transferencia' as const, tipo: 'avaria' as const, dias: 3 };
+    expect(destaqueDaNota(regras, { ...nota, agendadaHoje: true })?.cor).toBe('azul');
+    expect(destaqueDaNota(regras, { ...nota, agendadaHoje: false })).toBeNull();
+    expect(destaqueDaNota(regras, nota)).toBeNull();
+    expect(descreverRegra(REGRA_AGENDADA_HOJE)).toBe('Em Transferência agendada para hoje');
+    // Regras gravadas antes (sem o campo) continuam valendo como eram.
+    const antiga = configuracoesSchema.destaques.parse({
+      regras: [{ status: 'em-transferencia', diasMaisQue: 0, cor: 'verde' }],
+    });
+    expect(antiga.regras[0].agendadaHoje).toBeUndefined();
+    expect(destaqueDaNota(antiga.regras, nota)?.cor).toBe('verde');
+    expect(
+      configuracoesSchema.destaques.parse({ regras: [REGRA_AGENDADA_HOJE] }).regras[0],
+    ).toEqual(REGRA_AGENDADA_HOJE);
   });
 
   it('tem o padrão do protótipo e limita as regras', () => {

@@ -35,6 +35,12 @@ export const regraDestaqueSchema = z.object({
     .min(0, 'Os dias vão de 0 a 999.')
     .max(999, 'Os dias vão de 0 a 999.'),
   cor: z.enum(CORES_DESTAQUE, { error: 'Escolha a cor da regra.' }),
+  /**
+   * "Em Transferência agendada para hoje" (Fase 2): a nota está numa transferência ainda não
+   * entregue com o agendamento de hoje (Brasília). Ligada, os dias não contam. Ausente nas
+   * regras gravadas antes da Fase 2 (vale como desligada).
+   */
+  agendadaHoje: z.boolean().optional(),
 });
 
 export type RegraDestaque = z.output<typeof regraDestaqueSchema>;
@@ -52,16 +58,34 @@ export const destaquesSchema = z.object({
     .default(REGRAS_DESTAQUE_PADRAO),
 });
 
-/** Nota como a lista a mostra: status, tipo e dias desde a entrada. */
-export type NotaParaDestaque = { status: StatusNota; tipo: TipoNota; dias: number };
+/**
+ * Nota como a lista a mostra: status, tipo, dias desde a entrada e, se estiver numa transferência
+ * em andamento, se ela está agendada para hoje.
+ */
+export type NotaParaDestaque = {
+  status: StatusNota;
+  tipo: TipoNota;
+  dias: number;
+  agendadaHoje?: boolean;
+};
+
+/** Regra pronta "Em Transferência agendada para hoje" (para o Painel Admin oferecer). */
+export const REGRA_AGENDADA_HOJE: RegraDestaque = {
+  ativa: true,
+  status: 'em-transferencia',
+  tipo: null,
+  diasMaisQue: 0,
+  cor: 'azul',
+  agendadaHoje: true,
+};
 
 /** A regra vale para a nota (só olha as condições; ativa ou não, quem decide é quem chama). */
 export function regraBate(regra: RegraDestaque, nota: NotaParaDestaque): boolean {
-  return (
-    regra.status === nota.status &&
-    (regra.tipo === null || regra.tipo === nota.tipo) &&
-    (regra.diasMaisQue === 0 || nota.dias > regra.diasMaisQue)
-  );
+  if (regra.status !== nota.status || (regra.tipo !== null && regra.tipo !== nota.tipo)) {
+    return false;
+  }
+  if (regra.agendadaHoje) return Boolean(nota.agendadaHoje);
+  return regra.diasMaisQue === 0 || nota.dias > regra.diasMaisQue;
 }
 
 /** A primeira regra ativa que bate com a nota, ou nada. */
@@ -73,8 +97,11 @@ export function destaqueDaNota(
 }
 
 /** "Pendente de avaria parada há mais de 30 dias". */
-export function descreverRegra(regra: Pick<RegraDestaque, 'status' | 'tipo' | 'diasMaisQue'>) {
+export function descreverRegra(
+  regra: Pick<RegraDestaque, 'status' | 'tipo' | 'diasMaisQue' | 'agendadaHoje'>,
+) {
   const tipo = regra.tipo ? ` de ${ROTULOS_TIPO_NOTA[regra.tipo].toLowerCase()}` : '';
+  if (regra.agendadaHoje) return `${ROTULOS_STATUS_NOTA[regra.status]}${tipo} agendada para hoje`;
   const dias =
     regra.diasMaisQue > 0
       ? ` há mais de ${regra.diasMaisQue} ${regra.diasMaisQue === 1 ? 'dia' : 'dias'}`
