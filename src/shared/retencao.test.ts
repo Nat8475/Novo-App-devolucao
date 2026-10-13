@@ -54,6 +54,7 @@ describe('configuração de retenção', () => {
       acessos: { quantidade: 12, unidade: 'meses' },
       lixeira: { quantidade: 30, unidade: 'dias' },
       arquivosNaoLancadosDias: 2,
+      xmlsNaoLancadosDias: 2,
     });
   });
 

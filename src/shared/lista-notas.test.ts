@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   COLUNAS_NOTAS,
+  descreverMovimento,
   diasDesde,
+  explicarAlternativas,
   explicarSemResultado,
   filtrosNotasSchema,
   lerColunas,
   prazoDaNota,
+  rotuloVerTipo,
 } from './lista-notas';
 
 describe('lista de notas', () => {
@@ -71,5 +74,37 @@ describe('lista de notas', () => {
     expect(explicarSemResultado({ ...base, aba: 'paradas', fornecedorId: 9 })).toBe(
       'O fornecedor escolhido não tem NFD parada além do prazo.',
     );
+  });
+});
+
+describe('lista vazia: o que os filtros escondem', () => {
+  it('explica as notas de outro tipo e de outros status', () => {
+    expect(
+      explicarAlternativas(
+        { tipo: 'rejeicao' },
+        { porTipo: [{ tipo: 'avaria', quantidade: 2 }], emOutrosStatus: 1 },
+      ),
+    ).toBe('Há 2 notas de avaria com os mesmos filtros e 1 nota de rejeição em outros status.');
+    expect(explicarAlternativas({}, { porTipo: [], emOutrosStatus: 3 })).toBe(
+      'Há 3 notas em outros status.',
+    );
+    expect(explicarAlternativas({}, { porTipo: [], emOutrosStatus: 0 })).toBe('');
+    expect(explicarAlternativas({}, null)).toBe('');
+  });
+
+  it('nomeia o botão da sugestão', () => {
+    expect(rotuloVerTipo({ tipo: 'avaria', quantidade: 2 })).toBe('Ver as 2 avarias');
+    expect(rotuloVerTipo({ tipo: 'rejeicao', quantidade: 5 })).toBe('Ver as 5 rejeições');
+    expect(rotuloVerTipo({ tipo: 'falta', quantidade: 1 })).toBe('Ver a falta');
+  });
+
+  it('descreve a última movimentação', () => {
+    const agora = Date.UTC(2026, 9, 13, 15);
+    expect(descreverMovimento('devolvido', agora - 3_600_000, agora)).toBe('devolvida hoje');
+    expect(descreverMovimento('devolvido', agora - 86_400_000, agora)).toBe('devolvida ontem');
+    expect(descreverMovimento('arquivada', Date.UTC(2026, 9, 9, 15), agora)).toBe(
+      'arquivada em 09/10',
+    );
+    expect(descreverMovimento('em-transferencia', agora, agora)).toBe('em transferência');
   });
 });

@@ -165,3 +165,11 @@ export const lancamentoManualSchema = notaDoLancamentoSchema
 
 export type DadosLancamentoManual = z.output<typeof lancamentoManualSchema>;
 export type FormLancamentoManual = z.input<typeof lancamentoManualSchema>;
+
+/** Fotos tiradas depois do lançamento (decisão do usuário, 13/10/2026): ids de `POST /api/arquivos`. */
+export const adicionarFotosSchema = z.object({
+  fotos: z
+    .array(z.number().int().positive())
+    .min(1, 'Escolha pelo menos uma foto.')
+    .max(50, 'Envie no máximo 50 fotos de cada vez.'),
+});

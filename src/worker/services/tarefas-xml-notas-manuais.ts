@@ -1,14 +1,12 @@
 import { and, asc, eq, gte, isNotNull, isNull, notExists } from 'drizzle-orm';
 import type { Db } from '../db/cliente';
+import { lerConfiguracao } from '../db/configuracoes';
 import { consultasMeuDanfe, notas, xmlsNotas } from '../db/schema';
 import { lerNotaPorChave } from './leitura-notas';
 import { prepararMeuDanfe, type ClienteMeuDanfe } from './meu-danfe';
 
 /** Notas consultadas por execução (requisitos §4: até 2 requisições por segundo). */
 export const LOTE_XML_MANUAIS = 5;
-
-/** Até quantos dias depois do lançamento a tarefa ainda tenta buscar o XML. */
-export const DIAS_TENTANDO_XML = 30;
 
 /** A mesma chave é tentada no máximo uma vez a cada 20 horas (uma vez por dia). */
 const INTERVALO_TENTATIVAS = 20 * 3_600_000;
@@ -44,6 +42,8 @@ export async function buscarXmlsNotasManuais(
     cliente = meuDanfe.cliente;
   }
 
+  // Até quantos dias depois do lançamento a tarefa ainda tenta buscar o XML.
+  const { diasBuscandoXmlManual } = await lerConfiguracao(db, 'meuDanfe');
   const pendentes = await db
     .select({ id: notas.id, chave: notas.chave })
     .from(notas)
@@ -52,7 +52,7 @@ export async function buscarXmlsNotasManuais(
         eq(notas.manual, true),
         isNotNull(notas.chave),
         isNull(notas.xmlConferidoEm),
-        gte(notas.criadoEm, new Date(agora - DIAS_TENTANDO_XML * 86_400_000)),
+        gte(notas.criadoEm, new Date(agora - diasBuscandoXmlManual * 86_400_000)),
         notExists(
           db
             .select({ chave: xmlsNotas.chave })

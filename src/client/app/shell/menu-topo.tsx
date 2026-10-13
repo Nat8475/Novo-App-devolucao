@@ -7,6 +7,7 @@ import {
   DropdownMenuTrigger,
 } from '@/client/components/ui/dropdown-menu';
 import type { UsuarioLogado } from '@/client/features/acesso/usar-sessao';
+import { MenuFavoritos } from '@/client/features/visoes/visoes-favoritas';
 import { cn } from '@/client/lib/utils';
 import { gruposVisiveis } from './itens-visiveis';
 import { MenuUsuario } from './menu-usuario';
@@ -47,6 +48,11 @@ export function MenuTopo({
       />
 
       <nav aria-label="Menu principal" className="flex min-w-0 items-center gap-1">
+        <MenuFavoritos
+          permissoes={usuario.permissoes}
+          visaoNotas={usuario.preferencias.visaoNotas}
+          variante="topo"
+        />
         {aMostra.map(({ titulo, caminho, icone: Icone }) => (
           <NavLink
             key={caminho}

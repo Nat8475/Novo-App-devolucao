@@ -7,7 +7,11 @@ import { executarTarefasAgendadas, tarefasDoMomento } from './tarefas-agendadas'
 import { apagarArquivosNaoLancados } from './tarefas-arquivos-nao-lancados';
 import { apagarAcessosVencidos } from './tarefas-retencao-acessos';
 import { apagarFotosVencidas } from './tarefas-retencao-fotos';
-import { apagarXmlsVencidos, MENSAGEM_XML_APAGADO } from './tarefas-retencao-xmls';
+import {
+  apagarXmlsNaoLancados,
+  apagarXmlsVencidos,
+  MENSAGEM_XML_APAGADO,
+} from './tarefas-retencao-xmls';
 import { buscarXmlsNotasManuais } from './tarefas-xml-notas-manuais';
 
 let amb: Awaited<ReturnType<typeof criarAmbienteTeste>>;
@@ -405,9 +409,12 @@ describe('XML das notas manuais', () => {
     expect(
       await buscarXmlsNotasManuais(db, amb.env, { ...opcoes, agora: Date.now() + DIA }),
     ).toEqual({ consultadas: 1, encontradas: 0 });
-    // Depois de 30 dias do lançamento, desiste (o usuário ainda pode completar pela nota).
     expect(
-      await buscarXmlsNotasManuais(db, amb.env, { ...opcoes, agora: Date.now() + 31 * DIA }),
+      await buscarXmlsNotasManuais(db, amb.env, { ...opcoes, agora: Date.now() + 9 * DIA }),
+    ).toEqual({ consultadas: 1, encontradas: 0 });
+    // Depois de 10 dias do lançamento (padrão), desiste; o usuário ainda pode completar pela nota.
+    expect(
+      await buscarXmlsNotasManuais(db, amb.env, { ...opcoes, agora: Date.now() + 11 * DIA }),
     ).toEqual({ consultadas: 0, encontradas: 0 });
   });
 
@@ -417,6 +424,37 @@ describe('XML das notas manuais', () => {
       consultadas: 0,
       encontradas: 0,
     });
+  });
+});
+
+describe('XMLs de notas não lançadas', () => {
+  it('apagam depois de 2 dias; os das notas lançadas ficam', async () => {
+    await post('/api/leitura/chave', { chave: CHAVE_FALTA });
+    await post('/api/leitura/chave', { chave: CHAVE_AVARIA });
+    await post('/api/lancamentos', { notas: [{ chave: CHAVE_AVARIA }] });
+    const db = criarDb(amb.db);
+
+    expect(await apagarXmlsNaoLancados(db, Date.now() + 1 * DIA)).toEqual({ apagados: 0 });
+    const previa = await amb.requisitar('/api/retencao/previa');
+    expect(await previa.json()).toMatchObject({ xmlsNaoLancados: { quantidade: 0 } });
+
+    expect(await apagarXmlsNaoLancados(db, Date.now() + 3 * DIA)).toEqual({ apagados: 1 });
+    const { results } = await amb.db.prepare('select chave from xmls_notas').all();
+    expect(results.map((r) => r.chave)).toEqual([CHAVE_AVARIA]);
+    expect(await auditoria('retencao.xmls-nao-lancados-apagados')).toEqual([
+      { usuario_nome: 'Tarefa agendada', depois: { xmls: 1, dias: 2 } },
+    ]);
+  });
+
+  it('respeita os dias configurados', async () => {
+    await amb.requisitar('/api/configuracoes/retencao', {
+      method: 'PUT',
+      json: { xmlsNaoLancadosDias: 10 },
+    });
+    await post('/api/leitura/chave', { chave: CHAVE_FALTA });
+    const db = criarDb(amb.db);
+    expect(await apagarXmlsNaoLancados(db, Date.now() + 3 * DIA)).toEqual({ apagados: 0 });
+    expect(await apagarXmlsNaoLancados(db, Date.now() + 11 * DIA)).toEqual({ apagados: 1 });
   });
 });
 
@@ -430,6 +468,7 @@ describe('tarefas agendadas', () => {
       'retenção dos XMLs',
       'retenção dos registros de acesso',
       'arquivos não lançados',
+      'XMLs não lançados',
       'XML das notas manuais',
     ]);
   });
@@ -453,6 +492,6 @@ describe('tarefas agendadas', () => {
 
   it('roda as tarefas da hora da limpeza sem erro', async () => {
     const resultado = await executarTarefasAgendadas(amb.env, Date.UTC(2026, 9, 13, 6, 0));
-    expect(Object.values(resultado)).toEqual(['ok', 'ok', 'ok', 'ok', 'ok', 'ok']);
+    expect(Object.values(resultado)).toEqual(['ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok']);
   });
 });

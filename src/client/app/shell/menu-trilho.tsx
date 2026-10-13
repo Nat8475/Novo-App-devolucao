@@ -1,4 +1,5 @@
 import { NavLink } from 'react-router';
+import { MenuFavoritos } from '@/client/features/visoes/visoes-favoritas';
 import type { UsuarioLogado } from '@/client/features/acesso/usar-sessao';
 import { cn } from '@/client/lib/utils';
 import { gruposVisiveis } from './itens-visiveis';
@@ -25,6 +26,11 @@ export function MenuTrilho({ usuario, className }: { usuario: UsuarioLogado; cla
         aria-label="Menu principal"
         className="flex min-h-0 w-full flex-1 flex-col items-center gap-1.5 overflow-y-auto"
       >
+        <MenuFavoritos
+          permissoes={usuario.permissoes}
+          visaoNotas={usuario.preferencias.visaoNotas}
+          variante="trilho"
+        />
         {itens.map(({ titulo, tituloCurto, caminho, icone: Icone }) => (
           <NavLink
             key={caminho}

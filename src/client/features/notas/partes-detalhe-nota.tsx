@@ -16,6 +16,7 @@ import { Carregando, Esqueleto } from '@/client/components/carregando';
 import { EstadoVazio } from '@/client/components/estado-vazio';
 import { ErroApi } from '@/client/lib/api';
 import { cn } from '@/client/lib/utils';
+import { AdicionarFotos } from './adicionar-fotos';
 import { dataCurta } from './datas-nota';
 import { rotuloNota } from './rotulo-nota';
 import type { DetalheDaNota } from './usar-notas';
@@ -88,44 +89,48 @@ export function Anexos({
   fotos: DetalheDaNota['anexos'];
   comunicados: DetalheDaNota['anexos'];
 }) {
-  if (!nota.anexos.length && !nota.temXml) {
-    return (
-      <EstadoVazio tamanho="bloco" icone={Paperclip} titulo="Nenhum anexo">
-        {nota.tipo === 'falta'
-          ? 'Esta nota não tem XML nem comunicado guardados. A falta não precisa de foto.'
-          : 'Esta nota não tem fotos, XML nem comunicado guardados.'}
-      </EstadoVazio>
-    );
-  }
+  // "Adicionar fotos" fica sempre no mesmo lugar: a aba vazia vira aba com fotos sem recriar o
+  // botão (e sem perder o aviso "Foto adicionada.").
+  const vazia = !nota.anexos.length && !nota.temXml;
   return (
     <div className="flex flex-col gap-5">
+      <AdicionarFotos nota={nota} />
+      {vazia && (
+        <EstadoVazio tamanho="bloco" icone={Paperclip} titulo="Nenhum anexo">
+          {nota.tipo === 'falta'
+            ? 'Esta nota não tem XML nem comunicado guardados. A falta não precisa de foto.'
+            : 'Esta nota não tem fotos, XML nem comunicado guardados.'}
+        </EstadoVazio>
+      )}
       {fotos.length > 0 && (
         <section>
           <h3 className="t-label mb-2">Fotos ({fotos.length})</h3>
           <Miniaturas fotos={fotos} />
         </section>
       )}
-      <section>
-        <h3 className="t-label mb-2">Arquivos</h3>
-        <ul className="flex flex-col gap-1.5">
-          {nota.temXml && (
-            <LinhaArquivo
-              href={`/api/notas/${nota.id}/xml`}
-              icone={FileCode2}
-              nome={`XML da nota ${rotuloNota(nota)}`}
-            />
-          )}
-          {comunicados.map((c) => (
-            <LinhaArquivo
-              key={c.id}
-              href={`/api/arquivos/${c.id}`}
-              icone={FileText}
-              nome={`Comunicado · ${c.nome}`}
-              tamanho={c.tamanho}
-            />
-          ))}
-        </ul>
-      </section>
+      {!vazia && (
+        <section>
+          <h3 className="t-label mb-2">Arquivos</h3>
+          <ul className="flex flex-col gap-1.5">
+            {nota.temXml && (
+              <LinhaArquivo
+                href={`/api/notas/${nota.id}/xml`}
+                icone={FileCode2}
+                nome={`XML da nota ${rotuloNota(nota)}`}
+              />
+            )}
+            {comunicados.map((c) => (
+              <LinhaArquivo
+                key={c.id}
+                href={`/api/arquivos/${c.id}`}
+                icone={FileText}
+                nome={`Comunicado · ${c.nome}`}
+                tamanho={c.tamanho}
+              />
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }
@@ -163,6 +168,7 @@ const ROTULOS_EVENTO: Record<string, string> = {
   'nota.lancada': 'Nota lançada',
   'nota.completada': 'Completada com o XML',
   'nota.arquivada': 'Arquivada',
+  'nota.fotos-adicionadas': 'Fotos adicionadas',
 };
 
 export function Eventos({

@@ -7,10 +7,17 @@ import { auditoria, sessoes } from '../db/schema';
 import { AUTOR_TAREFA } from './tarefas-retencao-fotos';
 
 /**
- * Registros de acesso (requisitos §19.4): entradas, saídas e tentativas negadas na auditoria.
+ * Registros de acesso (requisitos §19.4): entradas, saídas, tentativas negadas, visualizações e
+ * downloads (rastro, `middleware/rastro.ts`) na auditoria.
  * O resto da auditoria (lançamentos, cadastros, configurações, limpezas) é de negócio e fica.
  */
-export const ACOES_DE_ACESSO = ['acesso.entrada', 'acesso.saida', 'acesso.negado'];
+export const ACOES_DE_ACESSO = [
+  'acesso.entrada',
+  'acesso.saida',
+  'acesso.negado',
+  'acesso.visualizou',
+  'acesso.baixou',
+];
 
 /** Linhas apagadas por execução, em cada tabela (limites do plano grátis; requisitos §18). */
 export const LOTE_ACESSOS = 500;

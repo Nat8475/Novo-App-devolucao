@@ -14,6 +14,7 @@ import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from
 import { Link, useSearchParams } from 'react-router';
 import { ROTULOS_TIPO_NOTA, TIPOS_NOTA } from '@/shared/alertas';
 import { formatarCnpj } from '@/shared/cnpj';
+import type { RegraDestaque } from '@/shared/destaques';
 import { formatarMoeda } from '@/shared/formatacao';
 import {
   ABAS_NOTAS,
@@ -49,6 +50,7 @@ import {
 import { useTelaEstreita } from '@/client/lib/usar-tela';
 import { cn } from '@/client/lib/utils';
 import { DetalheNota } from './detalhe-nota';
+import { destaqueDaLinha, type DestaqueDaNota } from './destaque';
 import { ListaNotasVazia } from './lista-vazia';
 import { NotasCelular } from './notas-celular';
 import { rotuloNota } from './rotulo-nota';
@@ -523,13 +525,16 @@ export function PaginaNotas() {
                 podeLancar={Boolean(podeLancar)}
                 aoLimpar={() => limparFiltros()}
                 aoVerTodas={() => mudar({ aba: 'todas' })}
+                aoVerTipo={(tipo) => mudar({ tipo })}
+                aoAbrir={abrirNota}
               />
             </div>
           ) : visao === 'quadro' ? (
-            <QuadroNotas notas={data.notas} aoAbrir={abrirNota} />
+            <QuadroNotas notas={data.notas} destaques={data.destaques} aoAbrir={abrirNota} />
           ) : (
             <TabelaNotas
               notas={data.notas}
+              destaques={data.destaques}
               ordem={filtros.ordem}
               colunas={new Set(filtros.colunas ?? COLUNAS_NOTAS)}
               aoOrdenar={(ordem) => mudar({ ordem })}
@@ -631,8 +636,11 @@ function Filtro({
   );
 }
 
-/** "57 d" — em vermelho quando passou do prazo do fornecedor. */
-function ParadaHa({ nota }: { nota: NotaDaLista }) {
+/**
+ * "57 d": na cor do destaque global da nota ou, sem destaque, em vermelho quando passou do prazo
+ * do fornecedor.
+ */
+function ParadaHa({ nota, destaque }: { nota: NotaDaLista; destaque?: DestaqueDaNota | null }) {
   if (nota.status !== 'pendente' && nota.status !== 'em-transferencia') {
     return <span className="text-ink3">—</span>;
   }
@@ -641,7 +649,7 @@ function ParadaHa({ nota }: { nota: NotaDaLista }) {
       title={`Prazo do fornecedor: ${nota.prazo} dias`}
       className={cn(
         'rounded-s px-1.5 py-0.5 tabular-nums',
-        nota.parada && 'bg-err-bg font-bold text-err',
+        destaque ? `font-bold ${destaque.texto}` : nota.parada && 'bg-err-bg font-bold text-err',
       )}
     >
       {nota.dias} d
@@ -722,6 +730,7 @@ function BarraSelecao({
 
 function TabelaNotas({
   notas,
+  destaques,
   ordem,
   colunas,
   aoOrdenar,
@@ -731,6 +740,8 @@ function TabelaNotas({
   children,
 }: {
   notas: NotaDaLista[];
+  /** Destaques globais (regras de cor do Painel Admin). */
+  destaques?: readonly RegraDestaque[];
   ordem: FiltrosNotas['ordem'];
   /** Colunas visíveis (a NFD aparece sempre). */
   colunas: Set<ColunaNotas>;
@@ -789,84 +800,90 @@ function TabelaNotas({
           </tr>
         </thead>
         <tbody>
-          {notas.map((n) => (
-            <tr
-              key={n.id}
-              onClick={() => aoAbrir(n.id)}
-              className={cn(
-                'cursor-pointer border-b border-line2 last:border-0 hover:bg-surface2',
-                (aberta === n.id || selecao?.selecionadas.has(n.id)) && 'bg-sel',
-              )}
-            >
-              {selecao && (
-                <td className="pl-3.5" onClick={(e) => e.stopPropagation()}>
-                  <input
-                    type="checkbox"
-                    aria-label={`Marcar a nota ${rotuloNota(n)}`}
-                    checked={selecao.selecionadas.has(n.id)}
-                    onChange={(e) => selecao.alternar([n], e.target.checked)}
-                    className="size-4 accent-(--primary)"
-                  />
-                </td>
-              )}
-              <td className="px-3 py-2.5">
-                <span className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      aoAbrir(n.id);
-                    }}
-                    aria-label={`Abrir a nota ${rotuloNota(n)}`}
-                  >
-                    <Placa>{rotuloNota(n)}</Placa>
-                  </button>
-                  {n.manual && (
-                    <Keyboard
-                      aria-label="lançada manualmente"
-                      role="img"
-                      className="size-3.5 text-warn"
+          {notas.map((n) => {
+            const destaque = destaqueDaLinha(destaques, n);
+            return (
+              <tr
+                key={n.id}
+                onClick={() => aoAbrir(n.id)}
+                title={destaque?.descricao}
+                className={cn(
+                  'cursor-pointer border-b border-line2 last:border-0 hover:bg-surface2',
+                  destaque?.fundo,
+                  (aberta === n.id || selecao?.selecionadas.has(n.id)) && 'bg-sel',
+                )}
+              >
+                {selecao && (
+                  <td className="pl-3.5" onClick={(e) => e.stopPropagation()}>
+                    <input
+                      type="checkbox"
+                      aria-label={`Marcar a nota ${rotuloNota(n)}`}
+                      checked={selecao.selecionadas.has(n.id)}
+                      onChange={(e) => selecao.alternar([n], e.target.checked)}
+                      className="size-4 accent-(--primary)"
                     />
-                  )}
-                </span>
-              </td>
-              {colunas.has('tipo') && (
-                <td className="px-3">
-                  <TipoDaNota tipo={n.tipo} />
-                </td>
-              )}
-              {colunas.has('fornecedor') && (
-                <td className="max-w-72 px-3">
-                  <span className="block truncate font-semibold">{n.razaoSocial}</span>
-                  <span className="block text-[0.78rem] text-ink3 tabular-nums">
-                    {formatarCnpj(n.cnpj)}
-                    {n.filial && ` · ${n.filial}`}
+                  </td>
+                )}
+                <td className="px-3 py-2.5">
+                  <span className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        aoAbrir(n.id);
+                      }}
+                      aria-label={`Abrir a nota ${rotuloNota(n)}`}
+                    >
+                      <Placa>{rotuloNota(n)}</Placa>
+                    </button>
+                    {destaque && <span className="sr-only">{destaque.descricao}</span>}
+                    {n.manual && (
+                      <Keyboard
+                        aria-label="lançada manualmente"
+                        role="img"
+                        className="size-3.5 text-warn"
+                      />
+                    )}
                   </span>
                 </td>
-              )}
-              {colunas.has('nfOrigem') && (
-                <td className="num px-3">
-                  {n.nfOrigem ? Number(n.nfOrigem).toLocaleString('pt-BR') : '—'}
-                </td>
-              )}
-              {colunas.has('entrada') && <td className="num px-3">{dataCurta(n.entrada)}</td>}
-              {colunas.has('parada') && (
-                <td className="num px-3">
-                  <ParadaHa nota={n} />
-                </td>
-              )}
-              {colunas.has('volumes') && <td className="num px-3">{n.volumes || '—'}</td>}
-              {colunas.has('pallets') && <td className="num px-3">{n.pallets ?? '—'}</td>}
-              {colunas.has('valor') && (
-                <td className="num px-3 whitespace-nowrap">{formatarMoeda(n.valorCentavos)}</td>
-              )}
-              {colunas.has('status') && (
-                <td className="px-3">
-                  <SituacaoNota status={n.status} />
-                </td>
-              )}
-            </tr>
-          ))}
+                {colunas.has('tipo') && (
+                  <td className="px-3">
+                    <TipoDaNota tipo={n.tipo} />
+                  </td>
+                )}
+                {colunas.has('fornecedor') && (
+                  <td className="max-w-72 px-3">
+                    <span className="block truncate font-semibold">{n.razaoSocial}</span>
+                    <span className="block text-[0.78rem] text-ink3 tabular-nums">
+                      {formatarCnpj(n.cnpj)}
+                      {n.filial && ` · ${n.filial}`}
+                    </span>
+                  </td>
+                )}
+                {colunas.has('nfOrigem') && (
+                  <td className="num px-3">
+                    {n.nfOrigem ? Number(n.nfOrigem).toLocaleString('pt-BR') : '—'}
+                  </td>
+                )}
+                {colunas.has('entrada') && <td className="num px-3">{dataCurta(n.entrada)}</td>}
+                {colunas.has('parada') && (
+                  <td className="num px-3">
+                    <ParadaHa nota={n} destaque={destaque} />
+                  </td>
+                )}
+                {colunas.has('volumes') && <td className="num px-3">{n.volumes || '—'}</td>}
+                {colunas.has('pallets') && <td className="num px-3">{n.pallets ?? '—'}</td>}
+                {colunas.has('valor') && (
+                  <td className="num px-3 whitespace-nowrap">{formatarMoeda(n.valorCentavos)}</td>
+                )}
+                {colunas.has('status') && (
+                  <td className="px-3">
+                    <SituacaoNota status={n.status} />
+                  </td>
+                )}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
       {children}
@@ -875,7 +892,15 @@ function TabelaNotas({
 }
 
 /** As mesmas notas em colunas por status (rodada 3a, tela 2). */
-function QuadroNotas({ notas, aoAbrir }: { notas: NotaDaLista[]; aoAbrir: (id: number) => void }) {
+function QuadroNotas({
+  notas,
+  destaques,
+  aoAbrir,
+}: {
+  notas: NotaDaLista[];
+  destaques: readonly RegraDestaque[];
+  aoAbrir: (id: number) => void;
+}) {
   const colunas = STATUS_NOTA.map((status) => ({
     status,
     notas: notas.filter((n) => n.status === status),
@@ -894,40 +919,48 @@ function QuadroNotas({ notas, aoAbrir }: { notas: NotaDaLista[]; aoAbrir: (id: n
               {coluna.notas.length} {coluna.notas.length === 1 ? 'nota' : 'notas'}
             </span>
           </h2>
-          {coluna.notas.map((n) => (
-            <button
-              key={n.id}
-              type="button"
-              onClick={() => aoAbrir(n.id)}
-              aria-label={`Abrir a nota ${rotuloNota(n)}`}
-              className="rounded-m border-(length:--border_w) border-line bg-surface p-3 text-left hover:border-primary"
-            >
-              <span className="flex items-center gap-2">
-                <Placa>{rotuloNota(n)}</Placa>
-                {n.manual && <Keyboard aria-hidden className="size-3.5 text-warn" />}
-                <span className="ml-auto">
-                  <TipoDaNota tipo={n.tipo} />
+          {coluna.notas.map((n) => {
+            const destaque = destaqueDaLinha(destaques, n);
+            return (
+              <button
+                key={n.id}
+                type="button"
+                onClick={() => aoAbrir(n.id)}
+                aria-label={`Abrir a nota ${rotuloNota(n)}`}
+                title={destaque?.descricao}
+                className={cn(
+                  'rounded-m border-(length:--border_w) border-line bg-surface p-3 text-left hover:border-primary',
+                  destaque?.fundo,
+                )}
+              >
+                {destaque && <span className="sr-only">{destaque.descricao}</span>}
+                <span className="flex items-center gap-2">
+                  <Placa>{rotuloNota(n)}</Placa>
+                  {n.manual && <Keyboard aria-hidden className="size-3.5 text-warn" />}
+                  <span className="ml-auto">
+                    <TipoDaNota tipo={n.tipo} />
+                  </span>
                 </span>
-              </span>
-              <span className="mt-2 block truncate text-[0.875rem] font-semibold">
-                {n.razaoSocial}
-              </span>
-              <span className="mt-0.5 block text-[0.84rem] tabular-nums">
-                {formatarMoeda(n.valorCentavos)}
-              </span>
-              <span className="mt-1.5 flex gap-3 text-[0.78rem] text-ink3 tabular-nums">
-                <span>
-                  <b className="text-ink2">{n.volumes || '—'}</b> cxs
+                <span className="mt-2 block truncate text-[0.875rem] font-semibold">
+                  {n.razaoSocial}
                 </span>
-                <span>
-                  <b className="text-ink2">{n.pallets ?? '—'}</b> plts
+                <span className="mt-0.5 block text-[0.84rem] tabular-nums">
+                  {formatarMoeda(n.valorCentavos)}
                 </span>
-                <span className="ml-auto">
-                  <ParadaHa nota={n} />
+                <span className="mt-1.5 flex gap-3 text-[0.78rem] text-ink3 tabular-nums">
+                  <span>
+                    <b className="text-ink2">{n.volumes || '—'}</b> cxs
+                  </span>
+                  <span>
+                    <b className="text-ink2">{n.pallets ?? '—'}</b> plts
+                  </span>
+                  <span className="ml-auto">
+                    <ParadaHa nota={n} destaque={destaque} />
+                  </span>
                 </span>
-              </span>
-            </button>
-          ))}
+              </button>
+            );
+          })}
         </section>
       ))}
     </div>

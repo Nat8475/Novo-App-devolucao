@@ -1,4 +1,5 @@
-import { and, asc, desc, eq, gte, like, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, like, ne, notLike, or, sql, type SQL } from 'drizzle-orm';
+import { TIPOS_NOTA } from '@/shared/alertas';
 import { somenteDigitos } from '@/shared/cnpj';
 import { NOTAS_POR_PAGINA, type FiltrosNotas } from '@/shared/lista-notas';
 import { codigoLancamento } from '@/shared/notas';
@@ -92,6 +93,45 @@ export async function contarNotasPorFiltros(
   return Object.fromEntries(lista.map(({ id }) => [id, Number(linha?.[`v${id}`] ?? 0)]));
 }
 
+/**
+ * Filtro sem resultado (rodada 8, "Notas · filtro sem resultado"): quantas notas aparecem com os
+ * mesmos filtros em outro tipo e em todos os status, para sugerir o próximo passo.
+ */
+async function alternativasSemResultado(db: Db, filtros: FiltrosNotas, agora: number) {
+  const outrosTipos = filtros.tipo ? TIPOS_NOTA.filter((t) => t !== filtros.tipo) : [];
+  const lista = [
+    ...outrosTipos.map((tipo, i) => ({ id: i + 1, filtros: { ...filtros, tipo } })),
+    ...(filtros.aba !== 'todas' ? [{ id: 0, filtros: { ...filtros, aba: 'todas' as const } }] : []),
+  ];
+  if (!lista.length) return null;
+  const contagem = await contarNotasPorFiltros(db, lista, agora);
+  return {
+    porTipo: outrosTipos
+      .map((tipo, i) => ({ tipo, quantidade: contagem[i + 1] ?? 0 }))
+      .filter((t) => t.quantidade > 0)
+      .sort((a, b) => b.quantidade - a.quantidade),
+    emOutrosStatus: filtros.aba !== 'todas' ? (contagem[0] ?? 0) : 0,
+  };
+}
+
+/** Últimas movimentadas: as 3 notas que saíram de Pendente por último (pela última alteração). */
+function listarUltimasMovimentadas(db: Db) {
+  return db
+    .select({
+      id: notas.id,
+      numero: notas.numero,
+      documento: notas.documento,
+      status: notas.status,
+      razaoSocial: fornecedores.razaoSocial,
+      atualizadoEm: sql<number>`${notas.atualizadoEm}`,
+    })
+    .from(notas)
+    .innerJoin(fornecedores, eq(fornecedores.id, notas.fornecedorId))
+    .where(ne(notas.status, 'pendente'))
+    .orderBy(desc(notas.atualizadoEm), desc(notas.id))
+    .limit(3);
+}
+
 /** Lista de notas com filtros, totais e contadores das abas (rodada 3a, tela 1). */
 export async function listarNotas(db: Db, filtros: FiltrosNotas, agora = Date.now()) {
   const { prazoDias: prazoPadrao } = await lerConfiguracao(db, 'alertaNotaParada');
@@ -170,7 +210,20 @@ export async function listarNotas(db: Db, filtros: FiltrosNotas, agora = Date.no
       .limit(500),
   ]);
 
+  const vazia = linhas.length === 0 && filtros.pagina === 1;
+  const [{ regras }, alternativas, ultimasMovimentadas] = await Promise.all([
+    lerConfiguracao(db, 'destaques'),
+    vazia ? alternativasSemResultado(db, filtros, agora) : null,
+    vazia && filtros.aba === 'pendentes' ? listarUltimasMovimentadas(db) : [],
+  ]);
+
   return {
+    /** Regras de cor ativas (destaques globais), na ordem: a primeira que bater vale. */
+    destaques: regras.filter((r) => r.ativa),
+    /** Lista vazia: o que os filtros escondem (rodada 8, "Ver as N avarias"). */
+    alternativas,
+    /** Pendentes vazia: as notas que mudaram de situação por último (rodada 8). */
+    ultimasMovimentadas,
     notas: linhas.map(({ entrada, parada: estaParada, ...linha }) => ({
       ...linha,
       entrada: entrada.getTime(),
@@ -240,7 +293,14 @@ export async function detalharNota(db: Db, id: number, agora = Date.now()) {
         depois: auditoria.depois,
       })
       .from(auditoria)
-      .where(and(eq(auditoria.entidade, 'nota'), eq(auditoria.entidadeId, String(id))))
+      .where(
+        and(
+          eq(auditoria.entidade, 'nota'),
+          eq(auditoria.entidadeId, String(id)),
+          // Visualizações e downloads ficam no rastro de acesso, não no histórico da nota.
+          notLike(auditoria.acao, 'acesso.%'),
+        ),
+      )
       .orderBy(desc(auditoria.ocorridoEm)),
   ]);
 

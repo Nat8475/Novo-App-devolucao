@@ -154,4 +154,6 @@ test('lista carregando e Pendentes vazia como boa notícia', async ({ page }) =>
   await vazia.getByRole('button', { name: 'Ver todas as notas' }).click();
   await expect(page).toHaveURL(/aba=todas/);
   await expect(page.getByRole('tab', { name: /^Todas/, selected: true })).toBeVisible();
+  // A lista de "Todas" ainda pode estar passando pela rota trocada: espera terminar.
+  await page.unrouteAll({ behavior: 'wait' });
 });

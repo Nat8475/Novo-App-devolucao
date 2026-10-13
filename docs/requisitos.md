@@ -272,7 +272,7 @@ A **Matriz** do sistema (onde ficam os usuários e a mercadoria) é a base opera
 3. **Bloqueio de duplicidade:** a mesma NFD (mesma chave de acesso) não pode ser lançada duas vezes; o sistema mostra onde está a já lançada. **Não** há bloqueio por NF de venda, pois a Havan pode emitir mais de uma NFD para a mesma NF.
 4. Se já houver **e-mail enviado** para alguma das notas, o sistema avisa.
 5. O usuário pode informar, por nota:
-   - **Fotos** (quantidade livre; comprimidas no navegador antes do envio, ~300 KB cada), com **carimbo** gravado na imagem: data, hora e número da NFD (conteúdo do carimbo configurável no Admin).
+   - **Fotos** (quantidade livre; comprimidas no navegador antes do envio, ~300 KB cada), com **carimbo** gravado na imagem: data, hora e número da NFD (conteúdo do carimbo configurável no Admin). Também dá para **adicionar fotos depois do lançamento**, no detalhe da nota (computador, tablet e celular, com a câmera), com o mesmo carimbo; fica no histórico da nota.
    - **Quantidade de pallets** (opcional).
    - **Comunicado de retorno** (arquivos) e observações.
 6. O usuário **seleciona a assinatura** e revisa a **prévia** do e-mail.
@@ -290,7 +290,7 @@ Alternativa quando a leitura automática não funciona (Meu DANFE fora do ar ou 
 - **Itens opcionais:** a nota pode ser lançada só com os totais, ou com os itens (descrição, quantidade, valor).
 - Fotos, pallets, comunicado, e-mail e assinatura funcionam como no lançamento automático.
 - A nota fica marcada como **"lançada manualmente"** na lista e no detalhe.
-- **Completar depois:** se a chave foi informada, o sistema tenta buscar o XML mais tarde; se encontrar, mostra as diferenças e pede confirmação para atualizar os dados.
+- **Completar depois:** se a chave foi informada, o sistema tenta buscar o XML mais tarde (uma vez por dia, de madrugada, por até **10 dias** depois do lançamento, configurável no Admin); se encontrar, mostra as diferenças e pede confirmação para atualizar os dados. Depois do prazo, o usuário ainda pode completar pela nota.
 - O **bloqueio de duplicidade** também vale: pela chave, ou por nº + série + emitente quando não houver chave. A NFD é emitida **sempre pelo mesmo CNPJ da Havan** (configurável no Admin), que é o emitente usado quando não há chave; na rejeição, o emitente é o fornecedor.
 
 ---
@@ -907,10 +907,10 @@ Regras aprovadas (recomenda-se uma revisão do jurídico antes da entrada em pro
 | **Dados pessoais tratados** | Usuários (nome, e-mail, foto do Google, assinatura), motoristas (nome), recebedores (nome, assinatura e RG nos comprovantes), contatos de fornecedores e comerciais (nome, e-mail), fotos |
 | **Finalidade** | Somente a operação de logística reversa |
 | **Acesso** | Só usuários logados, conforme o cargo. O link da filial dá acesso apenas à própria transferência e expira |
-| **Retenção** (configurável no Admin) | Todos os prazos configuráveis em **dias, meses ou anos**. Padrões: fotos **12 meses**; XMLs e comprovantes de entrega **5 anos** (prazo fiscal, mínimo); PDFs de relatório **90 dias**; registros de acesso **12 meses** (mínimo **6 meses**); lixeira **30 dias**. Abaixo do mínimo legal o sistema não deixa salvar |
+| **Retenção** (configurável no Admin) | Todos os prazos configuráveis em **dias, meses ou anos**. Padrões: fotos **12 meses**; XMLs e comprovantes de entrega **5 anos** (prazo fiscal, mínimo); PDFs de relatório **90 dias**; registros de acesso **12 meses** (mínimo **6 meses**); lixeira **30 dias**; XMLs de notas lidas no lançamento e **nunca lançadas**, **2 dias** (não são documentos da empresa; o prazo fiscal vale só para as notas lançadas); fotos e comunicados enviados num lançamento não concluído, **2 dias**. O prazo das fotos e dos XMLs conta da **última alteração** da nota devolvida ou vendida. As limpezas rodam todo dia às **3h de Brasília**. Abaixo do mínimo legal o sistema não deixa salvar |
 | **Usuário desativado** | Nome e e-mail ficam na auditoria; **foto e assinatura são apagadas** |
 | **Pedido de exclusão** | O Admin pode **anonimizar** um motorista ou recebedor (o nome vira "Anonimizado" nos registros) |
-| **Rastro** | A auditoria registra quem visualizou, exportou ou baixou dados e arquivos |
+| **Rastro** | **Toda movimentação ou edição fica na auditoria** (quem, quando, o que mudou). A auditoria também registra quem visualizou, exportou ou baixou dados e arquivos; visualizações e downloads contam como **registros de acesso** (mesmo prazo de guarda) |
 
 ### 19.5 Transição
 
@@ -924,6 +924,7 @@ Regras aprovadas (recomenda-se uma revisão do jurídico antes da entrada em pro
 
 ### 19.7 Ajuda dentro do sistema
 
+- **Todo o sistema tem tutorial de como usar:** cada tela e cada fluxo (lançamento, lista e detalhe das notas, cadastros, Painel Admin, celular e coletor, e o que vier nas fases seguintes) explica como é usado.
 - **Tour rápido** no primeiro acesso de cada usuário.
 - **Dicas** nas telas (ícone de ajuda nos campos e ações menos óbvios).
 - O Admin pode reapresentar o tour para um usuário.

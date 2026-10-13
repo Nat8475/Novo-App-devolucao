@@ -5,6 +5,7 @@ import { PaginaEntrarSimulado } from '@/client/features/acesso/pagina-entrar-sim
 import { RequerPermissao } from '@/client/features/acesso/requer-permissao';
 import { LayoutAdmin } from '@/client/features/painel-admin/layout-admin';
 import { PaginaCloudflare } from '@/client/features/painel-admin/pagina-cloudflare';
+import { PaginaDestaques } from '@/client/features/painel-admin/pagina-destaques';
 import { PaginaEmailsFixos } from '@/client/features/painel-admin/pagina-emails-fixos';
 import { PaginaEmpresasEmissoras } from '@/client/features/painel-admin/pagina-empresas-emissoras';
 import { PaginaIdentidadeEPadroes } from '@/client/features/painel-admin/pagina-identidade-e-padroes';
@@ -62,6 +63,14 @@ export const router = createBrowserRouter([
                     element: (
                       <RequerPermissao permissao="publicarVisoes">
                         <PaginaVisoesPublicadas />
+                      </RequerPermissao>
+                    ),
+                  },
+                  {
+                    path: 'destaques',
+                    element: (
+                      <RequerPermissao permissao="painelAdmin">
+                        <PaginaDestaques />
                       </RequerPermissao>
                     ),
                   },

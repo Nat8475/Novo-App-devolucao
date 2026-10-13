@@ -3,6 +3,7 @@ import { csrf } from 'hono/csrf';
 import { HTTPException } from 'hono/http-exception';
 import { secureHeaders } from 'hono/secure-headers';
 import { emSegundoPlano, registrarErro } from './erros';
+import { registrarRastro } from './middleware/rastro';
 import { carregarSessao, exigirLogin } from './middleware/sessao';
 import { rotasArquivos } from './routes/arquivos';
 import { auth } from './routes/auth';
@@ -55,6 +56,7 @@ export const app = new Hono<AppEnv>()
   .use(csrf())
   .use(carregarSessao)
   .use(exigirLogin)
+  .use(registrarRastro)
   .route('/saude', saude)
   .route('/auth', auth)
   .route('/perfil', perfil)

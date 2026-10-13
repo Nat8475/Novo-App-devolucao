@@ -22,6 +22,7 @@ import { cameraDisponivel } from '@/client/features/camera/ler-codigo';
 import type { Visao } from '@/client/features/visoes/usar-visoes';
 import { LeitorCamera } from '@/client/features/camera/leitor-camera';
 import { cn } from '@/client/lib/utils';
+import { destaqueDaLinha, type DestaqueDaNota } from './destaque';
 import { ListaNotasVazia } from './lista-vazia';
 import { rotuloNota } from './rotulo-nota';
 import type { ListaNotas, NotaDaLista } from './usar-notas';
@@ -166,6 +167,8 @@ export function NotasCelular({
             podeLancar={podeLancar}
             aoLimpar={aoLimparFiltros}
             aoVerTodas={() => mudar({ aba: 'todas' })}
+            aoVerTipo={(tipo) => mudar({ tipo })}
+            aoAbrir={aoAbrir}
             tamanho="bloco"
           />
         </div>
@@ -174,7 +177,11 @@ export function NotasCelular({
         {!esperandoInicial &&
           data?.notas.map((n) => (
             <li key={n.id}>
-              <CartaoNota nota={n} aoAbrir={() => aoAbrir(n.id)} />
+              <CartaoNota
+                nota={n}
+                destaque={destaqueDaLinha(data?.destaques, n)}
+                aoAbrir={() => aoAbrir(n.id)}
+              />
             </li>
           ))}
       </ul>
@@ -244,7 +251,16 @@ function Atalho({
 }
 
 /** Cartão da nota (rodada 7, "Notas no celular"). */
-function CartaoNota({ nota: n, aoAbrir }: { nota: NotaDaLista; aoAbrir: () => void }) {
+function CartaoNota({
+  nota: n,
+  destaque,
+  aoAbrir,
+}: {
+  nota: NotaDaLista;
+  /** Destaque global da nota (regras de cor do Painel Admin). */
+  destaque: DestaqueDaNota | null;
+  aoAbrir: () => void;
+}) {
   const aguardando = n.status === 'pendente' || n.status === 'em-transferencia';
   const detalhe = [n.volumes ? `${n.volumes} vol.` : null, n.filial].filter(Boolean).join(' · ');
   return (
@@ -252,8 +268,13 @@ function CartaoNota({ nota: n, aoAbrir }: { nota: NotaDaLista; aoAbrir: () => vo
       type="button"
       onClick={aoAbrir}
       aria-label={`Abrir a nota ${rotuloNota(n)}`}
-      className="block w-full rounded-l border-(length:--border_w) border-line bg-surface p-3.5 text-left hover:border-primary"
+      title={destaque?.descricao}
+      className={cn(
+        'block w-full rounded-l border-(length:--border_w) border-line bg-surface p-3.5 text-left hover:border-primary',
+        destaque?.fundo,
+      )}
     >
+      {destaque && <span className="sr-only">{destaque.descricao}</span>}
       <span className="flex items-start justify-between gap-2">
         <Placa>{rotuloNota(n)}</Placa>
         <TipoDaNota tipo={n.tipo} />
@@ -265,7 +286,11 @@ function CartaoNota({ nota: n, aoAbrir }: { nota: NotaDaLista; aoAbrir: () => vo
             title={`Prazo do fornecedor: ${n.prazo} dias`}
             className={cn(
               'rounded-s py-0.5 tabular-nums',
-              n.parada ? 'bg-err-bg px-1.5 font-bold text-err' : 'text-ink3',
+              destaque
+                ? `font-bold ${destaque.texto}`
+                : n.parada
+                  ? 'bg-err-bg px-1.5 font-bold text-err'
+                  : 'text-ink3',
             )}
           >
             parada há {n.dias} d

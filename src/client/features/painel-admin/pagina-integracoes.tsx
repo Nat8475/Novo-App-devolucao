@@ -2,6 +2,7 @@ import { CircleAlert, CircleCheck, FileSearch, Lock, Mail } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
+import { configuracoesSchema } from '@/shared/configuracoes';
 import { chaveIntegracaoSchema } from '@/shared/integracoes';
 import { formatarMoeda } from '@/shared/formatacao';
 import { CarregandoCartoes } from '@/client/components/carregando';
@@ -9,6 +10,7 @@ import { Situacao } from '@/client/components/situacao';
 import { Aviso } from '@/client/components/ui/aviso';
 import { Button } from '@/client/components/ui/button';
 import { Campo, Entrada } from '@/client/components/ui/campo';
+import { CampoDias } from '@/client/components/ui/campo-dias';
 import { CampoEmails } from '@/client/components/ui/campo-emails';
 import { Confirmacao } from '@/client/components/ui/confirmacao';
 import { cn } from '@/client/lib/utils';
@@ -163,6 +165,8 @@ function CartaoMeuDanfe({ estado }: { estado: EstadoMeuDanfe }) {
               {estado.consumoMes.consultasPagas} · {formatarMoeda(estado.consumoMes.valorCentavos)}
             </b>
           </div>
+
+          <DiasBuscandoXml />
 
           {testar.data && <ResultadoTeste {...testar.data} />}
           {testar.error && <ResultadoTeste ok={false} mensagem={testar.error.message} />}
@@ -448,5 +452,56 @@ function ResultadoTeste({ ok, mensagem }: { ok: boolean; mensagem: string }) {
       <Icone aria-hidden className="mt-0.5 size-4 shrink-0" />
       {mensagem}
     </p>
+  );
+}
+
+/**
+ * Até quantos dias depois do lançamento manual a tarefa diária ainda busca o XML da nota
+ * (configuração `meuDanfe.diasBuscandoXmlManual`, padrão 10).
+ */
+function DiasBuscandoXml() {
+  const config = useConfiguracao('meuDanfe');
+  const salvar = useSalvarConfiguracao('meuDanfe');
+  const [dias, setDias] = useState<number | null>(null);
+  if (!config.data) return null;
+  const valor = dias ?? config.data.diasBuscandoXmlManual;
+  const validado = configuracoesSchema.meuDanfe.safeParse({
+    ...config.data,
+    diasBuscandoXmlManual: valor,
+  });
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor="dias-xml-manual" className="text-[0.84rem] font-semibold text-ink2">
+        Buscar o XML das notas lançadas à mão por
+      </label>
+      <div className="flex flex-wrap items-center gap-2">
+        <CampoDias
+          id="dias-xml-manual"
+          valor={valor}
+          invalido={!validado.success}
+          aoMudar={(v) => setDias(v ?? Number.NaN)}
+        />
+        {dias !== null && (
+          <Button
+            size="sm"
+            disabled={!validado.success || salvar.isPending}
+            onClick={() =>
+              validado.success && salvar.mutate(validado.data, { onSuccess: () => setDias(null) })
+            }
+          >
+            {salvar.isPending ? 'Salvando…' : 'Salvar'}
+          </Button>
+        )}
+      </div>
+      {(validado.error ?? salvar.error) ? (
+        <p role="alert" className="text-[0.8rem] font-medium text-err">
+          {validado.error?.issues[0]?.message ?? salvar.error?.message}
+        </p>
+      ) : (
+        <p className="text-[0.8rem] text-ink3">
+          Depois do lançamento manual, a tarefa da madrugada tenta uma vez por dia.
+        </p>
+      )}
+    </div>
   );
 }

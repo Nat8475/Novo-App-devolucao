@@ -14,7 +14,9 @@ test('retenção: prazos com mínimo legal e carimbo das fotos', async ({ page }
   await expect(prazos.getByText('Entra com as transferências')).toBeVisible();
   await expect(prazos.getByText('Entra com a auditoria')).toBeHidden();
   await expect(
-    prazos.getByText('Entradas, saídas e acessos negados. Mínimo: 6 meses'),
+    prazos.getByText(
+      'Entradas, saídas, acessos negados, visualizações e downloads. Mínimo: 6 meses',
+    ),
   ).toBeVisible();
 
   // Abaixo do mínimo legal não deixa salvar.

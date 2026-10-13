@@ -1,9 +1,11 @@
-import { eq } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { validator } from 'hono/validator';
 import { filtrosNotasSchema } from '@/shared/lista-notas';
+import { adicionarFotosSchema } from '@/shared/notas';
 import { criarDb } from '../db/cliente';
-import { notas, xmlsNotas } from '../db/schema';
+import { registrarAuditoria } from '../db/auditoria';
+import { arquivos, notas, xmlsNotas } from '../db/schema';
 import { exigirPermissao } from '../middleware/sessao';
 import { compararComXml, completarComXml, completarSchema } from '../services/completar-xml';
 import { prepararMeuDanfe } from '../services/meu-danfe';
@@ -99,6 +101,53 @@ export const rotasNotas = new Hono<AppEnv>()
     if (resultado.situacao === 'erro') return c.json({ erro: resultado.mensagem }, 502);
     return c.json(resultado);
   })
+
+  /**
+   * Fotos tiradas depois do lançamento (decisão do usuário): liga à nota as fotos enviadas por
+   * esta pessoa e ainda sem nota, com registro na auditoria (aparece no histórico da nota).
+   */
+  .post(
+    '/:id/fotos',
+    exigirPermissao('lancarNfd', 'lancamentoManual'),
+    validarJson(adicionarFotosSchema),
+    async (c) => {
+      const id = lerId(c.req.param('id'));
+      const db = criarDb(c.env.DB);
+      const nota = id
+        ? await db.select({ id: notas.id }).from(notas).where(eq(notas.id, id)).get()
+        : undefined;
+      if (!nota) return c.json({ erro: 'Nota não encontrada.' }, 404);
+      const usuario = c.get('usuario')!;
+      const ids = [...new Set(c.req.valid('json').fotos)];
+      const livres = and(
+        inArray(arquivos.id, ids),
+        eq(arquivos.enviadoPor, usuario.id),
+        eq(arquivos.categoria, 'foto'),
+        isNull(arquivos.notaId),
+      );
+      const encontradas = await db.select({ id: arquivos.id }).from(arquivos).where(livres);
+      if (encontradas.length !== ids.length) {
+        return c.json(
+          { erro: 'Alguma foto não foi enviada ou já está numa nota. Envie de novo.' },
+          400,
+        );
+      }
+      await db.batch([
+        db.update(arquivos).set({ notaId: nota.id }).where(livres),
+        registrarAuditoria(db, {
+          usuarioId: usuario.id,
+          usuarioEmail: usuario.email,
+          usuarioNome: usuario.nome,
+          acao: 'nota.fotos-adicionadas',
+          entidade: 'nota',
+          entidadeId: String(nota.id),
+          depois: { fotos: ids.length },
+          ip: c.req.header('cf-connecting-ip') ?? null,
+        }),
+      ]);
+      return c.json({ adicionadas: ids.length });
+    },
+  )
 
   .post(
     '/:id/completar',

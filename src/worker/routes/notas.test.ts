@@ -81,12 +81,103 @@ describe('lista de notas', () => {
     expect((await get<Lista>('/api/notas?aba=paradas')).corpo.notas).toEqual([]);
   });
 
+  it('traz os destaques globais ligados, na ordem', async () => {
+    const { corpo } = await get<Corpo>('/api/notas');
+    expect(corpo.destaques).toEqual([
+      { ativa: true, status: 'pendente', tipo: null, diasMaisQue: 30, cor: 'vermelho' },
+      { ativa: true, status: 'pendente', tipo: null, diasMaisQue: 20, cor: 'amarelo' },
+    ]);
+    const salvo = await amb.requisitar('/api/configuracoes/destaques', {
+      method: 'PUT',
+      json: {
+        regras: [
+          { ativa: false, status: 'pendente', tipo: null, diasMaisQue: 5, cor: 'azul' },
+          { status: 'arquivada', diasMaisQue: 0, cor: 'verde' },
+        ],
+      },
+    });
+    expect(salvo.status).toBe(200);
+    expect((await get<Corpo>('/api/notas')).corpo.destaques).toEqual([
+      { ativa: true, status: 'arquivada', tipo: null, diasMaisQue: 0, cor: 'verde' },
+    ]);
+  });
+
+  it('filtro sem resultado: conta as notas de outro tipo e de outros status', async () => {
+    await lancarExemplos();
+    await amb.db.prepare("update notas set status = 'devolvido' where numero = 3000001").run();
+
+    const rejeicao = await get<Corpo>('/api/notas?tipo=rejeicao');
+    expect(rejeicao.corpo.alternativas).toEqual({
+      porTipo: [{ tipo: 'avaria', quantidade: 1 }],
+      emOutrosStatus: 0,
+    });
+    const falta = await get<Corpo>('/api/notas?tipo=falta');
+    expect(falta.corpo.alternativas).toEqual({
+      porTipo: [{ tipo: 'avaria', quantidade: 1 }],
+      emOutrosStatus: 1,
+    });
+    // Com resultado, não conta nada.
+    expect((await get<Corpo>('/api/notas?tipo=avaria')).corpo.alternativas).toBeNull();
+  });
+
+  it('pendentes vazia: últimas movimentadas', async () => {
+    await lancarExemplos();
+    await amb.db
+      .prepare("update notas set status = 'devolvido', atualizado_em = ? where numero = 3000001")
+      .bind(Date.now() - DIA)
+      .run();
+    await amb.db
+      .prepare("update notas set status = 'arquivada', atualizado_em = ? where numero = 3000002")
+      .bind(Date.now())
+      .run();
+    const { corpo } = await get<Corpo>('/api/notas');
+    expect(corpo.ultimasMovimentadas).toMatchObject([
+      { numero: 3000002, status: 'arquivada' },
+      { numero: 3000001, status: 'devolvido' },
+    ]);
+    expect((await get<Corpo>('/api/notas?aba=todas')).corpo.ultimasMovimentadas).toEqual([]);
+  });
+
   it('exige permissão de consulta ou de lançamento', async () => {
     await post('/api/cargos', { nome: 'Cadastro', permissoes: ['cadastrarFiliais'] });
     await post('/api/usuarios', { email: 'cad@exemplo.com', cargoId: 2 });
     amb.cookies.clear();
     await post('/api/auth/simulado', { email: 'cad@exemplo.com' });
     expect((await get('/api/notas')).status).toBe(403);
+  });
+});
+
+describe('fotos depois do lançamento', () => {
+  async function enviarFoto() {
+    const form = new FormData();
+    form.set('categoria', 'foto');
+    form.set('arquivo', new File([new Uint8Array(500).fill(3)], 'f.jpg', { type: 'image/jpeg' }));
+    const r = await amb.requisitar('/api/arquivos', { method: 'POST', body: form });
+    return ((await r.json()) as { id: number }).id;
+  }
+
+  it('liga as fotos à nota e fica no histórico', async () => {
+    await lancarExemplos();
+    const { corpo } = await get<Lista>('/api/notas?tipo=avaria');
+    const id = corpo.notas[0].id;
+    const foto = await enviarFoto();
+
+    const r = await post(`/api/notas/${id}/fotos`, { fotos: [foto] });
+    expect(r).toEqual({ status: 200, corpo: { adicionadas: 1 } });
+    const detalhe = await get<{ anexos: { id: number }[]; eventos: { acao: string }[] }>(
+      `/api/notas/${id}`,
+    );
+    expect(detalhe.corpo.anexos.map((a) => a.id)).toContain(foto);
+    expect(detalhe.corpo.eventos[0].acao).toBe('nota.fotos-adicionadas');
+
+    // A mesma foto não entra de novo; nota inexistente e lista vazia são recusadas.
+    expect((await post(`/api/notas/${id}/fotos`, { fotos: [foto] })).status).toBe(400);
+    expect((await post('/api/notas/999999/fotos', { fotos: [await enviarFoto()] })).status).toBe(
+      404,
+    );
+    expect((await post(`/api/notas/${id}/fotos`, { fotos: [] })).corpo.erro).toBe(
+      'Escolha pelo menos uma foto.',
+    );
   });
 });
 

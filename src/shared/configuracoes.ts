@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { FREQUENCIAS_ALERTA } from './alertas';
 import { validarCnpj } from './cnpj';
+import { destaquesSchema } from './destaques';
 import { listaEmailsSchema } from './emails';
 import { variaveisDesconhecidas } from './emails/variaveis';
 import { usoEmpresasSchema } from './empresas-emissoras';
@@ -110,6 +111,16 @@ export const configuracoesSchema = {
   /** Meu DANFE (requisitos §4 e §13.5): preço de cada busca na SEFAZ, para o consumo do mês. */
   meuDanfe: z.object({
     custoConsultaCentavos: z.number().int().min(0).max(1000).default(3),
+    /**
+     * Até quantos dias depois do lançamento manual a tarefa diária ainda busca o XML da nota
+     * (requisitos §7.1, "Completar depois"). Decisão do usuário: 10 dias.
+     */
+    diasBuscandoXmlManual: z
+      .number({ error: 'Informe os dias de busca do XML.' })
+      .int('Use um número inteiro de dias.')
+      .min(1, 'A busca do XML vai de 1 a 60 dias.')
+      .max(60, 'A busca do XML vai de 1 a 60 dias.')
+      .default(10),
   }),
   /**
    * E-mail de NFD (requisitos §10; rodada 3c, "Modelos e envio"): modo de envio, anexos, limites
@@ -211,7 +222,22 @@ export const configuracoesSchema = {
       .min(1, 'Arquivos não lançados: de 1 a 30 dias.')
       .max(30, 'Arquivos não lançados: de 1 a 30 dias.')
       .default(2),
+    /**
+     * XMLs de notas lidas (no lançamento) que nunca foram lançadas: a limpeza diária apaga depois
+     * destes dias. Não são documentos da empresa; o prazo fiscal vale só para as notas lançadas.
+     */
+    xmlsNaoLancadosDias: z
+      .number({ error: 'XMLs de notas não lançadas: informe os dias.' })
+      .int('XMLs de notas não lançadas: use um número inteiro de dias.')
+      .min(1, 'XMLs de notas não lançadas: de 1 a 30 dias.')
+      .max(30, 'XMLs de notas não lançadas: de 1 a 30 dias.')
+      .default(2),
   }),
+  /**
+   * Destaques globais (requisitos §17; rodada 7, "Visões e destaques"): regras de cor nas listas
+   * de notas, iguais para todos. A primeira regra ativa que bater vale.
+   */
+  destaques: destaquesSchema,
 } as const;
 
 export type ChaveConfiguracao = keyof typeof configuracoesSchema;

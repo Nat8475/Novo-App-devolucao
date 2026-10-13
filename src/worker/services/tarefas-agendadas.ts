@@ -6,7 +6,7 @@ import { processarFilaDeEmails } from './emails-nfd';
 import { apagarArquivosNaoLancados } from './tarefas-arquivos-nao-lancados';
 import { apagarAcessosVencidos } from './tarefas-retencao-acessos';
 import { apagarFotosVencidas } from './tarefas-retencao-fotos';
-import { apagarXmlsVencidos } from './tarefas-retencao-xmls';
+import { apagarXmlsNaoLancados, apagarXmlsVencidos } from './tarefas-retencao-xmls';
 import { buscarXmlsNotasManuais } from './tarefas-xml-notas-manuais';
 
 type Bindings = AppEnv['Bindings'];
@@ -65,6 +65,13 @@ export function tarefasDoMomento(env: Bindings, momento: number): Tarefa[] {
       executar: async () => {
         const { apagados } = await apagarArquivosNaoLancados(db, env, momento);
         return apagados ? `Arquivos não lançados apagados: ${apagados}.` : null;
+      },
+    },
+    {
+      nome: 'XMLs não lançados',
+      executar: async () => {
+        const { apagados } = await apagarXmlsNaoLancados(db, momento);
+        return apagados ? `XMLs de notas não lançadas apagados: ${apagados}.` : null;
       },
     },
     {

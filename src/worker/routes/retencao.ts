@@ -4,7 +4,7 @@ import { criarDb } from '../db/cliente';
 import { exigirPermissao } from '../middleware/sessao';
 import { previaRetencaoAcessos } from '../services/tarefas-retencao-acessos';
 import { previaRetencaoFotos } from '../services/tarefas-retencao-fotos';
-import { previaRetencaoXmls } from '../services/tarefas-retencao-xmls';
+import { previaRetencaoXmls, previaXmlsNaoLancados } from '../services/tarefas-retencao-xmls';
 import type { AppEnv } from '../tipos';
 
 /**
@@ -17,10 +17,17 @@ export const rotasRetencao = new Hono<AppEnv>()
   .get('/previa', async (c) => {
     const agora = Date.now();
     const db = criarDb(c.env.DB);
-    const [fotos, xmls, acessos] = await Promise.all([
+    const [fotos, xmls, xmlsNaoLancados, acessos] = await Promise.all([
       previaRetencaoFotos(db, agora),
       previaRetencaoXmls(db, agora),
+      previaXmlsNaoLancados(db, agora),
       previaRetencaoAcessos(db, agora),
     ]);
-    return c.json({ proximaLimpeza: proximaLimpeza(agora).getTime(), ...fotos, xmls, acessos });
+    return c.json({
+      proximaLimpeza: proximaLimpeza(agora).getTime(),
+      ...fotos,
+      xmls,
+      xmlsNaoLancados,
+      acessos,
+    });
   });

@@ -20,9 +20,10 @@ import { useConfiguracao, useSalvarConfiguracao } from './usar-admin';
 
 type ConfigRetencao = Configuracao<'retencao'>;
 type ConfigFotos = Configuracao<'fotos'>;
-type CampoPrazo = Exclude<keyof ConfigRetencao, 'arquivosNaoLancadosDias'>;
+type CampoDias = 'arquivosNaoLancadosDias' | 'xmlsNaoLancadosDias';
+type CampoPrazo = Exclude<keyof ConfigRetencao, CampoDias>;
 type PrazoDigitado = { quantidade: string; unidade: UnidadePrazo };
-type RascunhoRetencao = Record<CampoPrazo, PrazoDigitado> & { arquivosNaoLancadosDias: string };
+type RascunhoRetencao = Record<CampoPrazo, PrazoDigitado> & Record<CampoDias, string>;
 
 /** Linhas da tabela de prazos, na ordem do protótipo (rodada 7). */
 const LINHAS: { campo: CampoPrazo; rotulo: string; dica: string; entraCom?: string }[] = [
@@ -51,7 +52,7 @@ const LINHAS: { campo: CampoPrazo; rotulo: string; dica: string; entraCom?: stri
   {
     campo: 'acessos',
     rotulo: 'Registros de acesso',
-    dica: 'Entradas, saídas e acessos negados. Mínimo: 6 meses',
+    dica: 'Entradas, saídas, acessos negados, visualizações e downloads. Mínimo: 6 meses',
   },
   {
     campo: 'lixeira',
@@ -196,6 +197,18 @@ export function PaginaRetencao() {
                 setRascunho({ ...valores, arquivosNaoLancadosDias: quantidade })
               }
             />
+            <LinhaPrazo
+              id="retencao-xmls-nao-lancados"
+              rotulo="XMLs de notas não lançadas"
+              dica="Notas lidas no lançamento que nunca foram lançadas"
+              valor={{ quantidade: valores.xmlsNaoLancadosDias, unidade: 'dias' }}
+              soDias
+              erro={erros.get('xmlsNaoLancadosDias')}
+              aoMudar={({ quantidade }) =>
+                quantidade !== undefined &&
+                setRascunho({ ...valores, xmlsNaoLancadosDias: quantidade })
+              }
+            />
           </section>
           <p className="text-[0.8rem] text-ink3">
             Todos os prazos podem ser mudados, em dias, meses ou anos. Abaixo do mínimo legal o
@@ -318,6 +331,12 @@ function PreviaLimpeza() {
           vendidas antes de {new Date(data.xmls.saidasAte).toLocaleDateString('pt-BR')}.{' '}
         </>
       )}
+      {data.xmlsNaoLancados.quantidade > 0 && (
+        <>
+          Saem também <b>{plural(data.xmlsNaoLancados.quantidade, 'XML', 'XMLs')}</b> de notas lidas
+          e nunca lançadas.{' '}
+        </>
+      )}
       {data.acessos.registros + data.acessos.sessoes > 0 && (
         <>
           Saem também{' '}
@@ -438,6 +457,7 @@ function paraFormulario(config: ConfigRetencao): RascunhoRetencao {
     acessos: prazo(config.acessos),
     lixeira: prazo(config.lixeira),
     arquivosNaoLancadosDias: String(config.arquivosNaoLancadosDias),
+    xmlsNaoLancadosDias: String(config.xmlsNaoLancadosDias),
   };
 }
 
@@ -452,5 +472,6 @@ function deFormulario(rascunho: RascunhoRetencao) {
       ]),
     ),
     arquivosNaoLancadosDias: numero(rascunho.arquivosNaoLancadosDias),
+    xmlsNaoLancadosDias: numero(rascunho.xmlsNaoLancadosDias),
   };
 }

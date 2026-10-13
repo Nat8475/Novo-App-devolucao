@@ -1,8 +1,18 @@
 import { ListFilter, ScanBarcode } from 'lucide-react';
 import { Link } from 'react-router';
-import { explicarSemResultado, type AbaNotas, type FiltrosNotas } from '@/shared/lista-notas';
+import type { TipoNota } from '@/shared/alertas';
+import {
+  descreverMovimento,
+  explicarAlternativas,
+  explicarSemResultado,
+  rotuloVerTipo,
+  type AbaNotas,
+  type FiltrosNotas,
+} from '@/shared/lista-notas';
 import { EstadoVazio, SemResultado } from '@/client/components/estado-vazio';
+import { Placa } from '@/client/components/placa';
 import { Button } from '@/client/components/ui/button';
+import { rotuloNota } from './rotulo-nota';
 import type { ListaNotas } from './usar-notas';
 
 /** Aba sem notas e sem filtros: o que dizer (rodada 8, "Notas · nada pendente"). */
@@ -45,6 +55,8 @@ export function ListaNotasVazia({
   podeLancar,
   aoLimpar,
   aoVerTodas,
+  aoVerTipo,
+  aoAbrir,
   tamanho = 'pagina',
 }: {
   data: ListaNotas;
@@ -55,6 +67,10 @@ export function ListaNotasVazia({
   aoLimpar: () => void;
   /** Abre a aba "Todas" com os mesmos filtros. */
   aoVerTodas: () => void;
+  /** Troca o filtro de tipo (sugestão "Ver as 2 avarias"). */
+  aoVerTipo: (tipo: TipoNota) => void;
+  /** Abre uma nota das "Últimas movimentadas". */
+  aoAbrir: (id: number) => void;
   tamanho?: 'pagina' | 'bloco';
 }) {
   const novoLancamento = podeLancar && (
@@ -67,6 +83,7 @@ export function ListaNotasVazia({
   );
 
   if (temFiltro) {
+    const sugestaoTipo = data.alternativas?.porTipo[0];
     const nomes = {
       fornecedor: data.opcoes.fornecedores.find((f) => f.id === filtros.fornecedorId)?.razaoSocial,
       filial: (() => {
@@ -80,15 +97,24 @@ export function ListaNotasVazia({
         tamanho={tamanho}
         aoLimpar={aoLimpar}
         acoes={
-          filtros.aba !== 'todas' && (
-            <Button variant="ghost" onClick={aoVerTodas}>
-              <ListFilter aria-hidden />
-              Procurar em todos os status
-            </Button>
-          )
+          <>
+            {sugestaoTipo && (
+              <Button variant="secondary" onClick={() => aoVerTipo(sugestaoTipo.tipo)}>
+                {rotuloVerTipo(sugestaoTipo)}
+              </Button>
+            )}
+            {filtros.aba !== 'todas' && (
+              <Button variant="ghost" onClick={aoVerTodas}>
+                <ListFilter aria-hidden />
+                Procurar em todos os status
+              </Button>
+            )}
+          </>
         }
       >
-        {explicarSemResultado(filtros, nomes)} Mude ou limpe os filtros para ver mais notas.
+        {explicarSemResultado(filtros, nomes)}{' '}
+        {explicarAlternativas(filtros, data.alternativas) ||
+          'Mude ou limpe os filtros para ver mais notas.'}
       </SemResultado>
     );
   }
@@ -107,21 +133,52 @@ export function ListaNotasVazia({
   }
 
   const vazia = ABA_VAZIA[filtros.aba];
+  const movimentadas = filtros.aba === 'pendentes' ? data.ultimasMovimentadas : [];
   return (
-    <EstadoVazio
-      titulo={vazia.titulo}
-      tom={vazia.boaNoticia ? 'ok' : 'neutro'}
-      tamanho={tamanho}
-      acoes={
-        <>
-          {filtros.aba === 'pendentes' && novoLancamento}
-          <Button variant="secondary" onClick={aoVerTodas}>
-            Ver todas as notas
-          </Button>
-        </>
-      }
-    >
-      {vazia.texto}
-    </EstadoVazio>
+    <>
+      <EstadoVazio
+        titulo={vazia.titulo}
+        tom={vazia.boaNoticia ? 'ok' : 'neutro'}
+        tamanho={tamanho}
+        acoes={
+          <>
+            {filtros.aba === 'pendentes' && novoLancamento}
+            <Button variant="secondary" onClick={aoVerTodas}>
+              Ver todas as notas
+            </Button>
+          </>
+        }
+      >
+        {vazia.texto}
+      </EstadoVazio>
+      {movimentadas.length > 0 && (
+        <section
+          aria-labelledby="ultimas-movimentadas"
+          className="mx-auto mb-8 w-full max-w-130 px-6"
+        >
+          <h3 id="ultimas-movimentadas" className="t-label mb-1.5 text-ink3">
+            Últimas movimentadas
+          </h3>
+          <ul className="flex flex-col">
+            {movimentadas.map((n) => (
+              <li key={n.id} className="border-b border-line2 last:border-0">
+                <button
+                  type="button"
+                  onClick={() => aoAbrir(n.id)}
+                  aria-label={`Abrir a nota ${rotuloNota(n)}`}
+                  className="flex w-full items-center gap-3 py-2 text-left text-[0.875rem] hover:bg-surface2"
+                >
+                  <Placa>{rotuloNota(n)}</Placa>
+                  <span className="min-w-0 flex-1 truncate font-semibold">{n.razaoSocial}</span>
+                  <span className="shrink-0 text-ink3">
+                    {descreverMovimento(n.status, n.atualizadoEm)}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
   );
 }

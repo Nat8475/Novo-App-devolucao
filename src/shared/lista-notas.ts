@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ROTULOS_TIPO_NOTA, TIPOS_NOTA, type TipoNota } from './alertas';
 import type { AlertaFornecedor } from './fornecedores';
+import type { StatusNota } from './notas';
 
 /** Abas fixas da lista de notas (rodada 3a, tela 1). As visões salvas ficam depois delas. */
 export const ABAS_NOTAS = [
@@ -148,4 +149,74 @@ export function explicarSemResultado(
     return `${nomes.fornecedor ?? 'O fornecedor escolhido'} não tem NFD${resto}.`;
   }
   return `Nenhuma NFD${resto}.`;
+}
+
+/** Plural dos tipos ("Ver as 2 avarias"). Os três são femininos. */
+const PLURAL_TIPO: Record<TipoNota, string> = {
+  falta: 'faltas',
+  avaria: 'avarias',
+  rejeicao: 'rejeições',
+};
+
+/** Notas que os filtros escondem (vêm da API quando a lista está vazia). */
+export type AlternativasSemResultado = {
+  porTipo: { tipo: TipoNota; quantidade: number }[];
+  emOutrosStatus: number;
+};
+
+function notasDoTipo(quantidade: number, tipo: TipoNota | undefined) {
+  const notas = `${quantidade} ${quantidade === 1 ? 'nota' : 'notas'}`;
+  return tipo ? `${notas} de ${ROTULOS_TIPO_NOTA[tipo].toLowerCase()}` : notas;
+}
+
+/**
+ * O que os filtros escondem (rodada 8): "Há 2 notas de avaria com os mesmos filtros e 1 nota de
+ * rejeição em outros status." Sem nada escondido, fica vazio.
+ */
+export function explicarAlternativas(
+  filtros: Pick<FiltrosNotas, 'tipo'>,
+  alternativas: AlternativasSemResultado | null | undefined,
+): string {
+  if (!alternativas) return '';
+  const partes: string[] = [];
+  if (alternativas.porTipo.length) {
+    const tipos = alternativas.porTipo.map((t) => notasDoTipo(t.quantidade, t.tipo));
+    partes.push(`${tipos.join(' e ')} com os mesmos filtros`);
+  }
+  if (alternativas.emOutrosStatus) {
+    partes.push(`${notasDoTipo(alternativas.emOutrosStatus, filtros.tipo)} em outros status`);
+  }
+  return partes.length ? `Há ${partes.join(' e ')}.` : '';
+}
+
+/** Botão da sugestão: "Ver as 2 avarias", "Ver a falta". */
+export function rotuloVerTipo({ tipo, quantidade }: { tipo: TipoNota; quantidade: number }) {
+  return quantidade === 1
+    ? `Ver a ${ROTULOS_TIPO_NOTA[tipo].toLowerCase()}`
+    : `Ver as ${quantidade} ${PLURAL_TIPO[tipo]}`;
+}
+
+const FUSO_BRASILIA = { timeZone: 'America/Sao_Paulo' } as const;
+
+/** Situação para quem lê "Últimas movimentadas": no feminino, de "nota". */
+const MOVIMENTO: Record<Exclude<StatusNota, 'pendente'>, string> = {
+  'em-transferencia': 'em transferência',
+  devolvido: 'devolvida',
+  venda: 'vendida',
+  arquivada: 'arquivada',
+};
+
+/** "devolvida ontem", "arquivada em 09/10", "em transferência" (rodada 8, "Últimas movimentadas"). */
+export function descreverMovimento(status: StatusNota, quando: number, agora = Date.now()): string {
+  if (status === 'pendente') return 'pendente';
+  if (status === 'em-transferencia') return MOVIMENTO[status];
+  const dia = (momento: number) => new Date(momento).toLocaleDateString('pt-BR', FUSO_BRASILIA);
+  const ontem = agora - DIA;
+  const data =
+    dia(quando) === dia(agora)
+      ? 'hoje'
+      : dia(quando) === dia(ontem)
+        ? 'ontem'
+        : `em ${new Date(quando).toLocaleDateString('pt-BR', { ...FUSO_BRASILIA, day: '2-digit', month: '2-digit' })}`;
+  return `${MOVIMENTO[status]} ${data}`;
 }
