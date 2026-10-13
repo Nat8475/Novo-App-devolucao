@@ -1,7 +1,11 @@
 import { RotateCw, ScanBarcode } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { filtrosHistoricoSchema, type AbaHistoricoEmails } from '@/shared/emails/envio';
+import {
+  filtrosHistoricoSchema,
+  ROTULOS_TIPO_EMAIL,
+  type AbaHistoricoEmails,
+} from '@/shared/emails/envio';
 import { formatarHora } from '@/shared/formatacao';
 import { CarregandoTabela } from '@/client/components/carregando';
 import { EstadoVazio } from '@/client/components/estado-vazio';
@@ -18,7 +22,7 @@ import {
   type EmailDoHistorico,
 } from '@/client/features/emails/usar-emails';
 
-const ROTULOS_TIPO = { nfd: 'NFD' } as const;
+const ROTULOS_TIPO = ROTULOS_TIPO_EMAIL;
 
 /** "10/10 14:32": quando saiu, para quando está agendado ou quando foi criado. */
 function quando(email: EmailDoHistorico) {

@@ -14,15 +14,23 @@ import {
   sqliteTable,
   text,
   uniqueIndex,
+  type AnySQLiteColumn,
 } from 'drizzle-orm/sqlite-core';
 import { TIPOS_NOTA } from '../../shared/alertas';
 import { CATEGORIAS_ARQUIVO } from '../../shared/arquivos';
+import { ENTIDADES_COMENTARIO } from '../../shared/comentarios';
+import { STATUS_CONFERENCIA } from '../../shared/conferencia';
 import { SITUACOES_EMAIL, TIPOS_EMAIL } from '../../shared/emails/envio';
 import type { TipoEmailFixo } from '@/shared/emails-fixos';
 import type { AlertaFornecedor } from '@/shared/fornecedores';
 import type { ItemNota } from '@/shared/nfe/ler-xml';
 import { STATUS_NOTA } from '../../shared/notas';
 import type { Permissao } from '@/shared/permissoes';
+import {
+  SITUACOES_CONFIRMACAO,
+  STATUS_TRANSFERENCIA,
+  TIPOS_COMPROVANTE,
+} from '../../shared/transferencias';
 import { ALCANCES_VISAO, LAYOUTS_VISAO, TELAS_VISAO, type FiltrosVisao } from '../../shared/visoes';
 
 const agora = sql`(unixepoch('subsec') * 1000)`;
@@ -30,6 +38,17 @@ const agora = sql`(unixepoch('subsec') * 1000)`;
 const criadoEm = () => integer('criado_em', { mode: 'timestamp_ms' }).notNull().default(agora);
 const atualizadoEm = () =>
   integer('atualizado_em', { mode: 'timestamp_ms' }).notNull().default(agora);
+
+/**
+ * Lixeira (requisitos §14; rodada 4, "Lixeira"): o registro excluído fica com a data, quem
+ * excluiu e o motivo, some das telas e volta ao restaurar. A limpeza diária apaga de vez depois
+ * do prazo `retencao.lixeira`. Toda consulta das telas filtra `excluido_em is null`.
+ */
+const colunasLixeira = () => ({
+  excluidoEm: integer('excluido_em', { mode: 'timestamp_ms' }),
+  excluidoPor: integer('excluido_por').references((): AnySQLiteColumn => usuarios.id),
+  motivoExclusao: text('motivo_exclusao').notNull().default(''),
+});
 
 /** Cargos criados pelo Admin, com as permissões marcadas (requisitos §5.2). */
 export const cargos = sqliteTable(
@@ -399,6 +418,14 @@ export const notas = sqliteTable(
     observacoes: text('observacoes').notNull().default(''),
     /** Lançada sem XML (requisitos §7.1). */
     manual: integer('manual', { mode: 'boolean' }).notNull().default(false),
+    /** Baixa para venda (requisitos §8.2): a venda em que a nota saiu. Limpa na reabertura. */
+    vendaId: integer('venda_id').references((): AnySQLiteColumn => vendas.id),
+    /**
+     * Saída da nota (devolvida ou vendida): fim dos dias em armazenagem (requisitos §8).
+     * Limpa na reabertura.
+     */
+    saidaEm: integer('saida_em', { mode: 'timestamp_ms' }),
+    ...colunasLixeira(),
     /** Nota manual já conferida com o XML ("Completar com o XML"; rodada 3a, tela 6). */
     xmlConferidoEm: integer('xml_conferido_em', { mode: 'timestamp_ms' }),
     criadoPor: integer('criado_por')
@@ -417,6 +444,8 @@ export const notas = sqliteTable(
     index('notas_fornecedor').on(t.fornecedorId),
     index('notas_lancamento').on(t.lancamentoId),
     index('notas_data').on(t.criadoEm),
+    index('notas_venda').on(t.vendaId),
+    index('notas_excluido').on(t.excluidoEm),
   ],
 );
 
@@ -440,6 +469,7 @@ export const arquivos = sqliteTable(
       .notNull()
       .references(() => usuarios.id),
     enviadoEm: integer('enviado_em', { mode: 'timestamp_ms' }).notNull().default(agora),
+    ...colunasLixeira(),
   },
   (t) => [
     uniqueIndex('arquivos_chave_r2_unica').on(t.chaveR2),
@@ -474,6 +504,13 @@ export const emails = sqliteTable(
     /** Tipo de e-mail (por enquanto, o de NFD). */
     tipo: text('tipo', { enum: TIPOS_EMAIL }).notNull(),
     lancamentoId: integer('lancamento_id').references(() => lancamentos.id),
+    /**
+     * Transferência do e-mail (transferência, reagendamento, cancelamento e entrega, todos na
+     * mesma conversa; requisitos §9.2 e §9.3).
+     */
+    transferenciaId: integer('transferencia_id').references(
+      (): AnySQLiteColumn => transferencias.id,
+    ),
     fornecedorId: integer('fornecedor_id').references(() => fornecedores.id),
     /**
      * Mensagem a que esta responde, na mesma conversa: nas partes 2 em diante, a parte 1; num
@@ -525,6 +562,7 @@ export const emails = sqliteTable(
     index('emails_situacao').on(t.situacao, t.agendadoPara),
     index('emails_enviado').on(t.enviadoEm),
     index('emails_principal').on(t.principalId),
+    index('emails_transferencia').on(t.transferenciaId),
   ],
 );
 
@@ -590,4 +628,308 @@ export const visoesUsuarios = sqliteTable(
     primaryKey({ columns: [t.usuarioId, t.visaoId] }),
     index('visoes_usuarios_visao').on(t.visaoId),
   ],
+);
+
+/**
+ * Transferências (requisitos §9; rodada 4): notas de um fornecedor que saem da Matriz para a
+ * filial entregar. Reagendamentos, cancelamento, entrega, protocolo e conferência ficam na
+ * linha do tempo (auditoria com `entidade = 'transferencia'`).
+ */
+export const transferencias = sqliteTable(
+  'transferencias',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    fornecedorId: integer('fornecedor_id')
+      .notNull()
+      .references(() => fornecedores.id),
+    status: text('status', { enum: STATUS_TRANSFERENCIA }).notNull().default('em-transferencia'),
+    /** Nome do tipo de frete escolhido (lista `tiposFrete` do Admin), como estava na criação. */
+    tipoFrete: text('tipo_frete').notNull(),
+    /** Digitado quando o tipo de frete exige (calculado em outro sistema). */
+    freteCentavos: integer('frete_centavos'),
+    /** Data agendada (meio-dia UTC do dia, em ms; ver `src/shared/transferencias.ts`). */
+    agendadaPara: integer('agendada_para', { mode: 'timestamp_ms' }).notNull(),
+    transportadora: text('transportadora').notNull().default(''),
+    pedido: text('pedido').notNull().default(''),
+    motorista: text('motorista').notNull().default(''),
+    /** Cavalo + até 3 reboques, cada um um número de frota (exibida "2856/1365"). */
+    frota: text('frota', { mode: 'json' }).$type<string[]>().notNull().default([]),
+    pallets: integer('pallets'),
+    /** Filial que entrega; null = "Nenhuma". */
+    filialId: integer('filial_id').references(() => filiais.id),
+    observacoes: text('observacoes').notNull().default(''),
+    /** Entrega registrada (pela Matriz ou validada da confirmação da filial). */
+    entregueEm: integer('entregue_em', { mode: 'timestamp_ms' }),
+    recebedor: text('recebedor').notNull().default(''),
+    canceladaEm: integer('cancelada_em', { mode: 'timestamp_ms' }),
+    motivoCancelamento: text('motivo_cancelamento').notNull().default(''),
+    criadoPor: integer('criado_por')
+      .notNull()
+      .references(() => usuarios.id),
+    criadoEm: criadoEm(),
+    atualizadoEm: atualizadoEm(),
+    ...colunasLixeira(),
+  },
+  (t) => [
+    index('transferencias_fornecedor').on(t.fornecedorId),
+    index('transferencias_status').on(t.status, t.agendadaPara),
+    index('transferencias_filial').on(t.filialId),
+    index('transferencias_excluido').on(t.excluidoEm),
+  ],
+);
+
+/**
+ * Notas de cada transferência. A nota fica ligada mesmo depois de reaberta: a transferência
+ * concluída continua no histórico como foi, com a anotação (requisitos §8.3).
+ */
+export const transferenciasNotas = sqliteTable(
+  'transferencias_notas',
+  {
+    transferenciaId: integer('transferencia_id')
+      .notNull()
+      .references(() => transferencias.id, { onDelete: 'cascade' }),
+    notaId: integer('nota_id')
+      .notNull()
+      .references(() => notas.id),
+    /** A nota foi reaberta depois da entrega (anotação; requisitos §8.3). */
+    reabertaEm: integer('reaberta_em', { mode: 'timestamp_ms' }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.transferenciaId, t.notaId] }),
+    index('transferencias_notas_nota').on(t.notaId),
+  ],
+);
+
+/**
+ * Link exclusivo da transferência para a filial confirmar a entrega sem login (requisitos §9.4).
+ * Quem tem o link guarda o token; aqui fica só o hash. Expira e pode ser revogado.
+ */
+export const linksFilial = sqliteTable(
+  'links_filial',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    transferenciaId: integer('transferencia_id')
+      .notNull()
+      .references(() => transferencias.id, { onDelete: 'cascade' }),
+    tokenHash: text('token_hash').notNull(),
+    expiraEm: integer('expira_em', { mode: 'timestamp_ms' }).notNull(),
+    revogadoEm: integer('revogado_em', { mode: 'timestamp_ms' }),
+    revogadoPor: integer('revogado_por').references(() => usuarios.id),
+    /** Última vez que a filial abriu o link (linha do tempo: "Link da filial aberto"). */
+    abertoEm: integer('aberto_em', { mode: 'timestamp_ms' }),
+    /** Último lembrete enviado à filial (configuração `confirmacaoFilial`). */
+    lembreteEm: integer('lembrete_em', { mode: 'timestamp_ms' }),
+    criadoPor: integer('criado_por').references(() => usuarios.id),
+    criadoEm: criadoEm(),
+  },
+  (t) => [
+    uniqueIndex('links_filial_token_unico').on(t.tokenHash),
+    index('links_filial_transferencia').on(t.transferenciaId),
+  ],
+);
+
+/**
+ * Confirmação de entrega enviada pela filial pelo link (requisitos §9.4): registra a entrega
+ * direto ou fica aguardando a validação de um usuário da Matriz (configuração `confirmacaoFilial`).
+ */
+export const confirmacoesFilial = sqliteTable(
+  'confirmacoes_filial',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    transferenciaId: integer('transferencia_id')
+      .notNull()
+      .references(() => transferencias.id, { onDelete: 'cascade' }),
+    linkId: integer('link_id')
+      .notNull()
+      .references(() => linksFilial.id),
+    /** Data da entrega informada pela filial. */
+    entregueEm: integer('entregue_em', { mode: 'timestamp_ms' }).notNull(),
+    recebedor: text('recebedor').notNull(),
+    observacoes: text('observacoes').notNull().default(''),
+    situacao: text('situacao', { enum: SITUACOES_CONFIRMACAO }).notNull(),
+    validadoPor: integer('validado_por').references(() => usuarios.id),
+    validadoEm: integer('validado_em', { mode: 'timestamp_ms' }),
+    motivoRecusa: text('motivo_recusa').notNull().default(''),
+    criadoEm: criadoEm(),
+  },
+  (t) => [index('confirmacoes_filial_transferencia').on(t.transferenciaId, t.situacao)],
+);
+
+/**
+ * Comprovantes de entrega (canhoto e comunicado assinados; requisitos §9.4), no R2. Enviados
+ * pela Matriz ("Registrar entrega") ou pela filial (link, sem usuário). Guardados pelo prazo
+ * `retencao.comprovantes` (mínimo legal de 5 anos), contado da entrega.
+ */
+export const comprovantes = sqliteTable(
+  'comprovantes',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    transferenciaId: integer('transferencia_id')
+      .notNull()
+      .references(() => transferencias.id),
+    /** Enviado pela filial: a confirmação a que pertence. */
+    confirmacaoId: integer('confirmacao_id').references(() => confirmacoesFilial.id),
+    tipo: text('tipo', { enum: TIPOS_COMPROVANTE }).notNull(),
+    chaveR2: text('chave_r2').notNull(),
+    nome: text('nome').notNull(),
+    mime: text('mime').notNull(),
+    tamanho: integer('tamanho').notNull(),
+    /** null = enviado pela filial, pelo link. */
+    enviadoPor: integer('enviado_por').references(() => usuarios.id),
+    enviadoEm: integer('enviado_em', { mode: 'timestamp_ms' }).notNull().default(agora),
+  },
+  (t) => [
+    uniqueIndex('comprovantes_chave_r2_unica').on(t.chaveR2),
+    index('comprovantes_transferencia').on(t.transferenciaId),
+    index('comprovantes_confirmacao').on(t.confirmacaoId),
+  ],
+);
+
+/**
+ * Catálogo de produtos de cada fornecedor (requisitos §6.6), usado na conferência por bipagem.
+ * O código é o `cProd` das notas: código Havan + variação (ex.: `448866-2`).
+ */
+export const produtos = sqliteTable(
+  'produtos',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    fornecedorId: integer('fornecedor_id')
+      .notNull()
+      .references(() => fornecedores.id),
+    codigo: text('codigo').notNull(),
+    descricao: text('descricao').notNull().default(''),
+    /** Peças em cada caixa (impresso na etiqueta sorter, não codificado). */
+    pecasPorEmbalagem: integer('pecas_por_embalagem'),
+    /** Categoria da etiqueta sorter (ex.: Utilidades domésticas). */
+    categoria: text('categoria').notNull().default(''),
+    criadoEm: criadoEm(),
+    atualizadoEm: atualizadoEm(),
+  },
+  (t) => [uniqueIndex('produtos_fornecedor_codigo').on(t.fornecedorId, t.codigo)],
+);
+
+/**
+ * GTINs da caixa de cada produto (vários por produto). Aprendidos na conferência (GTIN
+ * desconhecido → item da nota) ou editados no catálogo.
+ */
+export const produtosGtins = sqliteTable(
+  'produtos_gtins',
+  {
+    produtoId: integer('produto_id')
+      .notNull()
+      .references(() => produtos.id, { onDelete: 'cascade' }),
+    /** GTIN-14 da caixa, só dígitos. */
+    gtin: text('gtin').notNull(),
+    criadoPor: integer('criado_por').references(() => usuarios.id),
+    criadoEm: criadoEm(),
+  },
+  (t) => [primaryKey({ columns: [t.produtoId, t.gtin] }), index('produtos_gtins_gtin').on(t.gtin)],
+);
+
+/**
+ * Conferência por bipagem da carga de uma transferência (requisitos §9.5). Não é obrigatória;
+ * divergência não bloqueia a saída, mas fica registrada.
+ */
+export const conferencias = sqliteTable(
+  'conferencias',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    transferenciaId: integer('transferencia_id')
+      .notNull()
+      .references(() => transferencias.id),
+    status: text('status', { enum: STATUS_CONFERENCIA }).notNull().default('em-andamento'),
+    /** Resultado na conclusão: por item, esperado × conferido (peças). */
+    resultado: text('resultado', { mode: 'json' }).$type<unknown>(),
+    divergente: integer('divergente', { mode: 'boolean' }).notNull().default(false),
+    iniciadaPor: integer('iniciada_por')
+      .notNull()
+      .references(() => usuarios.id),
+    iniciadaEm: integer('iniciada_em', { mode: 'timestamp_ms' }).notNull().default(agora),
+    concluidaPor: integer('concluida_por').references(() => usuarios.id),
+    concluidaEm: integer('concluida_em', { mode: 'timestamp_ms' }),
+  },
+  (t) => [index('conferencias_transferencia').on(t.transferenciaId)],
+);
+
+/**
+ * Cada leitura da conferência (ou quantidade digitada de peças fora da caixa). Pode chegar
+ * depois, da fila do aparelho sem internet: `id_cliente` evita gravar a mesma leitura duas vezes.
+ */
+export const conferenciasLeituras = sqliteTable(
+  'conferencias_leituras',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    conferenciaId: integer('conferencia_id')
+      .notNull()
+      .references(() => conferencias.id, { onDelete: 'cascade' }),
+    /** Identificador gerado no aparelho. */
+    idCliente: text('id_cliente').notNull(),
+    /** Texto lido (QR SGTIN-96 em hexadecimal ou código de barras GTIN-14); vazio no manual. */
+    codigo: text('codigo').notNull().default(''),
+    gtin: text('gtin'),
+    /** Número de série da caixa (do QR): a mesma caixa não conta duas vezes. */
+    serie: text('serie'),
+    produtoId: integer('produto_id').references(() => produtos.id),
+    /** Nota e item (código `cProd`) a que a leitura foi ligada. */
+    notaId: integer('nota_id').references(() => notas.id),
+    codigoItem: text('codigo_item'),
+    /** Peças contadas por esta leitura (caixa × peças por caixa, ou o número digitado). */
+    pecas: integer('pecas').notNull().default(0),
+    manual: integer('manual', { mode: 'boolean' }).notNull().default(false),
+    /** Caixa já lida antes (avisada e não contada). */
+    repetida: integer('repetida', { mode: 'boolean' }).notNull().default(false),
+    lidaEm: integer('lida_em', { mode: 'timestamp_ms' }).notNull(),
+    usuarioId: integer('usuario_id')
+      .notNull()
+      .references(() => usuarios.id),
+    criadoEm: criadoEm(),
+  },
+  (t) => [
+    uniqueIndex('conferencias_leituras_cliente').on(t.conferenciaId, t.idCliente),
+    index('conferencias_leituras_caixa').on(t.conferenciaId, t.gtin, t.serie),
+  ],
+);
+
+/**
+ * Baixa para venda (requisitos §8.2): uma ou várias notas pendentes vendidas inteiras, com
+ * motivo (lista `motivosVenda` do Admin), valor, data e número do documento de venda.
+ */
+export const vendas = sqliteTable(
+  'vendas',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    motivo: text('motivo').notNull(),
+    valorCentavos: integer('valor_centavos').notNull(),
+    data: integer('data', { mode: 'timestamp_ms' }).notNull(),
+    numeroDocumento: text('numero_documento').notNull(),
+    observacoes: text('observacoes').notNull().default(''),
+    criadoPor: integer('criado_por')
+      .notNull()
+      .references((): AnySQLiteColumn => usuarios.id),
+    criadoEm: criadoEm(),
+  },
+  (t) => [index('vendas_data').on(t.data)],
+);
+
+/**
+ * Comentários com menção (@usuário) nas notas e nas transferências (requisitos §14). As menções
+ * avisam na central de notificações (Fase 3).
+ */
+export const comentarios = sqliteTable(
+  'comentarios',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    entidade: text('entidade', { enum: ENTIDADES_COMENTARIO }).notNull(),
+    entidadeId: integer('entidade_id').notNull(),
+    texto: text('texto').notNull(),
+    /** Ids dos usuários mencionados. */
+    mencoes: text('mencoes', { mode: 'json' }).$type<number[]>().notNull().default([]),
+    autorId: integer('autor_id')
+      .notNull()
+      .references(() => usuarios.id),
+    criadoEm: criadoEm(),
+    editadoEm: integer('editado_em', { mode: 'timestamp_ms' }),
+    ...colunasLixeira(),
+  },
+  (t) => [index('comentarios_entidade').on(t.entidade, t.entidadeId, t.criadoEm)],
 );

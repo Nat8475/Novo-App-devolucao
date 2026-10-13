@@ -4,7 +4,9 @@ import { registrarErro } from '../erros';
 import type { AppEnv } from '../tipos';
 import { processarFilaDeEmails } from './emails-nfd';
 import { apagarArquivosNaoLancados } from './tarefas-arquivos-nao-lancados';
+import { apagarLixeiraVencida } from './tarefas-lixeira';
 import { apagarAcessosVencidos } from './tarefas-retencao-acessos';
+import { apagarComprovantesVencidos } from './tarefas-retencao-comprovantes';
 import { apagarFotosVencidas } from './tarefas-retencao-fotos';
 import { apagarXmlsNaoLancados, apagarXmlsVencidos } from './tarefas-retencao-xmls';
 import { buscarXmlsNotasManuais } from './tarefas-xml-notas-manuais';
@@ -72,6 +74,20 @@ export function tarefasDoMomento(env: Bindings, momento: number): Tarefa[] {
       executar: async () => {
         const { apagados } = await apagarXmlsNaoLancados(db, momento);
         return apagados ? `XMLs de notas não lançadas apagados: ${apagados}.` : null;
+      },
+    },
+    {
+      nome: 'retenção dos comprovantes',
+      executar: async () => {
+        const { apagados } = await apagarComprovantesVencidos(db, env, momento);
+        return apagados ? `Retenção: ${apagados} comprovantes de entrega apagados.` : null;
+      },
+    },
+    {
+      nome: 'lixeira',
+      executar: async () => {
+        const { apagados } = await apagarLixeiraVencida(db, env, momento);
+        return apagados ? `Lixeira: ${apagados} itens apagados de vez.` : null;
       },
     },
     {

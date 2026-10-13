@@ -21,6 +21,9 @@ import { DialogoEnviarEmail } from '@/client/features/emails/dialogo-enviar-emai
 import { useEmailsDaNota } from '@/client/features/emails/usar-emails';
 import { useTelaEstreita } from '@/client/lib/usar-tela';
 import { cn } from '@/client/lib/utils';
+import { Comentarios } from '@/client/features/comentarios/comentarios';
+import { OndeEsta } from '@/client/features/transferencias/onde-esta';
+import { AcoesDaNota } from './acoes-da-nota';
 import { DetalheNotaCelular } from './detalhe-nota-celular';
 import { DialogoCompletarXml } from './dialogo-completar-xml';
 import { dataCurta, dataLonga } from './datas-nota';
@@ -35,7 +38,7 @@ import {
 import { rotuloNota } from './rotulo-nota';
 import { useNota, type DetalheDaNota } from './usar-notas';
 
-type Aba = 'resumo' | 'itens' | 'anexos' | 'emails' | 'historico';
+type Aba = 'resumo' | 'itens' | 'anexos' | 'emails' | 'comentarios' | 'historico';
 
 export type PropsDetalheNota = {
   id: number;
@@ -153,6 +156,7 @@ function DetalheNotaComputador({ id, aoFechar, linkPagina }: PropsDetalheNota) {
                 contador: nota.anexos.length + (nota.temXml ? 1 : 0),
               },
               { valor: 'emails', titulo: 'E-mails', contador: emails.data?.length ?? 0 },
+              { valor: 'comentarios', titulo: 'Comentários' },
               { valor: 'historico', titulo: 'Histórico' },
             ]}
           />
@@ -176,25 +180,27 @@ function DetalheNotaComputador({ id, aoFechar, linkPagina }: PropsDetalheNota) {
         {aba === 'itens' && <Itens nota={nota} />}
         {aba === 'anexos' && <Anexos nota={nota} fotos={fotos} comunicados={comunicados} />}
         {aba === 'emails' && <AbaEmails notaId={nota.id} />}
+        {aba === 'comentarios' && <Comentarios entidade="nota" id={nota.id} />}
         {aba === 'historico' && <Eventos eventos={nota.eventos} />}
       </div>
 
-      {podeLancar && (
-        <footer className="flex flex-wrap gap-2.5 border-t border-line px-6 py-4">
-          {nota.podeCompletar && (
-            <Button onClick={() => setCompletando(true)}>
-              <FileSearch aria-hidden />
-              Completar com o XML
-            </Button>
-          )}
+      <footer className="flex flex-wrap gap-2.5 border-t border-line px-6 py-4 empty:hidden">
+        {podeLancar && nota.podeCompletar && (
+          <Button onClick={() => setCompletando(true)}>
+            <FileSearch aria-hidden />
+            Completar com o XML
+          </Button>
+        )}
+        {podeLancar && (
           <Button variant="secondary" onClick={() => setEnviandoEmail(true)}>
             <Mail aria-hidden />
             {emails.data?.some((e) => e.situacao === 'enviado')
               ? 'Reenviar e-mail'
               : 'Enviar e-mail'}
           </Button>
-        </footer>
-      )}
+        )}
+        <AcoesDaNota nota={nota} />
+      </footer>
       {enviandoEmail && (
         <DialogoEnviarEmail notaIds={[nota.id]} aoFechar={() => setEnviandoEmail(false)} />
       )}
@@ -281,6 +287,8 @@ function Resumo({ nota, aoVerAnexos }: { nota: DetalheDaNota; aoVerAnexos: () =>
           </p>
         )}
       </section>
+
+      <OndeEsta notaId={nota.id} status={nota.status} />
 
       <section>
         <h3 className="t-label mb-2">Últimos eventos</h3>

@@ -238,6 +238,67 @@ export const configuracoesSchema = {
    * de notas, iguais para todos. A primeira regra ativa que bater vale.
    */
   destaques: destaquesSchema,
+  /**
+   * Tipos de frete da transferência (requisitos §9.1, lista editável no Admin, §17): escolhido a
+   * cada transferência. Os que exigem valor pedem o frete digitado (calculado em outro sistema).
+   */
+  tiposFrete: z.object({
+    tipos: z
+      .array(
+        z.object({
+          nome: z.string().trim().min(1, 'Dê um nome ao tipo de frete.').max(40),
+          exigeValor: z.boolean().default(false),
+          /** Conta como "cobrado" no relatório por tipo de frete (Cortesia não). */
+          cobrado: z.boolean().default(true),
+        }),
+      )
+      .min(1, 'Deixe pelo menos um tipo de frete.')
+      .max(20)
+      .refine((tipos) => new Set(tipos.map((t) => t.nome.toLowerCase())).size === tipos.length, {
+        message: 'Há tipos de frete com o mesmo nome.',
+      })
+      .default([
+        { nome: 'Tabela', exigeValor: false, cobrado: true },
+        { nome: 'Valor + ICMS', exigeValor: true, cobrado: true },
+        { nome: 'Valor', exigeValor: true, cobrado: true },
+        { nome: 'Cortesia', exigeValor: false, cobrado: false },
+      ]),
+  }),
+
+  /** Motivos da baixa para venda (requisitos §8.2, lista editável no Admin). */
+  motivosVenda: z.object({
+    motivos: z
+      .array(z.string().trim().min(3, 'Escreva o motivo da venda.').max(80))
+      .min(1, 'Deixe pelo menos um motivo de venda.')
+      .max(30)
+      .default([
+        'Autorizada pelo fornecedor',
+        'Não compensa devolver',
+        'Fornecedor vai emitir débito',
+      ]),
+  }),
+
+  /**
+   * Confirmação de entrega pela filial, por link (requisitos §9.4 e §17): tudo configurável.
+   */
+  confirmacaoFilial: z.object({
+    /** O e-mail da transferência leva o link. */
+    ligado: z.boolean().default(true),
+    /** Dias até o link expirar, contados da criação. */
+    expiraDias: z.number().int().min(1).max(90).default(7),
+    /** Lembrete à filial: dias depois da data agendada (0 = sem lembrete). */
+    lembreteDiasDepois: z.number().int().min(0).max(30).default(2),
+    /** Repete o lembrete a cada N dias enquanto não confirmar (0 = não repete). */
+    repetirLembreteDias: z.number().int().min(0).max(30).default(0),
+    /** Fotos exigidas na confirmação (canhoto e comunicado juntos). */
+    minimoFotos: z.number().int().min(0).max(10).default(1),
+    /** A confirmação fica aguardando a validação de um usuário da Matriz. */
+    exigeValidacao: z.boolean().default(true),
+    /**
+     * Cargos que validam a confirmação. Vazio = quem tem a permissão "Registrar entrega".
+     */
+    cargosValidam: z.array(z.number().int().positive()).max(50).default([]),
+  }),
 } as const;
 
 export type ChaveConfiguracao = keyof typeof configuracoesSchema;

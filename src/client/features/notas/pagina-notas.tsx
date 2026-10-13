@@ -54,6 +54,7 @@ import { destaqueDaLinha, type DestaqueDaNota } from './destaque';
 import { ListaNotasVazia } from './lista-vazia';
 import { NotasCelular } from './notas-celular';
 import { rotuloNota } from './rotulo-nota';
+import { AcoesEmLote, PERMISSOES_SELECAO } from './acoes-em-lote';
 import { filtrosParaQuery, useNotas, type NotaDaLista } from './usar-notas';
 
 const classeTh = 't-label px-3 py-3 text-left font-semibold whitespace-nowrap';
@@ -82,6 +83,8 @@ export function PaginaNotas() {
   const salvarPreferencias = useSalvarPreferencias();
   const visao = usuario?.preferencias.visaoNotas ?? 'tabela';
   const podeLancar = usuario?.permissoes.some((p) => p === 'lancarNfd' || p === 'lancamentoManual');
+  // Marcar notas vale para quem tem alguma ação em lote (e-mail, transferência, venda, lixeira…).
+  const podeSelecionar = usuario?.permissoes.some((p) => PERMISSOES_SELECAO.includes(p));
   // Notas marcadas para as ações em lote (rodada 3a, tela 1); continuam ao trocar de página.
   const [selecionadas, setSelecionadas] = useState<Map<number, NotaDaLista>>(new Map());
   const [enviandoEmail, setEnviandoEmail] = useState(false);
@@ -479,7 +482,7 @@ export function PaginaNotas() {
       {selecionadas.size > 0 && (
         <BarraSelecao
           notas={[...selecionadas.values()]}
-          aoEnviarEmail={() => setEnviandoEmail(true)}
+          aoEnviarEmail={podeLancar ? () => setEnviandoEmail(true) : undefined}
           aoLimpar={() => setSelecionadas(new Map())}
         />
       )}
@@ -540,7 +543,7 @@ export function PaginaNotas() {
               aoOrdenar={(ordem) => mudar({ ordem })}
               aoAbrir={abrirNota}
               aberta={notaAberta}
-              selecao={podeLancar ? { selecionadas, alternar } : null}
+              selecao={podeSelecionar ? { selecionadas, alternar } : null}
             />
           ))}
       </div>
@@ -691,7 +694,8 @@ function BarraSelecao({
   aoLimpar,
 }: {
   notas: NotaDaLista[];
-  aoEnviarEmail: () => void;
+  /** Só para quem lança (envia o e-mail de NFD). */
+  aoEnviarEmail?: () => void;
   aoLimpar: () => void;
 }) {
   const valor = notas.reduce((s, n) => s + n.valorCentavos, 0);
@@ -709,14 +713,17 @@ function BarraSelecao({
         · {formatarMoeda(valor)}
         {pallets > 0 && ` · ${pallets} ${pallets === 1 ? 'pallet' : 'pallets'}`}
       </p>
-      <button
-        type="button"
-        onClick={aoEnviarEmail}
-        className="inline-flex h-ctl-s items-center gap-2 rounded-m bg-white/12 px-3 text-[0.84rem] font-semibold hover:bg-white/20"
-      >
-        <Mail aria-hidden className="size-4" />
-        Enviar e-mail
-      </button>
+      {aoEnviarEmail && (
+        <button
+          type="button"
+          onClick={aoEnviarEmail}
+          className="inline-flex h-ctl-s items-center gap-2 rounded-m bg-white/12 px-3 text-[0.84rem] font-semibold hover:bg-white/20"
+        >
+          <Mail aria-hidden className="size-4" />
+          Enviar e-mail
+        </button>
+      )}
+      <AcoesEmLote notas={notas} aoConcluir={aoLimpar} />
       <button
         type="button"
         onClick={aoLimpar}

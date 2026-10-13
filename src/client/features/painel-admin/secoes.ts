@@ -4,7 +4,10 @@ import {
   Bookmark,
   Building,
   Cloud,
+  FileText,
   History,
+  Link2,
+  ListChecks,
   Mail,
   Palette,
   Plug,
@@ -48,6 +51,12 @@ export const GRUPOS_ADMIN: { titulo: string; secoes: SecaoAdmin[] }[] = [
         icone: Palette,
         permissao: 'painelAdmin',
       },
+      {
+        titulo: 'Documentos impressos',
+        caminho: '/painel-admin/documentos',
+        icone: FileText,
+        permissao: 'painelAdmin',
+      },
     ],
   },
   {
@@ -82,6 +91,18 @@ export const GRUPOS_ADMIN: { titulo: string; secoes: SecaoAdmin[] }[] = [
   {
     titulo: 'Regras',
     secoes: [
+      {
+        titulo: 'Listas editáveis',
+        caminho: '/painel-admin/listas-editaveis',
+        icone: ListChecks,
+        permissao: 'painelAdmin',
+      },
+      {
+        titulo: 'Confirmação pela filial',
+        caminho: '/painel-admin/confirmacao-pela-filial',
+        icone: Link2,
+        permissao: 'painelAdmin',
+      },
       {
         titulo: 'Retenção',
         caminho: '/painel-admin/retencao',

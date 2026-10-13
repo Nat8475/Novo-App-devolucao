@@ -14,6 +14,17 @@ import { PaginaModelosEmail } from '@/client/features/painel-admin/pagina-modelo
 import { PaginaIntegracoes } from '@/client/features/painel-admin/pagina-integracoes';
 import { PaginaRetencao } from '@/client/features/painel-admin/pagina-retencao';
 import { PaginaVisoesPublicadas } from '@/client/features/visoes/pagina-visoes-publicadas';
+import { PaginaCatalogo } from '@/client/features/catalogo/pagina-catalogo';
+import { PaginaConferencia } from '@/client/features/conferencia/pagina-conferencia';
+import { PaginaImprimir } from '@/client/features/documentos/pagina-imprimir';
+import { PaginaFilial } from '@/client/features/filial/pagina-filial';
+import { PaginaLixeira } from '@/client/features/lixeira/pagina-lixeira';
+import { PaginaConfirmacaoFilial } from '@/client/features/painel-admin/pagina-confirmacao-filial';
+import { PaginaDocumentos } from '@/client/features/painel-admin/pagina-documentos';
+import { PaginaListasEditaveis } from '@/client/features/painel-admin/pagina-listas-editaveis';
+import { PaginaNovaTransferencia } from '@/client/features/transferencias/pagina-nova-transferencia';
+import { PaginaTransferencia } from '@/client/features/transferencias/pagina-transferencia';
+import { PaginaTransferencias } from '@/client/features/transferencias/pagina-transferencias';
 import { PaginaFiliaisEComerciais } from '@/client/features/filiais/pagina-filiais-e-comerciais';
 import { PaginaFichaFornecedor } from '@/client/features/fornecedores/pagina-ficha-fornecedor';
 import { PaginaFornecedores } from '@/client/features/fornecedores/pagina-fornecedores';
@@ -38,6 +49,10 @@ export const router = createBrowserRouter([
       { path: '/entrar', element: <PaginaEntrar /> },
       { path: '/entrar/simulado', element: <PaginaEntrarSimulado /> },
       { path: '/acesso-negado', element: <PaginaAcessoNegado /> },
+      // Página da filial, aberta pelo link do e-mail, sem login (requisitos §9.4).
+      { path: '/f/:token', element: <PaginaFilial /> },
+      // Documentos impressos no navegador, fora do menu (requisitos §12). Exigem login (API).
+      { path: '/imprimir/:documento', element: <PaginaImprimir /> },
       {
         element: <AppShell />,
         children: [
@@ -75,6 +90,14 @@ export const router = createBrowserRouter([
                     ),
                   },
                   {
+                    path: 'documentos',
+                    element: (
+                      <RequerPermissao permissao="painelAdmin">
+                        <PaginaDocumentos />
+                      </RequerPermissao>
+                    ),
+                  },
+                  {
                     path: 'emails-fixos',
                     element: (
                       <RequerPermissao permissao="cadastrarFiliais">
@@ -103,6 +126,22 @@ export const router = createBrowserRouter([
                     element: (
                       <RequerPermissao permissao="painelAdmin">
                         <PaginaEmpresasEmissoras />
+                      </RequerPermissao>
+                    ),
+                  },
+                  {
+                    path: 'listas-editaveis',
+                    element: (
+                      <RequerPermissao permissao="painelAdmin">
+                        <PaginaListasEditaveis />
+                      </RequerPermissao>
+                    ),
+                  },
+                  {
+                    path: 'confirmacao-pela-filial',
+                    element: (
+                      <RequerPermissao permissao="painelAdmin">
+                        <PaginaConfirmacaoFilial />
                       </RequerPermissao>
                     ),
                   },
@@ -204,6 +243,58 @@ export const router = createBrowserRouter([
                   </RequerPermissao>
                 ),
               },
+              {
+                path: '/transferencias',
+                element: (
+                  <RequerPermissao
+                    permissao={['consultar', 'gerenciarTransferencias', 'registrarEntrega']}
+                  >
+                    <PaginaTransferencias />
+                  </RequerPermissao>
+                ),
+              },
+              {
+                path: '/transferencias/nova',
+                element: (
+                  <RequerPermissao permissao="gerenciarTransferencias">
+                    <PaginaNovaTransferencia />
+                  </RequerPermissao>
+                ),
+              },
+              {
+                path: '/transferencias/:id',
+                element: (
+                  <RequerPermissao
+                    permissao={['consultar', 'gerenciarTransferencias', 'registrarEntrega']}
+                  >
+                    <PaginaTransferencia />
+                  </RequerPermissao>
+                ),
+              },
+              {
+                path: '/conferencia',
+                element: (
+                  <RequerPermissao permissao="conferencia">
+                    <PaginaConferencia />
+                  </RequerPermissao>
+                ),
+              },
+              {
+                path: '/catalogo-de-produtos',
+                element: (
+                  <RequerPermissao permissao={['consultar', 'catalogoProdutos']}>
+                    <PaginaCatalogo />
+                  </RequerPermissao>
+                ),
+              },
+              {
+                path: '/lixeira',
+                element: (
+                  <RequerPermissao permissao="lixeira">
+                    <PaginaLixeira />
+                  </RequerPermissao>
+                ),
+              },
               ...itensMenu
                 .filter(
                   (item) =>
@@ -213,6 +304,10 @@ export const router = createBrowserRouter([
                       '/fornecedores',
                       '/lancamento',
                       '/notas',
+                      '/transferencias',
+                      '/conferencia',
+                      '/catalogo-de-produtos',
+                      '/lixeira',
                     ].includes(item.caminho),
                 )
                 .map((item) => ({

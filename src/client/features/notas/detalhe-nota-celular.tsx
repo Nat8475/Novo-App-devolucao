@@ -34,6 +34,9 @@ import { AbaEmails } from '@/client/features/emails/aba-emails';
 import { DialogoEnviarEmail } from '@/client/features/emails/dialogo-enviar-email';
 import { useEmailsDaNota } from '@/client/features/emails/usar-emails';
 import { cn } from '@/client/lib/utils';
+import { Comentarios } from '@/client/features/comentarios/comentarios';
+import { OndeEsta } from '@/client/features/transferencias/onde-esta';
+import { AcoesDaNota } from './acoes-da-nota';
 import type { PropsDetalheNota } from './detalhe-nota';
 import { DialogoCompletarXml } from './dialogo-completar-xml';
 import { dataCurta, dataLonga } from './datas-nota';
@@ -48,12 +51,13 @@ import {
 import { rotuloNota } from './rotulo-nota';
 import { useNota, type DetalheDaNota } from './usar-notas';
 
-type Secao = 'resumo' | 'itens' | 'anexos' | 'emails' | 'historico';
+type Secao = 'resumo' | 'itens' | 'anexos' | 'emails' | 'comentarios' | 'historico';
 
 const TITULOS: Record<Exclude<Secao, 'resumo'>, string> = {
   itens: 'Itens',
   anexos: 'Anexos',
   emails: 'E-mails',
+  comentarios: 'Comentários',
   historico: 'Histórico',
 };
 
@@ -163,6 +167,7 @@ export function DetalheNotaCelular({ id, aoFechar, linkPagina }: PropsDetalheNot
               />
             )}
             {secao === 'emails' && <AbaEmails notaId={nota.id} />}
+            {secao === 'comentarios' && <Comentarios entidade="nota" id={nota.id} />}
             {secao === 'historico' && <Eventos eventos={nota.eventos} />}
           </Cartao>
         )}
@@ -177,6 +182,7 @@ export function DetalheNotaCelular({ id, aoFechar, linkPagina }: PropsDetalheNot
             </Button>
           )}
           <BotaoCompartilhar nota={nota} className={cn(!podeLancar && 'col-span-2')} />
+          <AcoesDaNota nota={nota} celular />
         </footer>
       )}
 
@@ -313,6 +319,8 @@ function Resumo({
         )}
       </Cartao>
 
+      <OndeEsta notaId={nota.id} status={nota.status} />
+
       <Cartao
         titulo="Últimos eventos"
         acao={
@@ -335,6 +343,7 @@ function Resumo({
           aoClicar={() => aoAbrir('anexos')}
         />
         <LinhaSecao titulo="E-mails" contador={qtdEmails} aoClicar={() => aoAbrir('emails')} />
+        <LinhaSecao titulo="Comentários" aoClicar={() => aoAbrir('comentarios')} />
         <LinhaSecao titulo="Histórico" aoClicar={() => aoAbrir('historico')} />
       </nav>
     </div>

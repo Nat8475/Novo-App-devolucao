@@ -1,7 +1,28 @@
 import { z } from 'zod';
 
-/** Tipos de e-mail guardados no histórico (requisitos §10.2). Por enquanto, o de NFD. */
-export const TIPOS_EMAIL = ['nfd'] as const;
+/**
+ * Tipos de e-mail guardados no histórico (requisitos §10.2). Reagendamento, cancelamento e
+ * entrega saem como resposta na conversa do e-mail de transferência (§9.3).
+ */
+export const TIPOS_EMAIL = [
+  'nfd',
+  'transferencia',
+  'reagendamento',
+  'cancelamento',
+  'entrega',
+  'venda',
+  'reabertura',
+] as const;
+
+export const ROTULOS_TIPO_EMAIL: Record<(typeof TIPOS_EMAIL)[number], string> = {
+  nfd: 'NFD',
+  transferencia: 'Transferência',
+  reagendamento: 'Reagendamento',
+  cancelamento: 'Cancelamento',
+  entrega: 'Entrega',
+  venda: 'Venda',
+  reabertura: 'Reabertura',
+};
 
 export type TipoEmail = (typeof TIPOS_EMAIL)[number];
 

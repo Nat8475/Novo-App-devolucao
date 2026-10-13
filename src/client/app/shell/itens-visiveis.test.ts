@@ -2,8 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { abasVisiveis, mostraAbas } from './itens-visiveis';
 
 describe('abasVisiveis', () => {
-  it('mostra Notas, Transferências, Conferência e Avisos para quem consulta', () => {
+  it('mostra Notas, Transferências e Avisos para quem consulta', () => {
     expect(abasVisiveis(['consultar']).map((a) => a.titulo)).toEqual([
+      'Notas',
+      'Transferências',
+      'Avisos',
+    ]);
+  });
+
+  it('mostra a Conferência para quem confere', () => {
+    expect(abasVisiveis(['consultar', 'conferencia']).map((a) => a.titulo)).toEqual([
       'Notas',
       'Transferências',
       'Conferência',
@@ -11,12 +19,8 @@ describe('abasVisiveis', () => {
     ]);
   });
 
-  it('esconde Notas de quem não pode consultar nem lançar', () => {
-    expect(abasVisiveis(['painelAdmin']).map((a) => a.titulo)).toEqual([
-      'Transferências',
-      'Conferência',
-      'Avisos',
-    ]);
+  it('esconde Notas e Transferências de quem não pode consultá-las', () => {
+    expect(abasVisiveis(['painelAdmin']).map((a) => a.titulo)).toEqual(['Avisos']);
   });
 });
 

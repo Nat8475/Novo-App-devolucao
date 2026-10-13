@@ -27,6 +27,14 @@ import { perfil } from './routes/perfil';
 import { saude } from './routes/saude';
 import { rotasUsuarios } from './routes/usuarios';
 import { rotasVisoes } from './routes/visoes';
+import { rotasComentarios } from './routes/comentarios';
+import { rotasConferencias } from './routes/conferencias';
+import { rotasDocumentos } from './routes/documentos';
+import { rotasFilial } from './routes/filial';
+import { rotasLixeira } from './routes/lixeira';
+import { rotasMovimentacoes } from './routes/movimentacoes';
+import { rotasProdutos } from './routes/produtos';
+import { rotasTransferencias } from './routes/transferencias';
 import type { AppEnv } from './tipos';
 
 /**
@@ -79,6 +87,14 @@ export const app = new Hono<AppEnv>()
   .route('/cloudflare', rotasCloudflare)
   .route('/busca', rotasBusca)
   .route('/erros', rotasErros)
+  .route('/transferencias', rotasTransferencias)
+  .route('/conferencias', rotasConferencias)
+  .route('/produtos', rotasProdutos)
+  .route('/movimentacoes', rotasMovimentacoes)
+  .route('/documentos', rotasDocumentos)
+  .route('/lixeira', rotasLixeira)
+  .route('/comentarios', rotasComentarios)
+  .route('/filial', rotasFilial)
   .notFound((c) => c.json({ erro: 'Endereço não encontrado.' }, 404))
   .onError((erro, c) => {
     if (erro instanceof HTTPException) {

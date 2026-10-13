@@ -8,14 +8,14 @@
 
 | Tarefa | Onde (nuvem / PC) | Branch | Áreas que ocupa | Desde |
 |---|---|---|---|---|
-| — | | | | |
+| **Fase 2 — saída da mercadoria** (subagentes em paralelo, juntados nesta branch) | PC | `local/fase-2` | schema e migração `0014_fase-2` (só esta tarefa mexe no schema); `features/{transferencias,documentos,conferencia,catalogo,venda,lixeira,comentarios,filial}`; rotas `/api/{transferencias,documentos,conferencias,produtos,movimentacoes,lixeira,comentarios,filial}`; encaixes em `features/notas/acoes-*.tsx` | 13/10/2026 |
 
 ## Próximos passos (Fase 1 — base e lançamento)
 
 1. **Ligar o login com Google de verdade** (falta só configuração): criar o app OAuth no Google Cloud (tipo Externo, publicado "Em produção"), pôr o `GOOGLE_CLIENT_ID` no `wrangler.jsonc`, o segredo `GOOGLE_CLIENT_SECRET` e o `ADMIN_INICIAL_EMAIL` com `wrangler secret put`, e trocar `LOGIN_MODO` para `google`.
 2. **Ligar o Gmail de verdade** (falta só configuração; passo a passo em `docs/deploy.md`, seção 0, passo 5): escopo `gmail.send` e o URI `/api/integracoes/gmail/retorno` no app OAuth, Gmail API ativa, e "Autorizar conta" em Painel Admin › Integrações em cada ambiente. No ambiente de testes, cadastrar os endereços que recebem. Conferir os e-mails no modo escuro em contas reais (design §11).
 3. **Lançamento e e-mails, próximas partes:**
-   - **Decisões a confirmar com o usuário:** respondidas em 13/10 (entrada "Respostas às decisões"). Falta só a **1** (destaques numa página própria do Admin): o usuário pediu uma explicação melhor; aguarda resposta.
+   - **Decisões a confirmar com o usuário:** todas respondidas em 13/10. A **1** (destaques numa página própria do Admin) foi decidida depois da explicação: **ficam separadas** (Destaques globais com "Painel Admin"; Visões publicadas com "Publicar visões"), como já está.
    - **Não esquecer (pedido do usuário):** "Onde está" no detalhe da nota do celular entra junto com as transferências. As outras ações em lote na lista entram com transferência, venda e Ficha 002. Destaque "Em transferência agendada para hoje" (protótipo) também entra com as transferências.
    - **Tutorial de todo o sistema** (requisitos §19.7, atualizado): cada tela e fluxo com explicação de como usar, tour no primeiro acesso e dicas (protótipo: rodada 7, `2-tour-dicas-atalhos-e-ajuda.html`). Está na Fase 3; perguntar ao usuário se adianta.
    - Limpeza de comprovantes, relatórios e lixeira (entram com as telas deles).

@@ -9,8 +9,11 @@ import type { AppEnv } from '../tipos';
 
 export const COOKIE_SESSAO = 'rms_sessao';
 
-/** Endereços da API abertos sem login. Todo o resto exige sessão. */
-const PUBLICOS = ['/api/saude', '/api/auth/'];
+/**
+ * Endereços da API abertos sem login. Todo o resto exige sessão. A página da filial
+ * (`/api/filial/`) se protege pelo token do link (requisitos §9.4).
+ */
+const PUBLICOS = ['/api/saude', '/api/auth/', '/api/filial/'];
 
 /** Lê o cookie da sessão e deixa o usuário em `c.var.usuario` (quando houver). */
 export const carregarSessao = createMiddleware<AppEnv>(async (c, next) => {
