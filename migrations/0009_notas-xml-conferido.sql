@@ -1,0 +1,1 @@
+ALTER TABLE `notas` ADD `xml_conferido_em` integer;

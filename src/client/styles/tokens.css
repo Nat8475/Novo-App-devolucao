@@ -1,0 +1,222 @@
+/*
+ * Tokens do design system aprovado (rodada 2): docs/prototipos/rodada-2/1-fundamentos.html.
+ * Mesmos nomes do protótipo. Ao mudar um valor aqui, confira o contraste nos três temas.
+ */
+
+:root,
+[data-tema='claro'] {
+  --title: #17215a;
+  --bg: #eef0f5;
+  --surface: #ffffff;
+  --surface2: #f6f7fa;
+  --line: #dde1eb;
+  --line2: #ebedf3;
+  --ink: #11173a;
+  --ink2: #4b5373;
+  --ink3: #646b8a;
+  --navy: #17215a;
+  --navy2: #212d72;
+  --blue: #3b509e;
+  --red: #db1920;
+  --side: #17215a;
+  --sideink: #d5daf2;
+  --sidemut: #8f99cf;
+  --sidehover: rgba(255, 255, 255, 0.07);
+  --sideact: #ffffff;
+  --sideactink: #17215a;
+  --primary: #17215a;
+  --primary2: #212d72;
+  --onprimary: #ffffff;
+  --sel: #e9edfb;
+  --focus: #3b509e;
+  --falta: #1d4ed8;
+  --avaria: #9a5506;
+  --rej: #b42318;
+  --shadow: 17, 23, 58;
+  --border_w: 1px;
+  --pend: #2846a8;
+  --pend-bg: #eaf0ff;
+  --transf: #0f6b64;
+  --transf-bg: #e3f4f2;
+  --dev: #1c6e37;
+  --dev-bg: #e6f4ea;
+  --venda: #6a3a9e;
+  --venda-bg: #f2ecfa;
+  --arq: #4f5670;
+  --arq-bg: #eceef3;
+  --canc: #8e2449;
+  --canc-bg: #fbedf2;
+  --ok: #1c6e37;
+  --ok-bg: #e6f4ea;
+  --warn: #8f4e05;
+  --warn-bg: #fff3e0;
+  --err: #b42318;
+  --err-bg: #feefec;
+  --info: #2846a8;
+  --info-bg: #eaf0ff;
+}
+
+[data-tema='escuro'] {
+  --title: #e8ebf8;
+  --bg: #0a0e26;
+  --surface: #121839;
+  --surface2: #171e45;
+  --line: #283163;
+  --line2: #1e2650;
+  --ink: #e8ebf8;
+  --ink2: #b4bbdb;
+  --ink3: #9198c2;
+  --navy: #05081c;
+  --navy2: #0b1030;
+  --blue: #8ea2f5;
+  --red: #e5343a;
+  --side: #05081c;
+  --sideink: #c9cfee;
+  --sidemut: #7f88be;
+  --sidehover: rgba(255, 255, 255, 0.06);
+  --sideact: #1f2a66;
+  --sideactink: #ffffff;
+  --primary: #4256c2;
+  --primary2: #4d62d4;
+  --onprimary: #ffffff;
+  --sel: #1c2558;
+  --focus: #8ea2f5;
+  --falta: #9db6ff;
+  --avaria: #ffc27a;
+  --rej: #ff9e92;
+  --shadow: 0, 0, 0;
+  --border_w: 1px;
+  --pend: #afc2ff;
+  --pend-bg: #1b2a66;
+  --transf: #7fdcd0;
+  --transf-bg: #0e3b3a;
+  --dev: #8fe0a8;
+  --dev-bg: #123a23;
+  --venda: #d2b6f7;
+  --venda-bg: #33224f;
+  --arq: #c2c7dd;
+  --arq-bg: #262c4a;
+  --canc: #f7a8c2;
+  --canc-bg: #4a1830;
+  --ok: #8fe0a8;
+  --ok-bg: #123a23;
+  --warn: #ffc27a;
+  --warn-bg: #3d2a0c;
+  --err: #ff9e92;
+  --err-bg: #4a1a16;
+  --info: #afc2ff;
+  --info-bg: #1b2a66;
+}
+
+[data-tema='alto-contraste'] {
+  --title: #000a3d;
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surface2: #ffffff;
+  --line: #000000;
+  --line2: #000000;
+  --ink: #000000;
+  --ink2: #1a1a1a;
+  --ink3: #2e2e2e;
+  --navy: #000a3d;
+  --navy2: #000a3d;
+  --blue: #000a5c;
+  --red: #b00010;
+  --side: #000a3d;
+  --sideink: #ffffff;
+  --sidemut: #e0e4ff;
+  --sidehover: rgba(255, 255, 255, 0.14);
+  --sideact: #ffffff;
+  --sideactink: #000a3d;
+  --primary: #000a3d;
+  --primary2: #000000;
+  --onprimary: #ffffff;
+  --sel: #fff3b0;
+  --focus: #000000;
+  --falta: #0b2a8f;
+  --avaria: #6b3a00;
+  --rej: #8a0f0f;
+  --shadow: 0, 0, 0;
+  --border_w: 2px;
+  --pend: #0b2a8f;
+  --pend-bg: #ffffff;
+  --transf: #00504a;
+  --transf-bg: #ffffff;
+  --dev: #0b4f22;
+  --dev-bg: #ffffff;
+  --venda: #4a1f7a;
+  --venda-bg: #ffffff;
+  --arq: #000000;
+  --arq-bg: #ffffff;
+  --canc: #6b0e30;
+  --canc-bg: #ffffff;
+  --ok: #0b4f22;
+  --ok-bg: #ffffff;
+  --warn: #6b3a00;
+  --warn-bg: #ffffff;
+  --err: #8a0f0f;
+  --err-bg: #ffffff;
+  --info: #0b2a8f;
+  --info-bg: #ffffff;
+}
+
+:root,
+[data-tema='claro'],
+[data-tema='alto-contraste'] {
+  /* Placa (número da NFD, código da filial); no escuro vem do protótipo (.plate). */
+  --plate-line: var(--navy);
+  --plate-ink: var(--navy);
+}
+
+[data-tema='escuro'] {
+  --plate-line: #6f7dc4;
+  --plate-ink: var(--ink);
+}
+
+:root {
+  --font: 'Barlow', system-ui, sans-serif;
+  --display: 'Barlow Condensed', 'Barlow', sans-serif;
+  --fs: 16px;
+  --r-plate: 5px;
+  --r-s: 6px;
+  --r-m: 8px;
+  --r-l: 12px;
+  --r-pill: 999px;
+  --ctl: 40px;
+  --ctl-s: 34px;
+  --row: 56px;
+  --cell-x: 12px;
+  --dur-fast: 120ms;
+  --dur: 200ms;
+  --dur-slow: 300ms;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+[data-densidade='compacta'] {
+  --ctl: 34px;
+  --ctl-s: 28px;
+  --row: 40px;
+  --cell-x: 10px;
+}
+
+[data-fonte='pequena'] {
+  --fs: 15px;
+}
+
+[data-fonte='grande'] {
+  --fs: 18px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 0ms;
+    --dur: 0ms;
+    --dur-slow: 0ms;
+  }
+}
+
+[data-animacoes='reduzidas'] {
+  --dur-fast: 0ms;
+  --dur: 0ms;
+  --dur-slow: 0ms;
+}

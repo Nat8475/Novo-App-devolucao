@@ -1,0 +1,223 @@
+import { createBrowserRouter, Navigate } from 'react-router';
+import { PaginaAcessoNegado } from '@/client/features/acesso/pagina-acesso-negado';
+import { PaginaEntrar } from '@/client/features/acesso/pagina-entrar';
+import { PaginaEntrarSimulado } from '@/client/features/acesso/pagina-entrar-simulado';
+import { RequerPermissao } from '@/client/features/acesso/requer-permissao';
+import { LayoutAdmin } from '@/client/features/painel-admin/layout-admin';
+import { PaginaCloudflare } from '@/client/features/painel-admin/pagina-cloudflare';
+import { PaginaEmailsFixos } from '@/client/features/painel-admin/pagina-emails-fixos';
+import { PaginaEmpresasEmissoras } from '@/client/features/painel-admin/pagina-empresas-emissoras';
+import { PaginaIdentidadeEPadroes } from '@/client/features/painel-admin/pagina-identidade-e-padroes';
+import { PaginaHistoricoEmails } from '@/client/features/painel-admin/pagina-historico-emails';
+import { PaginaModelosEmail } from '@/client/features/painel-admin/pagina-modelos-email';
+import { PaginaIntegracoes } from '@/client/features/painel-admin/pagina-integracoes';
+import { PaginaRetencao } from '@/client/features/painel-admin/pagina-retencao';
+import { PaginaVisoesPublicadas } from '@/client/features/visoes/pagina-visoes-publicadas';
+import { PaginaFiliaisEComerciais } from '@/client/features/filiais/pagina-filiais-e-comerciais';
+import { PaginaFichaFornecedor } from '@/client/features/fornecedores/pagina-ficha-fornecedor';
+import { PaginaFornecedores } from '@/client/features/fornecedores/pagina-fornecedores';
+import { PaginaLancamento } from '@/client/features/lancamento/pagina-lancamento';
+import { PaginaLancamentoManual } from '@/client/features/lancamento/pagina-lancamento-manual';
+import { PaginaNota } from '@/client/features/notas/pagina-nota';
+import { PaginaNotas } from '@/client/features/notas/pagina-notas';
+import { PaginaPerfil } from '@/client/features/perfil/pagina-perfil';
+import { PaginaCargos } from '@/client/features/usuarios/pagina-cargos';
+import { PaginaUsuarios } from '@/client/features/usuarios/pagina-usuarios';
+import { ErroInesperado } from './erro-inesperado';
+import { itensMenu } from './navegacao';
+import { PaginaEmConstrucao } from './pagina-em-construcao';
+import { PaginaNaoEncontrada } from './pagina-nao-encontrada';
+import { AppShell } from './shell/app-shell';
+
+export const router = createBrowserRouter([
+  {
+    // Erro inesperado fora das telas logadas (ou no próprio shell): tela inteira.
+    errorElement: <ErroInesperado telaInteira />,
+    children: [
+      { path: '/entrar', element: <PaginaEntrar /> },
+      { path: '/entrar/simulado', element: <PaginaEntrarSimulado /> },
+      { path: '/acesso-negado', element: <PaginaAcessoNegado /> },
+      {
+        element: <AppShell />,
+        children: [
+          {
+            // Erro inesperado numa tela: aparece no lugar dela, com o menu (rodada 7).
+            errorElement: <ErroInesperado />,
+            children: [
+              { index: true, element: <Navigate to="/notas" replace /> },
+              {
+                path: '/painel-admin',
+                element: <LayoutAdmin />,
+                children: [
+                  {
+                    path: 'identidade-e-padroes',
+                    element: (
+                      <RequerPermissao permissao="painelAdmin">
+                        <PaginaIdentidadeEPadroes />
+                      </RequerPermissao>
+                    ),
+                  },
+                  {
+                    path: 'visoes-publicadas',
+                    element: (
+                      <RequerPermissao permissao="publicarVisoes">
+                        <PaginaVisoesPublicadas />
+                      </RequerPermissao>
+                    ),
+                  },
+                  {
+                    path: 'emails-fixos',
+                    element: (
+                      <RequerPermissao permissao="cadastrarFiliais">
+                        <PaginaEmailsFixos />
+                      </RequerPermissao>
+                    ),
+                  },
+                  {
+                    path: 'modelos-e-envio',
+                    element: (
+                      <RequerPermissao permissao="painelAdmin">
+                        <PaginaModelosEmail />
+                      </RequerPermissao>
+                    ),
+                  },
+                  {
+                    path: 'historico-de-emails',
+                    element: (
+                      <RequerPermissao permissao="painelAdmin">
+                        <PaginaHistoricoEmails />
+                      </RequerPermissao>
+                    ),
+                  },
+                  {
+                    path: 'empresas-emissoras',
+                    element: (
+                      <RequerPermissao permissao="painelAdmin">
+                        <PaginaEmpresasEmissoras />
+                      </RequerPermissao>
+                    ),
+                  },
+                  {
+                    path: 'retencao',
+                    element: (
+                      <RequerPermissao permissao="painelAdmin">
+                        <PaginaRetencao />
+                      </RequerPermissao>
+                    ),
+                  },
+                  {
+                    path: 'cloudflare',
+                    element: (
+                      <RequerPermissao permissao="painelAdmin">
+                        <PaginaCloudflare />
+                      </RequerPermissao>
+                    ),
+                  },
+                  {
+                    path: 'integracoes',
+                    element: (
+                      <RequerPermissao permissao="painelAdmin">
+                        <PaginaIntegracoes />
+                      </RequerPermissao>
+                    ),
+                  },
+                  {
+                    path: 'usuarios',
+                    element: (
+                      <RequerPermissao permissao="gerenciarUsuarios">
+                        <PaginaUsuarios />
+                      </RequerPermissao>
+                    ),
+                  },
+                  {
+                    path: 'cargos',
+                    element: (
+                      <RequerPermissao permissao="gerenciarUsuarios">
+                        <PaginaCargos />
+                      </RequerPermissao>
+                    ),
+                  },
+                ],
+              },
+              {
+                path: '/filiais-e-comerciais',
+                element: (
+                  <RequerPermissao permissao={['consultar', 'cadastrarFiliais']}>
+                    <PaginaFiliaisEComerciais />
+                  </RequerPermissao>
+                ),
+              },
+              {
+                path: '/fornecedores',
+                element: (
+                  <RequerPermissao permissao={['consultar', 'cadastrarFornecedores']}>
+                    <PaginaFornecedores />
+                  </RequerPermissao>
+                ),
+              },
+              {
+                path: '/lancamento',
+                element: (
+                  <RequerPermissao permissao={['lancarNfd', 'lancamentoManual']}>
+                    <PaginaLancamento />
+                  </RequerPermissao>
+                ),
+              },
+              {
+                path: '/notas',
+                element: (
+                  <RequerPermissao permissao={['consultar', 'lancarNfd', 'lancamentoManual']}>
+                    <PaginaNotas />
+                  </RequerPermissao>
+                ),
+              },
+              {
+                path: '/notas/:id',
+                element: (
+                  <RequerPermissao permissao={['consultar', 'lancarNfd', 'lancamentoManual']}>
+                    <PaginaNota />
+                  </RequerPermissao>
+                ),
+              },
+              {
+                path: '/lancamento/manual',
+                element: (
+                  <RequerPermissao permissao="lancamentoManual">
+                    <PaginaLancamentoManual />
+                  </RequerPermissao>
+                ),
+              },
+              {
+                path: '/fornecedores/:id',
+                element: (
+                  <RequerPermissao permissao={['consultar', 'cadastrarFornecedores']}>
+                    <PaginaFichaFornecedor />
+                  </RequerPermissao>
+                ),
+              },
+              ...itensMenu
+                .filter(
+                  (item) =>
+                    ![
+                      '/painel-admin',
+                      '/filiais-e-comerciais',
+                      '/fornecedores',
+                      '/lancamento',
+                      '/notas',
+                    ].includes(item.caminho),
+                )
+                .map((item) => ({
+                  path: item.caminho,
+                  element: <PaginaEmConstrucao titulo={item.titulo} fase={item.fase} />,
+                })),
+              { path: '/perfil', element: <PaginaPerfil /> },
+              // Avisos do usuário (barra de abas do celular, rodada 7): central de notificações.
+              { path: '/avisos', element: <PaginaEmConstrucao titulo="Avisos" fase={3} /> },
+              { path: '*', element: <PaginaNaoEncontrada /> },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+]);

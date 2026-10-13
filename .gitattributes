@@ -1,0 +1,12 @@
+# Fim de linha LF em todos os arquivos de texto, inclusive no Windows (ver CLAUDE.md §7)
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.pdf binary
+*.woff binary
+*.woff2 binary

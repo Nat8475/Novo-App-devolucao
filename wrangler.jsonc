@@ -1,0 +1,55 @@
+// Configuração do Worker: um único Worker serve as telas e a API (CLAUDE.md §4).
+// Os database_id são provisórios: troque pelos ids reais ao criar os bancos
+// (npx wrangler d1 create rms-transben / rms-transben-testes). Localmente qualquer id funciona.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "rms-transben",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-09-15",
+  "assets": {
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"],
+  },
+  "observability": { "enabled": true },
+  // Tarefa agendada: a cada 5 minutos envia os e-mails agendados (src/worker/index.ts).
+  "triggers": { "crons": ["*/5 * * * *"] },
+  // LOGIN_MODO: "google" (precisa de GOOGLE_CLIENT_ID aqui e do segredo GOOGLE_CLIENT_SECRET)
+  // ou "simulado" (só funciona no ambiente de testes e no computador local).
+  // Meu DANFE: a chave da API é cadastrada no Painel Admin › Integrações (criptografada com o
+  // segredo CHAVE_CRIPTOGRAFIA). Sem chave, usa as notas de exemplo, só nos testes e no local.
+  "vars": {
+    "AMBIENTE": "producao",
+    "LOGIN_MODO": "google",
+    "GOOGLE_CLIENT_ID": "365451520882-bofutp3mui4c6n5teu3dee7rpod15j44.apps.googleusercontent.com",
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "rms-transben",
+      "database_id": "58d276d3-a51c-4b7c-a9c9-d3180d6bb274",
+      "migrations_dir": "migrations",
+    },
+  ],
+  "r2_buckets": [{ "binding": "ARQUIVOS", "bucket_name": "rms-transben-arquivos" }],
+  "env": {
+    // Ambiente de testes (requisitos §19.2): outro endereço, outro banco, outros arquivos.
+    "testes": {
+      "name": "rms-transben-testes",
+      "triggers": { "crons": ["*/5 * * * *"] },
+      "vars": {
+        "AMBIENTE": "testes",
+        "LOGIN_MODO": "simulado",
+        "GOOGLE_CLIENT_ID": "",
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "rms-transben-testes",
+          "database_id": "f2edf540-a0ab-43b3-a498-1c7f84e7109f",
+          "migrations_dir": "migrations",
+        },
+      ],
+      "r2_buckets": [{ "binding": "ARQUIVOS", "bucket_name": "rms-transben-arquivos-testes" }],
+    },
+  },
+}

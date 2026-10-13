@@ -1,0 +1,149 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import './tokens.css';
+
+/*
+ * Só as cores do design system existem no Tailwind: a paleta padrão é removida
+ * para não haver cor solta nos componentes (CLAUDE.md §7).
+ * Uso: bg-surface, text-ink2, border-line, bg-pend-bg, text-pend…
+ */
+@theme {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-black: #000000;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+}
+
+@theme inline {
+  --color-title: var(--title);
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface2: var(--surface2);
+  --color-line: var(--line);
+  --color-line2: var(--line2);
+  --color-ink: var(--ink);
+  --color-ink2: var(--ink2);
+  --color-ink3: var(--ink3);
+  --color-navy: var(--navy);
+  --color-navy2: var(--navy2);
+  --color-blue: var(--blue);
+  --color-red: var(--red);
+  --color-side: var(--side);
+  --color-sideink: var(--sideink);
+  --color-sidemut: var(--sidemut);
+  --color-sidehover: var(--sidehover);
+  --color-sideact: var(--sideact);
+  --color-sideactink: var(--sideactink);
+  --color-primary: var(--primary);
+  --color-primary2: var(--primary2);
+  --color-onprimary: var(--onprimary);
+  --color-sel: var(--sel);
+  --color-focus: var(--focus);
+  --color-falta: var(--falta);
+  --color-avaria: var(--avaria);
+  --color-rej: var(--rej);
+  --color-pend: var(--pend);
+  --color-pend-bg: var(--pend-bg);
+  --color-transf: var(--transf);
+  --color-transf-bg: var(--transf-bg);
+  --color-dev: var(--dev);
+  --color-dev-bg: var(--dev-bg);
+  --color-venda: var(--venda);
+  --color-venda-bg: var(--venda-bg);
+  --color-arq: var(--arq);
+  --color-arq-bg: var(--arq-bg);
+  --color-canc: var(--canc);
+  --color-canc-bg: var(--canc-bg);
+  --color-ok: var(--ok);
+  --color-ok-bg: var(--ok-bg);
+  --color-warn: var(--warn);
+  --color-warn-bg: var(--warn-bg);
+  --color-err: var(--err);
+  --color-err-bg: var(--err-bg);
+  --color-info: var(--info);
+  --color-info-bg: var(--info-bg);
+
+  --font-sans: var(--font);
+  --font-display: var(--display);
+
+  --radius-plate: var(--r-plate);
+  --radius-s: var(--r-s);
+  --radius-m: var(--r-m);
+  --radius-l: var(--r-l);
+
+  --spacing-ctl: var(--ctl);
+  --spacing-ctl-s: var(--ctl-s);
+  --spacing-row: var(--row);
+
+  --ease-padrao: var(--ease);
+}
+
+@layer base {
+  html {
+    font-size: var(--fs);
+  }
+
+  body {
+    margin: 0;
+    font-family: var(--font);
+    color: var(--ink);
+    background: var(--bg);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background: var(--sel);
+    color: var(--ink);
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  [data-tema='alto-contraste'] :focus-visible {
+    outline: 3px solid #000;
+    box-shadow: 0 0 0 6px #ffd400;
+  }
+}
+
+@utility num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+@utility t-display {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 2.5rem;
+  line-height: 1;
+  text-transform: uppercase;
+  letter-spacing: 0.005em;
+}
+
+@utility t-h2 {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 1.75rem;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+
+@utility t-h3 {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 1.25rem;
+  line-height: 1.2;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+@utility t-label {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 0.78rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink3);
+}

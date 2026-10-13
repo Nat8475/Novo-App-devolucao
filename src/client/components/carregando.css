@@ -1,0 +1,40 @@
+/*
+ * Esqueleto de carregamento (rodada 8, "telas vazias e carregando"): barra com brilho que passa
+ * da esquerda para a direita. Parado quando o sistema ou o usuário pede animações reduzidas.
+ * Na camada "components" para que as classes do Tailwind (largura, altura, cantos) valham por cima.
+ */
+@layer components {
+  .esqueleto {
+    background: linear-gradient(90deg, var(--line2) 0%, var(--surface2) 50%, var(--line2) 100%);
+    background-size: 200% 100%;
+    animation: esqueleto-brilho 1.4s linear infinite;
+  }
+
+  .esqueleto-girar {
+    animation: esqueleto-girar 0.9s linear infinite;
+  }
+
+  [data-animacoes='reduzidas'] .esqueleto,
+  [data-animacoes='reduzidas'] .esqueleto-girar {
+    animation: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .esqueleto,
+    .esqueleto-girar {
+      animation: none;
+    }
+  }
+}
+
+@keyframes esqueleto-brilho {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes esqueleto-girar {
+  to {
+    transform: rotate(360deg);
+  }
+}

@@ -1,0 +1,63 @@
+# Publica na Cloudflare (docs/deploy.md).
+# - Testes: automático a cada push na Main, depois do CI passar (chamado pelo ci.yml).
+# - Produção: só manual (Actions › Publicar › Run workflow), e só a partir da Main.
+# Precisa dos segredos CLOUDFLARE_API_TOKEN e CLOUDFLARE_ACCOUNT_ID no GitHub.
+name: Publicar
+
+on:
+  workflow_dispatch:
+    inputs:
+      ambiente:
+        description: Ambiente
+        type: choice
+        options: [testes, producao]
+        default: testes
+  workflow_call:
+    inputs:
+      ambiente:
+        type: string
+        required: true
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.ambiente }}
+    concurrency:
+      group: publicar-${{ inputs.ambiente }}
+      cancel-in-progress: false
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      AMBIENTE: ${{ inputs.ambiente }}
+    steps:
+      - name: Conferir pedido
+        run: |
+          if [ "$AMBIENTE" != testes ] && [ "$AMBIENTE" != producao ]; then
+            echo "::error::Ambiente desconhecido: $AMBIENTE"; exit 1
+          fi
+          if [ "$AMBIENTE" = producao ] && [ "$GITHUB_REF" != refs/heads/Main ]; then
+            echo "::error::Produção só é publicada a partir da Main (pedido veio de $GITHUB_REF)."; exit 1
+          fi
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Faltam os segredos CLOUDFLARE_API_TOKEN e CLOUDFLARE_ACCOUNT_ID no GitHub. Veja docs/deploy.md, seção 8."; exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm install -g npm@11
+      - run: npm ci
+      # Pelo ci.yml o check já rodou; no pedido manual roda aqui.
+      - if: github.event_name == 'workflow_dispatch'
+        run: npm run check
+      # Migrações antes do build: o build cria a configuração redirecionada
+      # (.wrangler/deploy) e a migração deve usar o wrangler.jsonc com --env.
+      - name: Migrações do banco
+        run: |
+          if [ "$AMBIENTE" = testes ]; then npm run db:migrate:testes; else npm run db:migrate:producao; fi
+      - name: Build
+        run: |
+          if [ "$AMBIENTE" = testes ]; then CLOUDFLARE_ENV=testes npm run build; else npm run build; fi
+      - name: Deploy
+        run: npx wrangler deploy

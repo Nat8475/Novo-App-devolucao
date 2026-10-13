@@ -1,0 +1,15 @@
+# Documentação e design aprovados: não reformatar
+docs/
+PRODUCT.md
+CLAUDE.md
+test/fixtures/
+
+package-lock.json
+migrations/
+dist/
+.wrangler/
+coverage/
+test-results/
+playwright-report/
+src/worker/worker-configuration.d.ts
+.claude/worktrees/

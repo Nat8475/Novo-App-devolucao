@@ -1,0 +1,1 @@
+ALTER TABLE `emails` ADD `mensagem_apagada_em` integer;

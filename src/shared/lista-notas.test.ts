@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest';
+import {
+  COLUNAS_NOTAS,
+  diasDesde,
+  explicarSemResultado,
+  filtrosNotasSchema,
+  lerColunas,
+  prazoDaNota,
+} from './lista-notas';
+
+describe('lista de notas', () => {
+  it('filtros da URL: padrões e valores inválidos ignorados', () => {
+    expect(filtrosNotasSchema.parse({})).toEqual({
+      aba: 'pendentes',
+      entrada: 'todas',
+      lancamento: 'todos',
+      ordem: 'parada',
+      pagina: 1,
+    });
+    expect(
+      filtrosNotasSchema.parse({ aba: 'x', tipo: 'avaria', fornecedorId: '7', pagina: '-3' }),
+    ).toMatchObject({ aba: 'pendentes', tipo: 'avaria', fornecedorId: 7, pagina: 1 });
+  });
+
+  it('colunas visíveis: ignora as desconhecidas; nenhuma ou todas = todas', () => {
+    expect(lerColunas('valor,tipo,xyz')).toEqual(['tipo', 'valor']);
+    expect(lerColunas(['status'])).toEqual(['status']);
+    expect(lerColunas('')).toBeUndefined();
+    expect(lerColunas(COLUNAS_NOTAS.join(','))).toBeUndefined();
+    expect(lerColunas(42)).toBeUndefined();
+    expect(filtrosNotasSchema.parse({ colunas: 'fornecedor,valor' }).colunas).toEqual([
+      'fornecedor',
+      'valor',
+    ]);
+  });
+
+  it('dias corridos desde a entrada', () => {
+    const agora = Date.parse('2026-10-12T15:00:00Z');
+    expect(diasDesde(Date.parse('2026-10-12T08:00:00Z'), agora)).toBe(0);
+    expect(diasDesde(Date.parse('2026-08-16T15:00:00Z'), agora)).toBe(57);
+  });
+
+  it('prazo: por tipo, do fornecedor ou o padrão', () => {
+    const alerta = { desligado: false, prazoDias: null, prazoPorTipo: null, frequencia: null };
+    expect(prazoDaNota(alerta, 'avaria', 30)).toBe(30);
+    expect(prazoDaNota({ ...alerta, prazoDias: 20 }, 'avaria', 30)).toBe(20);
+    expect(
+      prazoDaNota(
+        { ...alerta, prazoDias: 20, prazoPorTipo: { falta: null, avaria: 10, rejeicao: null } },
+        'avaria',
+        30,
+      ),
+    ).toBe(10);
+  });
+
+  it('filtro sem resultado: explica o que os filtros escondem', () => {
+    const base = filtrosNotasSchema.parse({});
+    expect(explicarSemResultado(base)).toBe('Nenhuma NFD pendente.');
+    expect(
+      explicarSemResultado(
+        { ...base, tipo: 'rejeicao', fornecedorId: 4, entrada: '30' },
+        { fornecedor: 'Plásticos Rio Novo' },
+      ),
+    ).toBe('Plásticos Rio Novo não tem NFD de rejeição pendente com entrada nos últimos 30 dias.');
+    expect(
+      explicarSemResultado(
+        { ...base, aba: 'todas', filialId: 3, lancamento: 'manual', busca: 'vale' },
+        { filial: 'F3 – Brusque' },
+      ),
+    ).toBe('Nenhuma NFD da filial F3 – Brusque lançada manualmente com "vale".');
+    expect(explicarSemResultado({ ...base, aba: 'paradas', fornecedorId: 9 })).toBe(
+      'O fornecedor escolhido não tem NFD parada além do prazo.',
+    );
+  });
+});

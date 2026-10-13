@@ -1,0 +1,104 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1791549107049,
+      "tag": "0000_schema-inicial",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1791549108156,
+      "tag": "0001_cargo-administrador",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1791580371894,
+      "tag": "0002_filiais-e-comerciais",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1791807340397,
+      "tag": "0003_fornecedores",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1791810804904,
+      "tag": "0004_emails-fixos-e-empresas",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1791810806218,
+      "tag": "0005_empresas-emissoras-iniciais",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1791816864328,
+      "tag": "0006_leitura-de-notas",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1791817657863,
+      "tag": "0007_lancamento-de-notas",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1791819084631,
+      "tag": "0008_arquivos",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1791827666016,
+      "tag": "0009_notas-xml-conferido",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1791835341500,
+      "tag": "0010_integracoes",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1791847648196,
+      "tag": "0011_emails",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1791897680491,
+      "tag": "0012_limpeza-emails",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1791908001551,
+      "tag": "0013_visoes",
+      "breakpoints": true
+    }
+  ]
+}

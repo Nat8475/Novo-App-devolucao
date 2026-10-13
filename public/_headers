@@ -1,0 +1,17 @@
+# Cabeçalhos de segurança das telas (arquivos estáticos e index.html).
+# A API (/api/*) responde pelo Worker e define os dela em src/worker/app.ts.
+# img-src libera lh3.googleusercontent.com: é de onde vem a foto do usuário (login Google).
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://lh3.googleusercontent.com; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: geolocation=(), microphone=(), payment=(), usb=(), camera=(self)
+  Cross-Origin-Opener-Policy: same-origin
+
+# Aplicativo instalado: o service worker sempre na versão nova; o manifesto com o tipo certo.
+/sw.js
+  Cache-Control: no-cache
+/manifest.webmanifest
+  Content-Type: application/manifest+json

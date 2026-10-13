@@ -1,0 +1,308 @@
+import { and, asc, desc, eq, gte, like, or, sql, type SQL } from 'drizzle-orm';
+import { somenteDigitos } from '@/shared/cnpj';
+import { NOTAS_POR_PAGINA, type FiltrosNotas } from '@/shared/lista-notas';
+import { codigoLancamento } from '@/shared/notas';
+import type { Db } from '../db/cliente';
+import { lerConfiguracao } from '../db/configuracoes';
+import {
+  arquivos,
+  auditoria,
+  comerciais,
+  filiais,
+  fornecedores,
+  fornecedoresComerciais,
+  notas,
+  usuarios,
+  xmlsNotas,
+} from '../db/schema';
+
+const DIA = 86_400_000;
+
+/** Expressões da nota parada: dias desde a entrada e o prazo do fornecedor (requisitos §11.2). */
+function expressoesParada(agora: number, prazoPadrao: number) {
+  const dias = sql<number>`cast((${agora} - ${notas.criadoEm}) / ${DIA} as integer)`;
+  const prazo = sql<number>`coalesce(
+    json_extract(${fornecedores.alerta}, '$.prazoPorTipo.' || ${notas.tipo}),
+    json_extract(${fornecedores.alerta}, '$.prazoDias'),
+    ${prazoPadrao}
+  )`;
+  const parada = sql<boolean>`(${notas.status} = 'pendente' and ${dias} > ${prazo})`;
+  return { dias, prazo, parada };
+}
+
+/** Condição SQL dos filtros da lista (aba, tipo, fornecedor, filial, entrada, lançamento, busca). */
+function condicaoDosFiltros(
+  filtros: Omit<FiltrosNotas, 'pagina' | 'colunas' | 'ordem'>,
+  agora: number,
+  parada: SQL<boolean>,
+) {
+  const condicoes: (SQL | undefined)[] = [
+    {
+      todas: undefined,
+      pendentes: eq(notas.status, 'pendente'),
+      paradas: parada,
+      'em-transferencia': eq(notas.status, 'em-transferencia'),
+      arquivadas: eq(notas.status, 'arquivada'),
+    }[filtros.aba],
+    filtros.tipo && eq(notas.tipo, filtros.tipo),
+    filtros.fornecedorId ? eq(notas.fornecedorId, filtros.fornecedorId) : undefined,
+    filtros.filialId ? eq(fornecedores.filialId, filtros.filialId) : undefined,
+    filtros.entrada !== 'todas'
+      ? gte(notas.criadoEm, new Date(agora - Number(filtros.entrada) * DIA))
+      : undefined,
+    filtros.lancamento === 'todos' ? undefined : eq(notas.manual, filtros.lancamento === 'manual'),
+  ];
+  if (filtros.busca) {
+    const termo = filtros.busca;
+    const digitos = somenteDigitos(termo);
+    condicoes.push(
+      or(
+        like(fornecedores.razaoSocial, `%${termo}%`),
+        digitos ? like(sql`cast(${notas.numero} as text)`, `%${digitos}%`) : undefined,
+        digitos.length >= 3 ? like(fornecedores.cnpj, `%${digitos}%`) : undefined,
+        digitos.length >= 8 ? like(notas.chave, `%${digitos}%`) : undefined,
+      ),
+    );
+  }
+  return and(...condicoes);
+}
+
+/**
+ * Quantas notas cada conjunto de filtros mostra (contador das abas das visões salvas), numa só
+ * consulta: uma soma por visão.
+ */
+export async function contarNotasPorFiltros(
+  db: Db,
+  lista: { id: number; filtros: Omit<FiltrosNotas, 'pagina' | 'colunas' | 'ordem'> }[],
+  agora = Date.now(),
+): Promise<Record<number, number>> {
+  if (!lista.length) return {};
+  const { prazoDias: prazoPadrao } = await lerConfiguracao(db, 'alertaNotaParada');
+  const { parada } = expressoesParada(agora, prazoPadrao);
+  const somas = Object.fromEntries(
+    lista.map(({ id, filtros }) => {
+      const onde = condicaoDosFiltros(filtros, agora, parada) ?? sql`1`;
+      return [`v${id}`, sql<number>`coalesce(sum(case when ${onde} then 1 else 0 end), 0)`];
+    }),
+  );
+  const [linha] = await db
+    .select(somas)
+    .from(notas)
+    .innerJoin(fornecedores, eq(fornecedores.id, notas.fornecedorId));
+  return Object.fromEntries(lista.map(({ id }) => [id, Number(linha?.[`v${id}`] ?? 0)]));
+}
+
+/** Lista de notas com filtros, totais e contadores das abas (rodada 3a, tela 1). */
+export async function listarNotas(db: Db, filtros: FiltrosNotas, agora = Date.now()) {
+  const { prazoDias: prazoPadrao } = await lerConfiguracao(db, 'alertaNotaParada');
+  const { dias, prazo, parada } = expressoesParada(agora, prazoPadrao);
+  const onde = condicaoDosFiltros(filtros, agora, parada);
+
+  const ordem = {
+    parada: [asc(notas.criadoEm), asc(notas.id)],
+    entrada: [desc(notas.criadoEm), desc(notas.id)],
+    valor: [desc(notas.valorCentavos), desc(notas.id)],
+    numero: [desc(notas.numero), desc(notas.id)],
+  }[filtros.ordem];
+
+  const [linhas, [totais], [contadores], opcoesFiliais, opcoesFornecedores] = await Promise.all([
+    db
+      .select({
+        id: notas.id,
+        numero: notas.numero,
+        documento: notas.documento,
+        tipo: notas.tipo,
+        status: notas.status,
+        manual: notas.manual,
+        fornecedorId: fornecedores.id,
+        razaoSocial: fornecedores.razaoSocial,
+        cnpj: fornecedores.cnpj,
+        filial: filiais.codigo,
+        nfOrigem: sql<number | null>`json_extract(${notas.nfOrigem}, '$.numero')`,
+        entrada: notas.criadoEm,
+        dias,
+        prazo,
+        parada,
+        volumes: notas.volumes,
+        pallets: notas.pallets,
+        valorCentavos: notas.valorCentavos,
+      })
+      .from(notas)
+      .innerJoin(fornecedores, eq(fornecedores.id, notas.fornecedorId))
+      .leftJoin(filiais, eq(filiais.id, fornecedores.filialId))
+      .where(onde)
+      .orderBy(...ordem)
+      .limit(NOTAS_POR_PAGINA)
+      .offset((filtros.pagina - 1) * NOTAS_POR_PAGINA),
+    db
+      .select({
+        notas: sql<number>`count(*)`,
+        pallets: sql<number>`coalesce(sum(${notas.pallets}), 0)`,
+        valorCentavos: sql<number>`coalesce(sum(${notas.valorCentavos}), 0)`,
+      })
+      .from(notas)
+      .innerJoin(fornecedores, eq(fornecedores.id, notas.fornecedorId))
+      .where(onde),
+    db
+      .select({
+        todas: sql<number>`count(*)`,
+        pendentes: sql<number>`coalesce(sum(${notas.status} = 'pendente'), 0)`,
+        paradas: sql<number>`coalesce(sum(${parada}), 0)`,
+        emTransferencia: sql<number>`coalesce(sum(${notas.status} = 'em-transferencia'), 0)`,
+        arquivadas: sql<number>`coalesce(sum(${notas.status} = 'arquivada'), 0)`,
+        // "No depósito" e "aguardando devolução": pendentes e em transferência.
+        palletsDeposito: sql<number>`coalesce(sum(case when ${notas.status} in ('pendente', 'em-transferencia') then ${notas.pallets} end), 0)`,
+        valorAguardando: sql<number>`coalesce(sum(case when ${notas.status} in ('pendente', 'em-transferencia') then ${notas.valorCentavos} end), 0)`,
+      })
+      .from(notas)
+      .innerJoin(fornecedores, eq(fornecedores.id, notas.fornecedorId)),
+    // Opções dos filtros (quem só lança não consulta os cadastros).
+    db
+      .select({ id: filiais.id, codigo: filiais.codigo, nome: filiais.nome })
+      .from(filiais)
+      .where(eq(filiais.ativa, true))
+      .orderBy(asc(filiais.codigo)),
+    db
+      .selectDistinct({ id: fornecedores.id, razaoSocial: fornecedores.razaoSocial })
+      .from(fornecedores)
+      .innerJoin(notas, eq(notas.fornecedorId, fornecedores.id))
+      .orderBy(asc(fornecedores.razaoSocial))
+      .limit(500),
+  ]);
+
+  return {
+    notas: linhas.map(({ entrada, parada: estaParada, ...linha }) => ({
+      ...linha,
+      entrada: entrada.getTime(),
+      parada: Boolean(estaParada),
+    })),
+    totais,
+    contadores,
+    opcoes: { filiais: opcoesFiliais, fornecedores: opcoesFornecedores },
+    prazoPadrao,
+    porPagina: NOTAS_POR_PAGINA,
+  };
+}
+
+/** Detalhe da nota (rodada 3a, tela 3): dados, fornecedor, anexos e eventos. */
+export async function detalharNota(db: Db, id: number, agora = Date.now()) {
+  const { prazoDias: prazoPadrao } = await lerConfiguracao(db, 'alertaNotaParada');
+  const { dias, prazo, parada } = expressoesParada(agora, prazoPadrao);
+
+  const nota = await db
+    .select({
+      nota: notas,
+      dias,
+      prazo,
+      parada,
+      fornecedor: {
+        id: fornecedores.id,
+        razaoSocial: fornecedores.razaoSocial,
+        cnpj: fornecedores.cnpj,
+        codigoHavan: fornecedores.codigoHavan,
+      },
+      filial: { codigo: filiais.codigo, nome: filiais.nome },
+      lancadaPor: sql<string>`coalesce(nullif(${usuarios.nome}, ''), ${usuarios.email})`,
+      origemXml: xmlsNotas.origem,
+    })
+    .from(notas)
+    .innerJoin(fornecedores, eq(fornecedores.id, notas.fornecedorId))
+    .leftJoin(filiais, eq(filiais.id, fornecedores.filialId))
+    .innerJoin(usuarios, eq(usuarios.id, notas.criadoPor))
+    .leftJoin(xmlsNotas, eq(xmlsNotas.chave, notas.chave))
+    .where(eq(notas.id, id))
+    .get();
+  if (!nota) return null;
+
+  const [nomesComerciais, anexos, registros] = await Promise.all([
+    db
+      .select({ nome: comerciais.nome })
+      .from(fornecedoresComerciais)
+      .innerJoin(comerciais, eq(comerciais.id, fornecedoresComerciais.comercialId))
+      .where(eq(fornecedoresComerciais.fornecedorId, nota.fornecedor.id))
+      .orderBy(asc(comerciais.nome)),
+    db
+      .select({
+        id: arquivos.id,
+        categoria: arquivos.categoria,
+        nome: arquivos.nome,
+        tipo: arquivos.tipo,
+        tamanho: arquivos.tamanho,
+      })
+      .from(arquivos)
+      .where(eq(arquivos.notaId, id))
+      .orderBy(asc(arquivos.id)),
+    db
+      .select({
+        acao: auditoria.acao,
+        ocorridoEm: auditoria.ocorridoEm,
+        por: sql<string>`coalesce(nullif(${auditoria.usuarioNome}, ''), ${auditoria.usuarioEmail})`,
+        depois: auditoria.depois,
+      })
+      .from(auditoria)
+      .where(and(eq(auditoria.entidade, 'nota'), eq(auditoria.entidadeId, String(id))))
+      .orderBy(desc(auditoria.ocorridoEm)),
+  ]);
+
+  const { nota: n } = nota;
+  const comoLancada = n.manual
+    ? 'lançada manualmente'
+    : nota.origemXml === 'upload'
+      ? 'pelo XML enviado'
+      : 'lida pelo código de barras';
+  const eventos = [
+    ...registros.map((r) => ({
+      acao: r.acao,
+      quando: r.ocorridoEm.getTime(),
+      por: r.por,
+      detalhe: (r.depois as { detalhe?: string } | null)?.detalhe ?? '',
+    })),
+    {
+      acao: 'nota.lancada',
+      quando: n.criadoEm.getTime(),
+      por: nota.lancadaPor,
+      detalhe: comoLancada,
+    },
+  ];
+
+  return {
+    id: n.id,
+    chave: n.chave,
+    numero: n.numero,
+    serie: n.serie,
+    documento: n.documento,
+    tipo: n.tipo,
+    status: n.status,
+    manual: n.manual,
+    emissao: n.emissao.getTime(),
+    entrada: n.criadoEm.getTime(),
+    codigoLancamento: codigoLancamento(n.lancamentoId),
+    nfOrigem: n.nfOrigem,
+    fornecedorConfere: n.fornecedorConfere,
+    motivo: n.motivo,
+    observacoes: n.observacoes,
+    percentualDevolvido: n.percentualDevolvido,
+    itens: n.itens,
+    volumes: n.volumes,
+    especie: n.especie,
+    pesoBruto: n.pesoBruto,
+    pesoLiquido: n.pesoLiquido,
+    valorCentavos: n.valorCentavos,
+    pallets: n.pallets,
+    dias: nota.dias,
+    prazo: nota.prazo,
+    parada: Boolean(nota.parada),
+    fornecedor: {
+      ...nota.fornecedor,
+      filial: nota.filial?.codigo ? nota.filial : null,
+      comerciais: nomesComerciais.map((c) => c.nome),
+    },
+    anexos,
+    temXml: Boolean(nota.origemXml),
+    /** Manual com chave ainda não conferida com o XML (rodada 3a, tela 6). */
+    podeCompletar: n.manual && Boolean(n.chave) && !n.xmlConferidoEm,
+    eventos,
+  };
+}
+
+export type DetalheNota = NonNullable<Awaited<ReturnType<typeof detalharNota>>>;

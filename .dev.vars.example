@@ -1,0 +1,28 @@
+# Copie para .dev.vars (o `npm run preparar` faz isso). O .dev.vars não vai para o Git.
+
+# E-mail do primeiro administrador: no primeiro login ele entra como Admin.
+ADMIN_INICIAL_EMAIL=admin@exemplo.com.br
+
+# Login no computador local: simulado (escolhe o e-mail numa tela, sem Google). A produção usa o
+# Google pelo wrangler.jsonc; este valor só vale aqui. Para testar o Google localmente, troque
+# para google e preencha o GOOGLE_CLIENT_SECRET.
+LOGIN_MODO=simulado
+# GOOGLE_CLIENT_SECRET=
+
+# Criptografa as chaves de integração guardadas no banco (Meu DANFE…). O `npm run preparar`
+# gera uma se faltar. Não troque depois de cadastrar chaves: elas teriam de ser cadastradas de novo.
+# CHAVE_CRIPTOGRAFIA=
+
+# Meu DANFE: cadastre a chave em Painel Admin › Integrações. Sem chave, no computador local
+# valem só as notas de exemplo (test/fixtures/nfe). Opcional: a chave também pode vir daqui
+# (a do painel tem prioridade). Cada busca na SEFAZ custa R$ 0,03.
+# MEUDANFE_API_KEY=
+
+# Login simulado no ambiente de testes publicado: chave pedida na tela (no computador local
+# não é pedida). Não vai aqui: publique com `npx wrangler secret put LOGIN_SIMULADO_CHAVE --env testes`,
+# usando uma chave longa e aleatória (ex.: `openssl rand -base64 24`).
+
+# Registro de erros (requisitos §19.6): na publicação, os erros viram issues no GitHub com estes
+# dois segredos (`npx wrangler secret put ...`). No computador local os erros ficam só no terminal.
+# ERROS_GITHUB_TOKEN=
+# ERROS_GITHUB_REPOSITORIO=dono/repositorio

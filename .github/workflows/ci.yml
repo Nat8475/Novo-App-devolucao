@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [Main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # Na Main não cancela: o job de publicar pode estar no meio das migrações.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm install -g npm@11
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+      - name: Migrações em dia com o schema
+        run: |
+          npm run db:generate -- --name verificacao
+          test -z "$(git status --porcelain migrations)" || (git status migrations; echo "O schema mudou sem migração: rode npm run db:generate"; exit 1)
+      - name: Migrações aplicam no D1 local
+        run: npm run db:migrate:local
+
+  telas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm install -g npm@11
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: relatorio-playwright
+          path: test-results/
+          retention-days: 7
+
+  # Publica no ambiente de testes a cada push na Main, depois do CI passar (publicar.yml).
+  publicar-testes:
+    needs: [verificar, telas]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/Main'
+    uses: ./.github/workflows/publicar.yml
+    with:
+      ambiente: testes
+    secrets: inherit
