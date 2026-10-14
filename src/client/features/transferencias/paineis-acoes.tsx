@@ -18,10 +18,18 @@ import {
 } from '@/shared/transferencias';
 import { Button } from '@/client/components/ui/button';
 import { Campo, Entrada, Selecao } from '@/client/components/ui/campo';
+import { Aviso } from '@/client/components/ui/aviso';
 import { PainelLateral } from '@/client/components/ui/painel-lateral';
+import {
+  useLinkFilial,
+  useRecusarConfirmacao,
+  useValidarConfirmacao,
+} from '@/client/features/filial/usar-filial';
+import { formatarDiaHora } from '@/shared/formatacao';
 import {
   useCancelar,
   useReagendar,
+  enderecoComprovante,
   useRegistrarEntrega,
   type ComprovanteEscolhido,
   type DetalheDaTransferencia,
@@ -182,8 +190,153 @@ export function PainelCancelar({
   );
 }
 
-/** Registrar entrega (rodada 4, tela 6): data, quem recebeu e comprovantes opcionais. */
+/**
+ * Registrar entrega (rodada 4, tela 6): data, quem recebeu e comprovantes opcionais. Com uma
+ * confirmação da filial aguardando, vem preenchido com ela e vira "Validar entrega" / "Recusar".
+ */
 export function PainelEntrega({
+  t,
+  aoFechar,
+}: {
+  t: DetalheDaTransferencia;
+  aoFechar: () => void;
+}) {
+  const { data: situacaoLink, isPending } = useLinkFilial(t.id);
+  if (isPending) return null;
+  const aguardando = situacaoLink?.aguardando ?? null;
+  if (aguardando && situacaoLink?.podeValidar) {
+    return <PainelValidarFilial t={t} aguardando={aguardando} aoFechar={aoFechar} />;
+  }
+  return <PainelRegistrarEntrega t={t} aoFechar={aoFechar} />;
+}
+
+type Aguardando = NonNullable<NonNullable<ReturnType<typeof useLinkFilial>['data']>['aguardando']>;
+
+function PainelValidarFilial({
+  t,
+  aguardando,
+  aoFechar,
+}: {
+  t: DetalheDaTransferencia;
+  aguardando: Aguardando;
+  aoFechar: () => void;
+}) {
+  const validar = useValidarConfirmacao();
+  const recusar = useRecusarConfirmacao();
+  const [recusando, setRecusando] = useState(false);
+  const [motivo, setMotivo] = useState('');
+  const form = useForm<z.input<typeof entregaSchema>, unknown, z.output<typeof entregaSchema>>({
+    resolver: zodResolver(entregaSchema),
+    defaultValues: {
+      entregueEm: aguardando.entregueEm,
+      recebedor: aguardando.recebedor,
+      observacao: aguardando.observacoes,
+    },
+  });
+  const erros = form.formState.errors;
+  const enviar = form.handleSubmit(async (v) => {
+    await validar.mutateAsync({ id: aguardando.id, ...v });
+    aoFechar();
+  });
+  const n = aguardando.comprovantes.length;
+  const erro = validar.error ?? recusar.error;
+
+  return (
+    <PainelLateral
+      aberto
+      aoFechar={aoFechar}
+      titulo="Registrar entrega"
+      rodape={
+        recusando ? (
+          <>
+            <Button
+              variant="danger"
+              disabled={recusar.isPending || motivo.trim().length < 3}
+              onClick={() =>
+                recusar.mutate({ id: aguardando.id, motivo }, { onSuccess: () => aoFechar() })
+              }
+            >
+              Recusar confirmação
+            </Button>
+            <Button variant="secondary" onClick={() => setRecusando(false)}>
+              Voltar
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button onClick={enviar} disabled={validar.isPending}>
+              <Check aria-hidden />
+              Validar entrega
+            </Button>
+            <Button variant="secondary" onClick={() => setRecusando(true)}>
+              Recusar confirmação
+            </Button>
+          </>
+        )
+      }
+    >
+      <form onSubmit={enviar} className="flex flex-col gap-4">
+        <p className="text-[0.88rem] text-ink2">
+          {t.codigo} · {t.notas.length} {t.notas.length === 1 ? 'NFD passa' : 'NFDs passam'} para
+          Devolvido
+        </p>
+        <Aviso>
+          <strong>A filial confirmou pelo link</strong> em {formatarDiaHora(aguardando.enviadaEm)}
+          {n ? ` e enviou ${n} ${n === 1 ? 'arquivo' : 'arquivos'}` : ''}. Confira e valide.
+        </Aviso>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Campo id="data-entrega" rotulo="Data da entrega" erro={erros.entregueEm?.message}>
+            <Entrada id="data-entrega" type="date" max={t.hoje} {...form.register('entregueEm')} />
+          </Campo>
+          <Campo id="recebedor" rotulo="Quem recebeu" erro={erros.recebedor?.message}>
+            <Entrada id="recebedor" {...form.register('recebedor')} />
+          </Campo>
+        </div>
+        {n > 0 && (
+          <ul className="flex flex-col gap-1.5">
+            {aguardando.comprovantes.map((c) => (
+              <li key={c.id} className="text-[0.88rem]">
+                <a
+                  href={enderecoComprovante(t.id, c.id)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-semibold text-primary underline"
+                >
+                  {ROTULOS_COMPROVANTE[c.tipo]}
+                </a>{' '}
+                <span className="text-ink3">{c.nome}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <Campo id="observacao-entrega" rotulo="Observação">
+          <Entrada
+            id="observacao-entrega"
+            placeholder="Opcional"
+            {...form.register('observacao')}
+          />
+        </Campo>
+        {recusando && (
+          <Campo id="motivo-recusa-painel" rotulo="Motivo da recusa">
+            <textarea
+              id="motivo-recusa-painel"
+              className={classeTexto}
+              value={motivo}
+              onChange={(e) => setMotivo(e.target.value)}
+            />
+          </Campo>
+        )}
+        {erro && (
+          <p role="alert" className="text-[0.9rem] font-medium text-err">
+            {erro.message}
+          </p>
+        )}
+      </form>
+    </PainelLateral>
+  );
+}
+
+function PainelRegistrarEntrega({
   t,
   aoFechar,
 }: {

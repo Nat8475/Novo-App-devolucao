@@ -262,7 +262,7 @@ export function PaginaTransferencia() {
               ))}
             </ol>
           </div>
-          <CartaoLinkFilial transferenciaId={t.id} />
+          <CartaoLinkFilial transferenciaId={t.id} aberta={aberta} />
         </div>
       </div>
 
