@@ -95,31 +95,25 @@ export async function listarComentarios(
   }));
 }
 
-/** Sugestão do @: usuários ativos pelo começo do nome, de uma palavra do nome ou do e-mail. */
+/** Sugestão do @: usuários ativos pelo começo do nome ou de uma palavra do nome. */
 export async function sugerirUsuarios(db: Db, termo: string) {
+  // Só id e nome (sem e-mail), com pelo menos 2 letras e no máximo 10 pessoas.
   const t = termo.trim().toLowerCase().replace(/[%_]/g, '');
+  if (t.length < 2) return [];
   return db
-    .select({
-      id: usuarios.id,
-      nome: nomeUsuario,
-      email: usuarios.email,
-      fotoUrl: usuarios.fotoUrl,
-    })
+    .select({ id: usuarios.id, nome: nomeUsuario })
     .from(usuarios)
     .where(
       and(
         eq(usuarios.ativo, true),
-        t
-          ? or(
-              like(sql`lower(${usuarios.nome})`, `${t}%`),
-              like(sql`lower(${usuarios.nome})`, `% ${t}%`),
-              like(usuarios.email, `${t}%`),
-            )
-          : undefined,
+        or(
+          like(sql`lower(${usuarios.nome})`, `${t}%`),
+          like(sql`lower(${usuarios.nome})`, `% ${t}%`),
+        ),
       ),
     )
     .orderBy(asc(nomeUsuario))
-    .limit(8)
+    .limit(10)
     .all();
 }
 

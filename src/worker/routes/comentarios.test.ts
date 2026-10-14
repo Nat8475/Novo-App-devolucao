@@ -50,7 +50,9 @@ describe('comentários', { timeout: 30_000 }, () => {
     const sugestao = await get<{ usuarios: { id: number; nome: string }[] }>(
       '/api/comentarios/usuarios?busca=mar',
     );
-    expect(sugestao.corpo.usuarios.map((u) => u.nome)).toEqual(['Carla Martins']);
+    expect(sugestao.corpo.usuarios).toEqual([{ id: carlaId, nome: 'Carla Martins' }]);
+    const curta = await get<{ usuarios: unknown[] }>('/api/comentarios/usuarios?busca=m');
+    expect(curta.corpo.usuarios).toEqual([]);
 
     const criado = await enviar('/api/comentarios', {
       entidade: 'nota',
