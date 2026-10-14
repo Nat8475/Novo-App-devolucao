@@ -304,7 +304,8 @@ export function montarEmailTransferencia(d: DadosEmailTransferencia): EmailMonta
     previa,
     '',
     ...t.notas.map(
-      (n) => `NFD ${formatarNumeroNota(n.numero)} · ${n.volumes} vol. · ${formatarMoeda(n.valorCentavos)}`,
+      (n) =>
+        `NFD ${formatarNumeroNota(n.numero)} · ${n.volumes} vol. · ${formatarMoeda(n.valorCentavos)}`,
     ),
     ...(anexos ? ['', `Em anexo: ${anexos}`] : []),
     ...(d.link
@@ -410,11 +411,17 @@ function grandeResposta(e: EventoTransferencia, t: TransferenciaDoEmail): string
 }
 
 function paresResposta(e: EventoTransferencia, t: TransferenciaDoEmail): [string, string][] {
-  const veiculo = [t.motorista, formatarFrota(t.frota)].filter(Boolean).join(' · ') || 'sem motorista';
+  const veiculo =
+    [t.motorista, formatarFrota(t.frota)].filter(Boolean).join(' · ') || 'sem motorista';
   switch (e.tipo) {
     case 'reagendamento':
       return [
-        ['Data', e.de === e.para ? diaCurto(e.para) : `${diaCurto(e.de)} &nbsp;→&nbsp; ${diaCurto(e.para)}`],
+        [
+          'Data',
+          e.de === e.para
+            ? diaCurto(e.para)
+            : `${diaCurto(e.de)} &nbsp;→&nbsp; ${diaCurto(e.para)}`,
+        ],
         ['Motivo', escaparHtml(e.motivo)],
         [
           'Motorista e frota',
@@ -469,7 +476,8 @@ export function montarRespostaTransferencia(d: DadosRespostaTransferencia): Emai
     avisoAmbienteTestes(d.ambienteTestes),
     destaque({
       rotulo: ROTULO_EVENTO[e.tipo],
-      corRotulo: e.tipo === 'entrega' ? '#15803D' : e.tipo === 'cancelamento' ? '#DB1920' : '#3B509E',
+      corRotulo:
+        e.tipo === 'entrega' ? '#15803D' : e.tipo === 'cancelamento' ? '#DB1920' : '#3B509E',
       titulo: grandeResposta(e, t),
       resumo: `${t.codigo} · ${t.fornecedor.razaoSocial} · ${nfds(t.notas.length)}`,
     }),
@@ -477,7 +485,9 @@ export function montarRespostaTransferencia(d: DadosRespostaTransferencia): Emai
     paresDados(paresResposta(e, t)),
     anexosEntrega ? caixa(`📎 <b>Em anexo:</b> ${anexosEntrega}`) : '',
     ...(e.tipo === 'lembrete' ? [botao(e.link.url, 'Confirmar entrega desta transferência')] : []),
-    d.original ? citacao(d.original.momento, d.original.usuario, semPrefixos(d.assuntoConversa)) : '',
+    d.original
+      ? citacao(d.original.momento, d.original.usuario, semPrefixos(d.assuntoConversa))
+      : '',
     assinatura(d.usuario, d.imagens.assinatura),
     rodape(d.rodape),
   ].join('\n');

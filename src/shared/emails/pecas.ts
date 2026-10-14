@@ -83,9 +83,7 @@ export function abertura(html: string, mensagem?: string): string {
   const extra = mensagem?.trim()
     ? `<div style="font-size:15px;line-height:23px;color:#1F2937;padding-top:10px">${textoHtml(mensagem)}</div>`
     : '';
-  return linha(
-    `<div style="font-size:15px;line-height:23px;color:#1F2937">${html}</div>${extra}`,
-  );
+  return linha(`<div style="font-size:15px;line-height:23px;color:#1F2937">${html}</div>${extra}`);
 }
 
 /** Números em destaque (Notas, Caixas, Pallets…). */
@@ -215,4 +213,4 @@ export function avisoTestesTexto(ambiente: AmbienteTestesEmail | null): string[]
 }
 
 /** Texto puro sem espaços não separáveis (a moeda usa um). */
-export const semNbsp = (texto: string) => texto.replace(/ /g, ' ');
+export const semNbsp = (texto: string) => texto.replace(/\u00a0/g, ' ');

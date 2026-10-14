@@ -1,6 +1,11 @@
 import { eq } from 'drizzle-orm';
 import type { TipoEmail } from '@/shared/emails/envio';
-import { gerarSeparador, inicioDaMensagem, paraBase64, type ImagemEmbutida } from '@/shared/emails/mime';
+import {
+  gerarSeparador,
+  inicioDaMensagem,
+  paraBase64,
+  type ImagemEmbutida,
+} from '@/shared/emails/mime';
 import type { EmailMontado } from '@/shared/emails/modelo-nfd';
 import type { Db } from '../db/cliente';
 import { lerConfiguracao } from '../db/configuracoes';

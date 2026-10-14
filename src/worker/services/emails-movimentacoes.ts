@@ -62,11 +62,18 @@ export async function destinatariosMovimentacao(
   ];
 }
 
-async function fornecedoresDe(db: Db, ids: number[]): Promise<(FornecedorMovimentacao & { id: number })[]> {
+async function fornecedoresDe(
+  db: Db,
+  ids: number[],
+): Promise<(FornecedorMovimentacao & { id: number })[]> {
   const unicos = [...new Set(ids)];
   const [lista, atendem] = await Promise.all([
     db
-      .select({ id: fornecedores.id, razaoSocial: fornecedores.razaoSocial, cnpj: fornecedores.cnpj })
+      .select({
+        id: fornecedores.id,
+        razaoSocial: fornecedores.razaoSocial,
+        cnpj: fornecedores.cnpj,
+      })
       .from(fornecedores)
       .where(inArray(fornecedores.id, unicos))
       .orderBy(asc(fornecedores.razaoSocial))
@@ -115,7 +122,9 @@ async function gravarEEnviar(
   const montado = montar({
     momento: Date.now(),
     usuario: usuario.nome || usuario.email,
-    ambienteTestes: contas.testes ? { destinatariosReais: ida.reais, redirecionadoPara: ida.para } : null,
+    ambienteTestes: contas.testes
+      ? { destinatariosReais: ida.reais, redirecionadoPara: ida.para }
+      : null,
     imagens: imagens.enderecos,
     rodape: contas.rodape,
   });
@@ -268,7 +277,12 @@ export async function enviarEmailReabertura(
   if (
     lista.some((n) => {
       const r = reaberturas.get(n.id);
-      return n.status !== 'pendente' || !r || r.usuarioId !== usuario.id || r.ocorridoEm.getTime() < recente;
+      return (
+        n.status !== 'pendente' ||
+        !r ||
+        r.usuarioId !== usuario.id ||
+        r.ocorridoEm.getTime() < recente
+      );
     })
   ) {
     return {

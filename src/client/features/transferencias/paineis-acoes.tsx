@@ -20,6 +20,11 @@ import { Button } from '@/client/components/ui/button';
 import { Campo, Entrada, Selecao } from '@/client/components/ui/campo';
 import { PainelLateral } from '@/client/components/ui/painel-lateral';
 import {
+  EmailDaAcao,
+  textoResultado,
+  useEmailDaAcao,
+} from '@/client/features/emails/email-da-transferencia';
+import {
   useCancelar,
   useReagendar,
   useRegistrarEntrega,
@@ -44,9 +49,10 @@ export function PainelReagendar({
   aoFechar,
 }: {
   t: DetalheDaTransferencia;
-  aoFechar: () => void;
+  aoFechar: (aviso?: string | null) => void;
 }) {
   const reagendar = useReagendar(t.id);
+  const email = useEmailDaAcao(t.id, 'reagendamento');
   const form = useForm<FormReagendar>({
     defaultValues: {
       agendadaPara: t.agendadaPara,
@@ -70,10 +76,16 @@ export function PainelReagendar({
       setErro(validado.error.issues[0]?.message ?? 'Confira os dados.');
       return;
     }
+    if (email.problema) {
+      setErro(email.problema);
+      return;
+    }
     setErro('');
     await reagendar.mutateAsync(pedido);
-    aoFechar();
+    const r = await email.enviar();
+    aoFechar(r ? textoResultado(r) : null);
   });
+  const v = form.watch();
 
   return (
     <PainelLateral
@@ -83,9 +95,9 @@ export function PainelReagendar({
       rodape={
         <>
           <Button onClick={enviar} disabled={reagendar.isPending}>
-            Reagendar
+            {email.estado?.enviar ? 'Reagendar e enviar' : 'Reagendar'}
           </Button>
-          <Button variant="secondary" onClick={aoFechar}>
+          <Button variant="secondary" onClick={() => aoFechar()}>
             Cancelar
           </Button>
         </>
@@ -120,6 +132,16 @@ export function PainelReagendar({
         <Campo id="motivo-reagendar" rotulo="Motivo">
           <textarea id="motivo-reagendar" className={classeTexto} {...form.register('motivo')} />
         </Campo>
+        <EmailDaAcao
+          email={email}
+          eventoProvisorio={{
+            tipo: 'reagendamento',
+            de: t.agendadaPara,
+            para: v.agendadaPara || t.agendadaPara,
+            motivo: v.motivo,
+            trocouVeiculo: trocar,
+          }}
+        />
         {(erro || reagendar.error) && (
           <p role="alert" className="text-[0.9rem] font-medium text-err">
             {erro || reagendar.error?.message}
@@ -136,17 +158,21 @@ export function PainelCancelar({
   aoFechar,
 }: {
   t: DetalheDaTransferencia;
-  aoFechar: () => void;
+  aoFechar: (aviso?: string | null) => void;
 }) {
   const cancelar = useCancelar(t.id);
+  const email = useEmailDaAcao(t.id, 'cancelamento');
   const form = useForm<z.input<typeof cancelarSchema>, unknown, z.output<typeof cancelarSchema>>({
     resolver: zodResolver(cancelarSchema),
     defaultValues: { motivo: '' },
   });
   const enviar = form.handleSubmit(async ({ motivo }) => {
+    if (email.problema) return;
     await cancelar.mutateAsync(motivo);
-    aoFechar();
+    const r = await email.enviar();
+    aoFechar(r ? textoResultado(r) : null);
   });
+  const motivoDigitado = form.watch('motivo');
   return (
     <PainelLateral
       aberto
@@ -157,7 +183,7 @@ export function PainelCancelar({
           <Button variant="danger" onClick={enviar} disabled={cancelar.isPending}>
             Cancelar transferência
           </Button>
-          <Button variant="secondary" onClick={aoFechar}>
+          <Button variant="secondary" onClick={() => aoFechar()}>
             Voltar
           </Button>
         </>
@@ -172,6 +198,11 @@ export function PainelCancelar({
         <Campo id="motivo-cancelar" rotulo="Motivo" erro={form.formState.errors.motivo?.message}>
           <textarea id="motivo-cancelar" className={classeTexto} {...form.register('motivo')} />
         </Campo>
+        <EmailDaAcao
+          email={email}
+          eventoProvisorio={{ tipo: 'cancelamento', motivo: motivoDigitado, notas: t.notas.length }}
+        />
+        {email.problema && <p className="text-[0.84rem] text-ink3">{email.problema}</p>}
         {cancelar.error && (
           <p role="alert" className="text-[0.9rem] font-medium text-err">
             {cancelar.error.message}
@@ -188,9 +219,10 @@ export function PainelEntrega({
   aoFechar,
 }: {
   t: DetalheDaTransferencia;
-  aoFechar: () => void;
+  aoFechar: (aviso?: string | null) => void;
 }) {
   const entrega = useRegistrarEntrega(t.id);
+  const email = useEmailDaAcao(t.id, 'entrega');
   const form = useForm<z.input<typeof entregaSchema>, unknown, z.output<typeof entregaSchema>>({
     resolver: zodResolver(entregaSchema),
     defaultValues: { entregueEm: t.hoje, recebedor: '', observacao: '' },
@@ -219,9 +251,12 @@ export function PainelEntrega({
   }
 
   const enviar = form.handleSubmit(async (v) => {
+    if (email.problema) return;
     await entrega.mutateAsync({ ...v, comprovantes: arquivos });
-    aoFechar();
+    const r = await email.enviar();
+    aoFechar(r ? textoResultado(r) : null);
   });
+  const valores = form.watch();
 
   return (
     <PainelLateral
@@ -234,7 +269,7 @@ export function PainelEntrega({
             <Check aria-hidden />
             Registrar entrega
           </Button>
-          <Button variant="secondary" onClick={aoFechar}>
+          <Button variant="secondary" onClick={() => aoFechar()}>
             Cancelar
           </Button>
         </>
@@ -317,6 +352,21 @@ export function PainelEntrega({
             {...form.register('observacao')}
           />
         </Campo>
+        <EmailDaAcao
+          email={email}
+          eventoProvisorio={{
+            tipo: 'entrega',
+            entregueEm: valores.entregueEm || t.hoje,
+            recebedor: valores.recebedor ?? '',
+            confirmacao: null,
+            observacao: valores.observacao ?? '',
+            anexos: {
+              canhotos: arquivos.filter((a) => a.tipo === 'canhoto').length,
+              comunicados: arquivos.filter((a) => a.tipo === 'comunicado').length,
+            },
+          }}
+        />
+        {email.problema && <p className="text-[0.84rem] text-ink3">{email.problema}</p>}
         {entrega.error && (
           <p role="alert" className="text-[0.9rem] font-medium text-err">
             {entrega.error.message}

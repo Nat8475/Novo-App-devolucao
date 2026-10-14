@@ -147,7 +147,13 @@ export const anexoTransferenciaSchema = z.union([
 export type AnexoTransferencia = z.infer<typeof anexoTransferenciaSchema>;
 
 const listaDestinatarios = z
-  .array(z.string().trim().toLowerCase().pipe(z.email({ error: 'Há um e-mail inválido.' })))
+  .array(
+    z
+      .string()
+      .trim()
+      .toLowerCase()
+      .pipe(z.email({ error: 'Há um e-mail inválido.' })),
+  )
   .max(50, 'Use no máximo 50 destinatários.')
   .transform((lista) => [...new Set(lista)]);
 

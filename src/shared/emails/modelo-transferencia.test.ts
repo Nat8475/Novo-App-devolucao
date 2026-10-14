@@ -23,8 +23,24 @@ const t: TransferenciaDoEmail = {
   pallets: 2,
   observacoes: '',
   notas: [
-    { numero: 3191402, documento: 'nfd', tipo: 'avaria', nfOrigem: 66810, volumes: 3, pallets: 1, valorCentavos: 198540 },
-    { numero: 3202880, documento: 'nfd', tipo: 'rejeicao', nfOrigem: null, volumes: 18, pallets: 1, valorCentavos: 2265090 },
+    {
+      numero: 3191402,
+      documento: 'nfd',
+      tipo: 'avaria',
+      nfOrigem: 66810,
+      volumes: 3,
+      pallets: 1,
+      valorCentavos: 198540,
+    },
+    {
+      numero: 3202880,
+      documento: 'nfd',
+      tipo: 'rejeicao',
+      nfOrigem: null,
+      volumes: 18,
+      pallets: 1,
+      valorCentavos: 2265090,
+    },
   ],
 };
 
@@ -80,7 +96,13 @@ describe('e-mail de transferência', () => {
     };
     const re = montarRespostaTransferencia({
       ...base,
-      evento: { tipo: 'reagendamento', de: '2026-10-10', para: '2026-10-14', motivo: 'filial pediu', trocouVeiculo: false },
+      evento: {
+        tipo: 'reagendamento',
+        de: '2026-10-10',
+        para: '2026-10-14',
+        motivo: 'filial pediu',
+        trocouVeiculo: false,
+      },
       textoAbertura: config.reagendamento.abertura,
     });
     expect(re.assunto).toBe('Re: Transferência TR-000124 · Fiação Itajaí S.A. · 2 NFDs · 10/10');
@@ -110,7 +132,13 @@ describe('e-mail de transferência', () => {
 });
 
 describe('e-mails de venda e reabertura', () => {
-  const nota = { numero: 3184052, documento: 'nfd' as const, tipo: 'avaria' as const, volumes: 12, valorCentavos: 1824050 };
+  const nota = {
+    numero: 3184052,
+    documento: 'nfd' as const,
+    tipo: 'avaria' as const,
+    volumes: 12,
+    valorCentavos: 1824050,
+  };
   const forn = [{ razaoSocial: 'Têxtil Vale Azul Ltda', cnpj: '11222333000181', comerciais: [] }];
 
   it('venda', () => {
@@ -120,10 +148,18 @@ describe('e-mails de venda e reabertura', () => {
       codigo: 'VEN-000031',
       fornecedores: forn,
       notas: [nota],
-      venda: { motivo: 'Autorizada pelo fornecedor', valorCentavos: 1450000, data: '2026-10-10', numeroDocumento: 'NF 58.112', observacoes: '' },
+      venda: {
+        motivo: 'Autorizada pelo fornecedor',
+        valorCentavos: 1450000,
+        data: '2026-10-10',
+        numeroDocumento: 'NF 58.112',
+        observacoes: '',
+      },
     });
     expect(e.assunto).toMatch(/^Venda · Têxtil Vale Azul Ltda · 1 nota · R\$\s14\.500,00$/);
-    expect(e.previa).toBe('1 nota baixada para venda · motivo: autorizada pelo fornecedor · NF 58.112');
+    expect(e.previa).toBe(
+      '1 nota baixada para venda · motivo: autorizada pelo fornecedor · NF 58.112',
+    );
   });
 
   it('reabertura', () => {
@@ -131,7 +167,15 @@ describe('e-mails de venda e reabertura', () => {
       ...comum,
       modelo: resolverConfiguracao('emailReabertura', undefined).modelo,
       fornecedores: forn,
-      notas: [{ ...nota, fornecedor: forn[0].razaoSocial, anterior: 'devolvido', saidaEm: null, transferencia: 'TR-000118' }],
+      notas: [
+        {
+          ...nota,
+          fornecedor: forn[0].razaoSocial,
+          anterior: 'devolvido',
+          saidaEm: null,
+          transferencia: 'TR-000118',
+        },
+      ],
       motivo: 'baixada por engano',
     });
     expect(e.assunto).toBe('Reabertura · NFD 3.184.052 · Têxtil Vale Azul Ltda');

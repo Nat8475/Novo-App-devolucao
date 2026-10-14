@@ -980,13 +980,12 @@ export async function enviarEmail(
   return situacaoDoEnvio(db, id, faltasArquivadas);
 }
 
-const DETALHE_EMAIL_TRANSFERENCIA: Partial<Record<(typeof emails.$inferSelect)['tipo'], string>> =
-  {
-    transferencia: 'E-mail de transferência',
-    reagendamento: 'Resposta na mesma conversa: reagendamento',
-    cancelamento: 'Resposta na mesma conversa: cancelamento',
-    entrega: 'Resposta na mesma conversa: entrega',
-  };
+const DETALHE_EMAIL_TRANSFERENCIA: Partial<Record<(typeof emails.$inferSelect)['tipo'], string>> = {
+  transferencia: 'E-mail de transferência',
+  reagendamento: 'Resposta na mesma conversa: reagendamento',
+  cancelamento: 'Resposta na mesma conversa: cancelamento',
+  entrega: 'Resposta na mesma conversa: entrega',
+};
 
 /**
  * E-mail da transferência que saiu: entra na linha do tempo dela (requisitos §9.3; rodada 4,

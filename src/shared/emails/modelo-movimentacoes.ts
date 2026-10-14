@@ -114,8 +114,7 @@ function linhaFornecedor(f: FornecedorMovimentacao[]): string {
   ].join(' · ');
 }
 
-const soma = (notas: { valorCentavos: number }[]) =>
-  notas.reduce((s, n) => s + n.valorCentavos, 0);
+const soma = (notas: { valorCentavos: number }[]) => notas.reduce((s, n) => s + n.valorCentavos, 0);
 
 export function variaveisVenda(d: DadosEmailVenda): Record<string, string> {
   return {
@@ -238,7 +237,9 @@ export function montarEmailReabertura(d: DadosEmailReabertura): EmailMontado {
       rotulo: 'Reabertura',
       corRotulo: '#3B509E',
       titulo: nomeFornecedor(d.fornecedores),
-      resumo: semNbsp(`${plural(d.notas.length, 'nota', 'notas')} · ${formatarMoeda(soma(d.notas))}`),
+      resumo: semNbsp(
+        `${plural(d.notas.length, 'nota', 'notas')} · ${formatarMoeda(soma(d.notas))}`,
+      ),
       abaixo: linhaFornecedor(d.fornecedores),
     }),
     abertura(escaparHtml(abre)),

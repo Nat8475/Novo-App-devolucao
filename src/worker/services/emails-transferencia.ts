@@ -76,8 +76,17 @@ async function carregar(db: Db, id: number) {
   const t = await db
     .select({
       tr: transferencias,
-      fornecedor: { id: fornecedores.id, razaoSocial: fornecedores.razaoSocial, cnpj: fornecedores.cnpj },
-      filial: { id: filiais.id, nome: filiais.nome, cidade: filiais.cidade, emails: filiais.emails },
+      fornecedor: {
+        id: fornecedores.id,
+        razaoSocial: fornecedores.razaoSocial,
+        cnpj: fornecedores.cnpj,
+      },
+      filial: {
+        id: filiais.id,
+        nome: filiais.nome,
+        cidade: filiais.cidade,
+        emails: filiais.emails,
+      },
     })
     .from(transferencias)
     .innerJoin(fornecedores, eq(fornecedores.id, transferencias.fornecedorId))
@@ -164,7 +173,10 @@ type Carregada = NonNullable<Awaited<ReturnType<typeof carregar>>>;
  */
 export function destinatariosPadrao(c: Carregada, config: Configuracao<'emailTransferencia'>) {
   const copia = c.filial
-    ? [...(config.copiaComerciais ? c.comerciais : []), ...(config.copiaFilial ? c.filial.emails : [])]
+    ? [
+        ...(config.copiaComerciais ? c.comerciais : []),
+        ...(config.copiaFilial ? c.filial.emails : []),
+      ]
     : [];
   const unicos = copia.filter((e, i, l) => l.indexOf(e) === i && !c.fixos.includes(e));
   return {
@@ -220,7 +232,12 @@ async function eventoDa(
       return { ok: false, status: 409, erro: 'Esta transferência não foi reagendada.' };
     }
     const antes = a.antes as { agendadaPara: string; motorista: string; frota: string[] };
-    const depois = a.depois as { agendadaPara: string; motorista: string; frota: string[]; motivo: string };
+    const depois = a.depois as {
+      agendadaPara: string;
+      motorista: string;
+      frota: string[];
+      motivo: string;
+    };
     return {
       ok: true,
       evento: {
@@ -240,7 +257,11 @@ async function eventoDa(
     }
     return {
       ok: true,
-      evento: { tipo: 'cancelamento', motivo: c.tr.motivoCancelamento ?? '', notas: c.notaIds.length },
+      evento: {
+        tipo: 'cancelamento',
+        motivo: c.tr.motivoCancelamento ?? '',
+        notas: c.notaIds.length,
+      },
     };
   }
   const a = await ultimaAuditoria(db, id, 'transferencia.entregue');
@@ -278,7 +299,8 @@ export async function prepararEmailTransferencia(
   danfeDisponivel: boolean,
 ) {
   const c = await carregar(db, id);
-  if (!c) return { ok: false as const, status: 404 as const, erro: 'Transferência não encontrada.' };
+  if (!c)
+    return { ok: false as const, status: 404 as const, erro: 'Transferência não encontrada.' };
   const [config, confirmacao, contas, conversa, emailNfd] = await Promise.all([
     lerConfiguracao(db, 'emailTransferencia'),
     lerConfiguracao(db, 'confirmacaoFilial'),
@@ -296,20 +318,25 @@ export async function prepararEmailTransferencia(
     : null;
   let dadosEvento: EventoTransferencia | null = null;
   if (evento !== 'transferencia') {
+    // Antes da ação (painel aberto), ainda não há evento: a tela mostra o que foi digitado.
     const e = await eventoDa(db, c, evento);
-    if (!e.ok) return e;
-    dadosEvento = e.evento;
+    dadosEvento = e.ok ? e.evento : null;
   }
   const anexos =
     evento === 'transferencia'
-      ? (await anexosDasNotas(db, { notaIds: c.notaIds }, CONFIG_ANEXOS_TODOS, danfeDisponivel)).flatMap(
-          (g) => g.notas,
-        )
+      ? (
+          await anexosDasNotas(db, { notaIds: c.notaIds }, CONFIG_ANEXOS_TODOS, danfeDisponivel)
+        ).flatMap((g) => g.notas)
       : [];
   const listaComprovantes =
     evento === 'entrega'
       ? await db
-          .select({ id: comprovantes.id, tipo: comprovantes.tipo, nome: comprovantes.nome, tamanho: comprovantes.tamanho })
+          .select({
+            id: comprovantes.id,
+            tipo: comprovantes.tipo,
+            nome: comprovantes.nome,
+            tamanho: comprovantes.tamanho,
+          })
           .from(comprovantes)
           .where(eq(comprovantes.transferenciaId, id))
           .orderBy(asc(comprovantes.id))
@@ -324,8 +351,18 @@ export async function prepararEmailTransferencia(
     dadosEvento,
     fixos: padrao.fixos,
     // A resposta vai, por padrão, para os mesmos da conversa.
-    para: conversa && evento !== 'transferencia' ? conversa.destinatariosReais ? padrao.para : conversa.para : padrao.para,
-    copia: conversa && evento !== 'transferencia' ? conversa.destinatariosReais ? padrao.copia : conversa.copia : padrao.copia,
+    para:
+      conversa && evento !== 'transferencia'
+        ? conversa.destinatariosReais
+          ? padrao.para
+          : conversa.para
+        : padrao.para,
+    copia:
+      conversa && evento !== 'transferencia'
+        ? conversa.destinatariosReais
+          ? padrao.copia
+          : conversa.copia
+        : padrao.copia,
     conversa: conversa
       ? {
           emailId: conversa.id,
@@ -356,7 +393,9 @@ export async function prepararEmailTransferencia(
 }
 
 function contarAnexosTransferencia(lista: AnexoTransferencia[], tipos: Map<number, string>) {
-  const dasNotas = lista.filter((a): a is Extract<AnexoTransferencia, { tipo: unknown }> => 'tipo' in a);
+  const dasNotas = lista.filter(
+    (a): a is Extract<AnexoTransferencia, { tipo: unknown }> => 'tipo' in a,
+  );
   const contagem = contarAnexos(dasNotas);
   const doComprovante = lista.filter((a) => 'comprovanteId' in a) as { comprovanteId: number }[];
   return {
@@ -373,7 +412,11 @@ function contarAnexosTransferencia(lista: AnexoTransferencia[], tipos: Map<numbe
 }
 
 export type ResultadoCriacaoTransferencia =
-  | { ok: true; modo: 'real' | 'simulado'; emails: { id: number; parte: number; separador: string }[] }
+  | {
+      ok: true;
+      modo: 'real' | 'simulado';
+      emails: { id: number; parte: number; separador: string }[];
+    }
   | Falha;
 
 /** Cria o e-mail da transferência ou a resposta na conversa (uma linha por parte). */
@@ -458,7 +501,9 @@ export async function criarEmailTransferencia(
     const achados = await db
       .select({ id: comprovantes.id, tipo: comprovantes.tipo })
       .from(comprovantes)
-      .where(and(inArray(comprovantes.id, idsComprovantes), eq(comprovantes.transferenciaId, c.tr.id)))
+      .where(
+        and(inArray(comprovantes.id, idsComprovantes), eq(comprovantes.transferenciaId, c.tr.id)),
+      )
       .all();
     if (achados.length !== new Set(idsComprovantes).size) {
       return { ok: false, status: 422, erro: 'Um anexo pedido não pertence à transferência.' };
@@ -468,11 +513,15 @@ export async function criarEmailTransferencia(
   const dasNotas = pedidos.flatMap((a) => ('tipo' in a ? [a] : []));
   if (dasNotas.length) {
     if (pedido.evento !== 'transferencia') {
-      return { ok: false, status: 422, erro: 'Os arquivos das notas vão só no e-mail da transferência.' };
+      return {
+        ok: false,
+        status: 422,
+        erro: 'Os arquivos das notas vão só no e-mail da transferência.',
+      };
     }
-    const disponiveis = (await anexosDasNotas(db, { notaIds: c.notaIds }, CONFIG_ANEXOS_TODOS, true)).flatMap(
-      (g) => g.notas,
-    );
+    const disponiveis = (
+      await anexosDasNotas(db, { notaIds: c.notaIds }, CONFIG_ANEXOS_TODOS, true)
+    ).flatMap((g) => g.notas);
     for (const a of dasNotas) {
       if (!disponiveis.some((n) => n.notaId === a.notaId)) {
         return { ok: false, status: 422, erro: 'Um anexo pedido não pertence à transferência.' };
@@ -500,7 +549,9 @@ export async function criarEmailTransferencia(
     momento,
     usuario: usuario.nome || usuario.email,
     mensagem: pedido.mensagem,
-    ambienteTestes: contas.testes ? { destinatariosReais: ida.reais, redirecionadoPara: ida.para } : null,
+    ambienteTestes: contas.testes
+      ? { destinatariosReais: ida.reais, redirecionadoPara: ida.para }
+      : null,
     imagens: imagens.enderecos,
     rodape: contas.rodape,
   };
@@ -641,7 +692,8 @@ export async function enviarLembreteFilial(
     .from(usuarios)
     .where(eq(usuarios.id, c.tr.criadoPor))
     .get();
-  if (!autor) return { ok: false, status: 404, erro: 'Quem criou a transferência não existe mais.' };
+  if (!autor)
+    return { ok: false, status: 404, erro: 'Quem criou a transferência não existe mais.' };
   const contas = await prepararContas(db, env, false, fetcher);
   const imagens = await imagensDoUsuario(db, env, autor.id);
   const montado = montarRespostaTransferencia({
@@ -655,7 +707,10 @@ export async function enviarLembreteFilial(
     rodape: contas.rodape,
     transferencia: c.dados,
     assuntoConversa: conversa.assunto,
-    original: { momento: (conversa.enviadoEm ?? conversa.criadoEm).getTime(), usuario: autor.nome || autor.email },
+    original: {
+      momento: (conversa.enviadoEm ?? conversa.criadoEm).getTime(),
+      usuario: autor.nome || autor.email,
+    },
     evento: { tipo: 'lembrete', link },
     textoAbertura: '',
   });

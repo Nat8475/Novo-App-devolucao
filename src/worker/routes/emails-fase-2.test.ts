@@ -114,9 +114,16 @@ describe('e-mails da transferência (simulado)', () => {
     expect(envio.corpo).toMatchObject({ situacao: 'enviado', modo: 'simulado' });
 
     const linha = await amb.db
-      .prepare('select assunto, tipo, transferencia_id, destinatarios_reais from emails where id = ?')
+      .prepare(
+        'select assunto, tipo, transferencia_id, destinatarios_reais from emails where id = ?',
+      )
       .bind(parte.id)
-      .first<{ assunto: string; tipo: string; transferencia_id: number; destinatarios_reais: string }>();
+      .first<{
+        assunto: string;
+        tipo: string;
+        transferencia_id: number;
+        destinatarios_reais: string;
+      }>();
     expect(linha!.tipo).toBe('transferencia');
     expect(linha!.transferencia_id).toBe(id);
     expect(linha!.assunto).toMatch(/^\[TESTE\] Transferência TR-/);
@@ -204,7 +211,12 @@ describe('e-mails da transferência (simulado)', () => {
     const form = new FormData();
     form.set('entregueEm', hojeEmBrasilia());
     form.set('recebedor', 'Juliana Pires');
-    form.append('canhoto', new File([new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d])], 'c.pdf', { type: 'application/pdf' }));
+    form.append(
+      'canhoto',
+      new File([new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d])], 'c.pdf', {
+        type: 'application/pdf',
+      }),
+    );
     const entrega = await amb.requisitar(`/api/transferencias/${id}/entrega`, {
       method: 'POST',
       body: form,

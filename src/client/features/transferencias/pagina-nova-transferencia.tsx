@@ -20,6 +20,7 @@ import { Placa } from '@/client/components/placa';
 import { TipoDaNota } from '@/client/components/situacao';
 import { Button } from '@/client/components/ui/button';
 import { Campo, Entrada, Selecao } from '@/client/components/ui/campo';
+import { EtapaEmailTransferencia } from '@/client/features/emails/email-da-transferencia';
 import { cn } from '@/client/lib/utils';
 import {
   useCriarTransferencia,
@@ -32,7 +33,7 @@ type Etapa = 1 | 2 | 3;
 const ETAPAS: { numero: Etapa; titulo: string }[] = [
   { numero: 1, titulo: 'Notas' },
   { numero: 2, titulo: 'Dados da saída' },
-  { numero: 3, titulo: 'Revisar e criar' },
+  { numero: 3, titulo: 'Revisar, anexos e e-mail' },
 ];
 
 function idsDaUrl(texto: string | null) {
@@ -47,7 +48,7 @@ const classeCartao = 'rounded-l border-(length:--border_w) border-line bg-surfac
 /**
  * Nova transferência em etapas (requisitos §9.1; rodada 4, telas 2 e 3): notas pendentes de um
  * fornecedor, dados da saída e revisão. Aceita `?notas=1,2` (vindo da lista ou do detalhe da
- * nota). O e-mail da transferência entra numa rodada posterior.
+ * nota). Depois de criar, a etapa "Anexos e e-mail" envia o e-mail da transferência.
  */
 export function PaginaNovaTransferencia() {
   const navigate = useNavigate();
@@ -57,6 +58,8 @@ export function PaginaNovaTransferencia() {
   const preparo = usePrepararTransferencia({ notas: notasPedidas, fornecedorId });
   const [etapa, setEtapa] = useState<Etapa>(1);
   const [escolha, setMarcadas] = useState<Set<number> | null>(null);
+  /** Transferência já criada: falta o e-mail (etapa "Anexos e e-mail"). */
+  const [criada, setCriada] = useState<number | null>(null);
   const dados = preparo.data;
 
   // Até a pessoa mexer, valem as notas pedidas pela URL (ou todas as pendentes do fornecedor).
@@ -134,14 +137,24 @@ export function PaginaNovaTransferencia() {
           aoAvancar={() => setEtapa(2)}
         />
       )}
-      {etapa >= 2 && dados.fornecedor && (
+      {criada !== null && (
+        <div className="mt-4">
+          <EtapaEmailTransferencia
+            transferenciaId={criada}
+            aoConcluir={(aviso) =>
+              navigate(`/transferencias/${criada}`, { state: aviso ? { avisoEmail: aviso } : null })
+            }
+          />
+        </div>
+      )}
+      {criada === null && etapa >= 2 && dados.fornecedor && (
         <EtapaDados
           dados={dados}
           notas={escolhidas.map((n) => n.id)}
           revisando={etapa === 3}
           aoVoltar={() => setEtapa(etapa === 3 ? 2 : 1)}
           aoAvancar={() => setEtapa(3)}
-          aoCriar={(id) => navigate(`/transferencias/${id}`)}
+          aoCriar={setCriada}
           resumo={
             <ResumoNotas
               notas={escolhidas}
@@ -421,8 +434,8 @@ function EtapaDados({
               ))}
             </dl>
             <p className="mt-4 text-[0.84rem] text-ink3">
-              Ao criar, as notas passam para Em Transferência. O e-mail da transferência entra numa
-              próxima versão.
+              Ao criar, as notas passam para Em Transferência. Em seguida você configura os anexos e
+              o e-mail da transferência.
             </p>
           </div>
         ) : (
