@@ -25,7 +25,7 @@ test('exclui a nota com motivo e restaura pela lixeira', async ({ page }) => {
 
   await page.goto('/lixeira');
   const linha = page.getByRole('row').filter({ hasText: 'Teste de lançamento' });
-  await expect(linha).toContainText(numero.toLocaleString('pt-BR'));
+  await expect(linha).toContainText(Number(numero).toLocaleString('pt-BR'));
   await expect(linha).toContainText('30 dias');
   await linha.getByRole('button', { name: 'Restaurar' }).click();
   await expect(page.getByText('Item restaurado.')).toBeVisible();
