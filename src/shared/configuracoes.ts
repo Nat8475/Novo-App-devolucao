@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { FREQUENCIAS_ALERTA } from './alertas';
 import { validarCnpj } from './cnpj';
 import { destaquesSchema } from './destaques';
+import { documentosConfigSchema } from './documentos-config';
 import { listaEmailsSchema } from './emails';
 import { variaveisDesconhecidas } from './emails/variaveis';
 import { usoEmpresasSchema } from './empresas-emissoras';
@@ -299,6 +300,12 @@ export const configuracoesSchema = {
      */
     cargosValidam: z.array(z.number().int().positive()).max(50).default([]),
   }),
+
+  /**
+   * Visual dos documentos impressos (requisitos §12 e §17): papel timbrado e texto do comunicado,
+   * e as etiquetas (Zebra ou A4, tamanho, resolução e conteúdo). Ver `documentos-config.ts`.
+   */
+  documentos: documentosConfigSchema,
 } as const;
 
 export type ChaveConfiguracao = keyof typeof configuracoesSchema;
