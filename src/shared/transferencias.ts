@@ -198,7 +198,14 @@ export const reagendarSchema = z.object({
   motivo: z.string().trim().min(3, 'Diga o motivo do reagendamento.').max(500),
   /** Ausentes = mantém os da transferência. */
   motorista: z.string().trim().max(120).optional(),
-  frota: frotaSchema.optional(),
+  frota: z
+    .array(z.string().trim())
+    .transform((frota) => frota.filter(Boolean))
+    .superRefine((frota, ctx) => {
+      const problema = conferirFrota(frota);
+      if (problema) ctx.addIssue({ code: 'custom', message: problema });
+    })
+    .optional(),
 });
 
 export type DadosReagendar = z.output<typeof reagendarSchema>;
