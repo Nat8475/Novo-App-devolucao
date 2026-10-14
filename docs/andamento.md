@@ -265,3 +265,9 @@ Decisões tomadas durante a implementação que não estão nos requisitos. As p
 
 - Nenhuma no momento.
 
+
+### Fase 2 · Link da filial (branch `local/fase-2-filial`)
+
+- Pronto: link por transferência (token aleatório, só o hash no banco, expira, revogável, um ativo), API pública `/api/filial/:token` e `/api/links-filial` (criar, revogar, validar, recusar), página `/f/:token`, cartão "Link da filial", "Validar entrega" no Registrar entrega, Admin › Confirmação pela filial, tarefa diária "lembrete à filial" (`linksParaLembrar`/`lembrarFiliais`, com parâmetro `enviar` para o e-mail).
+- Também: destaque "agendada para hoje" na lista de notas e "Ver na Lixeira" no lançamento.
+- Falta: e-mails do link e do lembrete (sessão de e-mails chama `criarLinkFilial`).
