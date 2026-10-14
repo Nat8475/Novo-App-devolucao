@@ -50,5 +50,5 @@ export const novoProdutoSchema = z.object({
 
 export const alteracaoProdutoSchema = z.object(camposProduto);
 
-export type DadosNovoProduto = z.input<typeof novoProdutoSchema>;
-export type AlteracaoProduto = z.input<typeof alteracaoProdutoSchema>;
+export type DadosNovoProduto = z.output<typeof novoProdutoSchema>;
+export type AlteracaoProduto = z.output<typeof alteracaoProdutoSchema>;
