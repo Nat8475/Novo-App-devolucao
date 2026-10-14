@@ -674,9 +674,16 @@ function LinhaProblema({
           {leitura.estado === 'ja-lancada' && Boolean(leitura.dados?.jaLancada?.id) && (
             // Em outra aba, para não perder as leituras (rodada 3a, tela 2: "Ver nota").
             <Button variant="ghost" size="sm" asChild>
-              <Link to={`/notas?nota=${leitura.dados!.jaLancada!.id}`} target="_blank">
-                Ver nota
-              </Link>
+              {leitura.dados!.jaLancada!.naLixeira ? (
+                // Na lixeira o detalhe da nota não abre (404): leva à Lixeira.
+                <Link to="/lixeira" target="_blank">
+                  Ver na Lixeira
+                </Link>
+              ) : (
+                <Link to={`/notas?nota=${leitura.dados!.jaLancada!.id}`} target="_blank">
+                  Ver nota
+                </Link>
+              )}
             </Button>
           )}
           <Button variant="ghost" size="sm" onClick={aoRemover}>

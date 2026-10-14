@@ -3,6 +3,8 @@ import { criarDb } from '../db/cliente';
 import { registrarErro } from '../erros';
 import type { AppEnv } from '../tipos';
 import { processarFilaDeEmails } from './emails-nfd';
+import { enviarLembreteFilial } from './emails-transferencia';
+import { lembrarFiliais } from './tarefas-lembrete-filial';
 import { apagarArquivosNaoLancados } from './tarefas-arquivos-nao-lancados';
 import { apagarLixeiraVencida } from './tarefas-lixeira';
 import { apagarAcessosVencidos } from './tarefas-retencao-acessos';
@@ -37,8 +39,22 @@ export function tarefasDoMomento(env: Bindings, momento: number): Tarefa[] {
     },
   ];
   if (!naHoraDaLimpeza(momento)) return tarefas;
+  // Lembrete à filial: uma vez por dia, junto das limpezas (a regra conta em dias).
   return [
     ...tarefas,
+    {
+      nome: 'lembrete à filial',
+      executar: async () => {
+        const { lembrados } = await lembrarFiliais(db, momento, async (link) => {
+          const resultado = await enviarLembreteFilial(db, env, link.transferenciaId, {
+            url: '',
+            expiraEm: link.expiraEm,
+          });
+          if (!resultado.ok) throw new Error(resultado.erro);
+        });
+        return lembrados ? `Lembrete à filial: ${lembrados} links marcados.` : null;
+      },
+    },
     {
       nome: 'retenção das fotos',
       executar: async () => {

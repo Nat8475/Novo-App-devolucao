@@ -31,6 +31,8 @@ test('cria a transferência, reagenda e registra a entrega', async ({ page }) =>
   await page.getByRole('button', { name: 'Próximo: revisar' }).click();
   await expect(page.getByText('Valor · R$ 1.240,00')).toBeVisible();
   await page.getByRole('button', { name: 'Criar transferência' }).click();
+  // Etapa do e-mail (E-mails da Fase 2): segue com o e-mail.
+  await page.getByRole('button', { name: /abrir a transferência/ }).click();
 
   // Detalhe: linha do tempo e ações.
   await expect(page).toHaveURL(/\/transferencias\/\d+$/);

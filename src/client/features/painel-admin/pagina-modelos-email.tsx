@@ -18,6 +18,7 @@ import { Confirmacao } from '@/client/components/ui/confirmacao';
 import { Interruptor } from '@/client/components/ui/interruptor';
 import { QuadroEmail } from '@/client/features/emails/quadro-email';
 import { cn } from '@/client/lib/utils';
+import { SecaoEmailMovimentacao, SecaoEmailTransferencia } from './secoes-emails-fase-2';
 import { useConfiguracao, useSalvarConfiguracao } from './usar-admin';
 
 type ConfigEmailNfd = Configuracao<'emailNfd'>;
@@ -69,8 +70,8 @@ const CAMPOS: { campo: CampoModelo; rotulo: string; dica?: string; linhas?: numb
 
 /**
  * Painel Admin › Modelos e envio (rodada 3c; requisitos §10.3, §10.4 e §17): modo de envio,
- * anexos e textos do e-mail de NFD, e o remetente. Os outros tipos de e-mail entram com as
- * telas deles (transferência, venda, reabertura, alertas).
+ * anexos e textos do e-mail de NFD, da transferência (e respostas), da venda e da reabertura,
+ * e o remetente. Os alertas entram com a tela deles.
  */
 export function PaginaModelosEmail() {
   return (
@@ -82,6 +83,9 @@ export function PaginaModelosEmail() {
       <div className="mt-5 flex flex-col gap-4">
         <SecaoRemetente />
         <SecaoEmailNfd />
+        <SecaoEmailTransferencia />
+        <SecaoEmailMovimentacao chave="emailVenda" />
+        <SecaoEmailMovimentacao chave="emailReabertura" />
       </div>
     </section>
   );

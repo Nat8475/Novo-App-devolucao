@@ -19,7 +19,7 @@ export type DestaqueDaNota = { fundo: string; texto: string; descricao: string }
 /** Cor da nota na lista pela primeira regra que bater (destaques globais do Painel Admin). */
 export function destaqueDaLinha(
   regras: readonly RegraDestaque[] | undefined,
-  nota: Pick<NotaDaLista, 'status' | 'tipo' | 'dias'>,
+  nota: Pick<NotaDaLista, 'status' | 'tipo' | 'dias'> & { agendadaHoje?: boolean },
 ): DestaqueDaNota | null {
   const regra = regras && destaqueDaNota(regras, nota);
   if (!regra) return null;

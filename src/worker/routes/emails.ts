@@ -5,6 +5,10 @@ import { z } from 'zod';
 import { somenteDigitos } from '@/shared/cnpj';
 import {
   criarEmailNfdSchema,
+  criarEmailTransferenciaSchema,
+  emailReaberturaSchema,
+  emailVendaSchema,
+  EVENTOS_EMAIL_TRANSFERENCIA,
   EMAILS_POR_PAGINA,
   filtrosHistoricoSchema,
   selecaoEmailSchema,
@@ -24,10 +28,26 @@ import {
   selecaoParaEmail,
   tentarDeNovo,
 } from '../services/emails-nfd';
-import { enderecoLocal } from '../services/gmail';
+import { enviarEmailReabertura, enviarEmailVenda } from '../services/emails-movimentacoes';
+import {
+  criarEmailTransferencia,
+  emailsDaTransferencia,
+  prepararEmailTransferencia,
+} from '../services/emails-transferencia';
+import { enderecoLocal, prepararGmail } from '../services/gmail';
 import { prepararMeuDanfe } from '../services/meu-danfe';
 import type { AppEnv } from '../tipos';
 import { validarJson } from '../validacao';
+
+/** Quem envia e-mails: NFD, transferências, entrega, venda e reabertura. */
+const QUEM_ENVIA = [
+  'lancarNfd',
+  'lancamentoManual',
+  'gerenciarTransferencias',
+  'registrarEntrega',
+  'baixaVenda',
+  'reabertura',
+] as const;
 
 function lerId(valor: string | undefined) {
   const id = Number(valor);
@@ -247,10 +267,132 @@ export const rotasEmails = new Hono<AppEnv>()
   )
 
   /**
+   * Modo de envio dos e-mails da Fase 2 (requisitos §10.4) e como o Gmail está neste ambiente,
+   * para as telas de transferência, venda e reabertura.
+   */
+  .get('/fase-2/config', exigirPermissao(...QUEM_ENVIA), async (c) => {
+    const db = criarDb(c.env.DB);
+    const local = enderecoLocal(c.req.url);
+    const [transferencia, venda, reabertura, gmail, configGmail] = await Promise.all([
+      lerConfiguracao(db, 'emailTransferencia'),
+      lerConfiguracao(db, 'emailVenda'),
+      lerConfiguracao(db, 'emailReabertura'),
+      prepararGmail(db, c.env, local),
+      lerConfiguracao(db, 'gmail'),
+    ]);
+    return c.json({
+      modos: {
+        transferencia: transferencia.modoEnvio,
+        reagendamento: transferencia.reagendamento.modoEnvio,
+        cancelamento: transferencia.cancelamento.modoEnvio,
+        entrega: transferencia.entrega.modoEnvio,
+        venda: venda.modoEnvio,
+        reabertura: reabertura.modoEnvio,
+      },
+      envio: {
+        modo: gmail.modo,
+        ambienteTestes:
+          c.env.AMBIENTE === 'testes' || local ? configGmail.destinosAmbienteTestes : null,
+      },
+    });
+  })
+
+  /** Configuração do e-mail da transferência ou da resposta na conversa, para a tela. */
+  .get(
+    '/transferencia/:id/previa',
+    exigirPermissao('gerenciarTransferencias', 'registrarEntrega'),
+    validator('query', (valor) => ({
+      evento: z.enum(EVENTOS_EMAIL_TRANSFERENCIA).catch('transferencia').parse(valor.evento),
+    })),
+    async (c) => {
+      const id = lerId(c.req.param('id'));
+      if (!id) return c.json({ erro: 'Transferência não encontrada.' }, 404);
+      const db = criarDb(c.env.DB);
+      const meuDanfe = await prepararMeuDanfe(db, c.env, c.req.url);
+      const r = await prepararEmailTransferencia(
+        db,
+        c.env,
+        id,
+        c.req.valid('query').evento,
+        enderecoLocal(c.req.url),
+        Boolean(meuDanfe.cliente.obterDanfe),
+      );
+      if (!r.ok) return c.json({ erro: r.erro }, r.status);
+      const { ok: _ok, ...corpo } = r;
+      return c.json(corpo);
+    },
+  )
+
+  /** Cria o e-mail da transferência ou a resposta na conversa (os anexos vêm depois). */
+  .post(
+    '/transferencia',
+    exigirPermissao('gerenciarTransferencias', 'registrarEntrega'),
+    validarJson(criarEmailTransferenciaSchema),
+    async (c) => {
+      const r = await criarEmailTransferencia(
+        criarDb(c.env.DB),
+        c.env,
+        c.req.valid('json'),
+        c.get('usuario')!,
+        enderecoLocal(c.req.url),
+        new URL(c.req.url).origin,
+      );
+      if (!r.ok) return c.json({ erro: r.erro }, r.status);
+      const { ok: _ok, ...corpo } = r;
+      return c.json(corpo, 201);
+    },
+  )
+
+  /** E-mails da conversa de uma transferência. */
+  .get(
+    '/transferencia/:id',
+    exigirPermissao('consultar', 'gerenciarTransferencias', 'registrarEntrega'),
+    async (c) => {
+      const id = lerId(c.req.param('id'));
+      if (!id) return c.json({ emails: [] });
+      const linhas = await emailsDaTransferencia(criarDb(c.env.DB), id);
+      return c.json({
+        emails: linhas.map((e) => ({ ...e, enviadoEm: e.enviadoEm?.getTime() ?? null })),
+      });
+    },
+  )
+
+  /** E-mail de baixa para venda (depois da venda, sem anexos). */
+  .post('/venda', exigirPermissao('baixaVenda'), validarJson(emailVendaSchema), async (c) => {
+    const r = await enviarEmailVenda(
+      criarDb(c.env.DB),
+      c.env,
+      c.req.valid('json').vendaId,
+      c.get('usuario')!,
+      enderecoLocal(c.req.url),
+    );
+    if (!r.ok) return c.json({ erro: r.erro }, r.status);
+    return c.json(r.envio);
+  })
+
+  /** E-mail de reabertura (depois de reabrir, sem anexos). */
+  .post(
+    '/reabertura',
+    exigirPermissao('reabertura'),
+    validarJson(emailReaberturaSchema),
+    async (c) => {
+      const r = await enviarEmailReabertura(
+        criarDb(c.env.DB),
+        c.env,
+        c.req.valid('json').notas,
+        c.get('usuario')!,
+        enderecoLocal(c.req.url),
+      );
+      if (!r.ok) return c.json({ erro: r.erro }, r.status);
+      return c.json(r.envio);
+    },
+  )
+
+  /**
    * Anexos de uma parte, já codificados pelo navegador (corpo cru). Sem agendamento, o e-mail
    * sai em seguida.
    */
-  .put('/:id/anexos', exigirPermissao('lancarNfd', 'lancamentoManual'), async (c) => {
+  .put('/:id/anexos', exigirPermissao(...QUEM_ENVIA), async (c) => {
     const id = lerId(c.req.param('id'));
     const tamanho = Number(c.req.header('content-length') ?? '0');
     if (!id) return c.json({ erro: 'E-mail não encontrado.' }, 404);
@@ -270,7 +412,7 @@ export const rotasEmails = new Hono<AppEnv>()
   })
 
   /** Tenta de novo o envio que falhou (com a mensagem guardada). */
-  .post('/:id/enviar', exigirPermissao('lancarNfd', 'lancamentoManual'), async (c) => {
+  .post('/:id/enviar', exigirPermissao(...QUEM_ENVIA), async (c) => {
     const id = lerId(c.req.param('id'));
     if (!id) return c.json({ erro: 'E-mail não encontrado.' }, 404);
     const resultado = await tentarDeNovo(criarDb(c.env.DB), c.env, id);

@@ -4,6 +4,8 @@ import { reaberturaSchema } from '@/shared/movimentacoes';
 import { Aviso } from '@/client/components/ui/aviso';
 import { Button } from '@/client/components/ui/button';
 import { Campo } from '@/client/components/ui/campo';
+import { enviarEmailReabertura } from '@/client/features/emails/emails-fase-2';
+import { CaixaEnviarEmail, useEnviarEmailMovimentacao } from './enviar-email';
 import { ErroDaJanela, Janela, NotasDaJanela, type NotaDaJanela } from './janela';
 import { useReabrir, useTransferenciasConcluidas } from './usar-movimentacoes';
 
@@ -25,6 +27,7 @@ export function DialogoReabrir({
   const reabrir = useReabrir();
   const [motivo, setMotivo] = useState('');
   const [erro, setErro] = useState<string | null>(null);
+  const email = useEnviarEmailMovimentacao('reabertura');
   const codigos = [...new Set(transferencias.data?.map((t) => t.codigo) ?? [])];
 
   async function confirmar() {
@@ -35,6 +38,14 @@ export function DialogoReabrir({
     }
     setErro(null);
     await reabrir.mutateAsync(dados.data);
+    if (email.enviar) {
+      const falha = await enviarEmailReabertura(ids);
+      if (falha) {
+        setErro(`As notas foram reabertas, mas o e-mail não saiu: ${falha}`);
+        aoConcluir?.();
+        return;
+      }
+    }
     aoConcluir?.();
     aoFechar();
   }
@@ -73,6 +84,7 @@ export function DialogoReabrir({
             className="w-full rounded-m border-(length:--border_w) border-line bg-surface px-3 py-2 text-ink focus-visible:border-focus"
           />
         </Campo>
+        <CaixaEnviarEmail email={email} rotulo="Enviar e-mail de reabertura" />
         <ErroDaJanela erro={erro ?? reabrir.error} />
         <div className="flex flex-wrap justify-end gap-2.5">
           <Button type="button" variant="secondary" onClick={aoFechar}>

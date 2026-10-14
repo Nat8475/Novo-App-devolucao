@@ -31,7 +31,8 @@ export function AdicionarFotos({ nota }: { nota: DetalheDaNota }) {
 
   const adicionar = useMutation({
     mutationFn: async (escolhidas: File[]) => {
-      const fotos = config.data!.fotos;
+      // A foto pode ser escolhida antes de as configurações chegarem.
+      const { fotos } = config.data ?? (await config.refetch()).data!;
       const enviadas: number[] = [];
       try {
         for (const [i, arquivo] of escolhidas.entries()) {

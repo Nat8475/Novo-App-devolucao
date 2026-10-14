@@ -45,15 +45,15 @@ export function ExcluirNotas({
         ocupado={excluir.isPending}
         erro={excluir.error?.message}
         aoConfirmar={(motivo) =>
-          excluir.mutate(
-            { ids: notas.map((n) => n.id), motivo },
-            {
-              onSuccess: () => {
-                setAberto(false);
-                aoExcluir?.();
-              },
-            },
-          )
+          // mutateAsync: a nota some da tela ao excluir (o detalhe desmonta) e o callback de
+          // `mutate` não rodaria; a promessa continua e leva para a lista.
+          void excluir
+            .mutateAsync({ ids: notas.map((n) => n.id), motivo })
+            .then(() => {
+              setAberto(false);
+              aoExcluir?.();
+            })
+            .catch(() => undefined)
         }
       >
         {`Vai para a lixeira ${texto}. Restaurar traz de volta fotos, e-mails e histórico.`}
