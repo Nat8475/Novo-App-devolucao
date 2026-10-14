@@ -82,14 +82,12 @@ async function popular() {
     { transferenciaId: trs[1].id, notaId: criadas[1].id },
     { transferenciaId: trs[1].id, notaId: criadas[2].id },
   ]);
-  await db
-    .insert(conferencias)
-    .values({
-      transferenciaId: trs[1].id,
-      status: 'concluida',
-      divergente: true,
-      iniciadaPor: usuarioId,
-    });
+  await db.insert(conferencias).values({
+    transferenciaId: trs[1].id,
+    status: 'concluida',
+    divergente: true,
+    iniciadaPor: usuarioId,
+  });
   const venda = await db
     .insert(vendas)
     .values({
