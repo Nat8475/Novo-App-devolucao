@@ -114,6 +114,12 @@ export type EventoTransferencia =
     }
   | { tipo: 'lembrete'; link: { url: string; expiraEm: number } };
 
+/**
+ * O lembrete sai pela tarefa agendada, que não conhece o endereço do sistema nem o token (só o
+ * hash fica no banco): sem `url`, ele aponta para o e-mail da transferência, na mesma conversa.
+ */
+const LEMBRETE_SEM_LINK = 'O link para confirmar a entrega está no primeiro e-mail desta conversa.';
+
 export type TipoResposta = EventoTransferencia['tipo'];
 
 export type DadosRespostaTransferencia = Comum & {
@@ -484,7 +490,13 @@ export function montarRespostaTransferencia(d: DadosRespostaTransferencia): Emai
     abertura(escaparHtml(textoAbertura), d.mensagem),
     paresDados(paresResposta(e, t)),
     anexosEntrega ? caixa(`📎 <b>Em anexo:</b> ${anexosEntrega}`) : '',
-    ...(e.tipo === 'lembrete' ? [botao(e.link.url, 'Confirmar entrega desta transferência')] : []),
+    ...(e.tipo === 'lembrete'
+      ? [
+          e.link.url
+            ? botao(e.link.url, 'Confirmar entrega desta transferência')
+            : caixa(escaparHtml(LEMBRETE_SEM_LINK)),
+        ]
+      : []),
     d.original
       ? citacao(d.original.momento, d.original.usuario, semPrefixos(d.assuntoConversa))
       : '',
@@ -498,7 +510,9 @@ export function montarRespostaTransferencia(d: DadosRespostaTransferencia): Emai
     '',
     previa,
     ...(anexosEntrega ? ['', `Em anexo: ${anexosEntrega}`] : []),
-    ...(e.tipo === 'lembrete' ? ['', `Confirmar a entrega: ${e.link.url}`] : []),
+    ...(e.tipo === 'lembrete'
+      ? ['', e.link.url ? `Confirmar a entrega: ${e.link.url}` : LEMBRETE_SEM_LINK]
+      : []),
     '',
     d.usuario,
     '',

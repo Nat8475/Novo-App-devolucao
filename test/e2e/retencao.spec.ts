@@ -9,9 +9,9 @@ test('retenção: prazos com mínimo legal e carimbo das fotos', async ({ page }
   await expect(page.getByRole('heading', { name: 'Retenção e carimbo das fotos' })).toBeVisible();
   await expect(page.getByText('Próxima limpeza:')).toBeVisible();
 
-  // XMLs e registros de acesso já têm limpeza; comprovantes, relatórios e lixeira ainda não.
+  // Só os relatórios (Fase 3) ainda não têm limpeza.
   const prazos = page.getByRole('region', { name: 'Prazos de guarda' });
-  await expect(prazos.getByText('Entra com as transferências')).toBeVisible();
+  await expect(prazos.getByText('Entra com os relatórios')).toBeVisible();
   await expect(prazos.getByText('Entra com a auditoria')).toBeHidden();
   await expect(
     prazos.getByText(

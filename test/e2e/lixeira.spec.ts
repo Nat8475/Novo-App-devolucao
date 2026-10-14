@@ -24,12 +24,15 @@ test('exclui a nota com motivo e restaura pela lixeira', async ({ page }) => {
   await expect(page).toHaveURL(/\/notas$/);
 
   await page.goto('/lixeira');
-  const linha = page.getByRole('row').filter({ hasText: 'Teste de lançamento' });
-  await expect(linha).toContainText(Number(numero).toLocaleString('pt-BR'));
+  // O banco local pode ter itens de outras rodadas: a linha é a desta nota.
+  const linha = page
+    .getByRole('row')
+    .filter({ hasText: 'Teste de lançamento' })
+    .filter({ hasText: numero });
   await expect(linha).toContainText('30 dias');
   await linha.getByRole('button', { name: 'Restaurar' }).click();
   await expect(page.getByText('Item restaurado.')).toBeVisible();
-  await expect(page.getByText('Lixeira vazia')).toBeVisible();
+  await expect(linha).toBeHidden();
 
   await page.goto(`/notas/${id}`);
   await expect(page.getByText('Restaurada da lixeira').first()).toBeVisible();
