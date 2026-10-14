@@ -30,7 +30,7 @@ import { rotasVisoes } from './routes/visoes';
 import { rotasComentarios } from './routes/comentarios';
 import { rotasConferencias } from './routes/conferencias';
 import { rotasDocumentos } from './routes/documentos';
-import { rotasFilial } from './routes/filial';
+import { rotasFilial, rotasLinksFilial } from './routes/filial';
 import { rotasLixeira } from './routes/lixeira';
 import { rotasMovimentacoes } from './routes/movimentacoes';
 import { rotasProdutos } from './routes/produtos';
@@ -95,6 +95,7 @@ export const app = new Hono<AppEnv>()
   .route('/lixeira', rotasLixeira)
   .route('/comentarios', rotasComentarios)
   .route('/filial', rotasFilial)
+  .route('/links-filial', rotasLinksFilial)
   .notFound((c) => c.json({ erro: 'Endereço não encontrado.' }, 404))
   .onError((erro, c) => {
     if (erro instanceof HTTPException) {

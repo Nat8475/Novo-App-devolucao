@@ -464,6 +464,7 @@ describe('tarefas agendadas', () => {
     expect(nomes(Date.UTC(2026, 9, 13, 14, 5))).toEqual(['fila de e-mails']);
     expect(nomes(Date.UTC(2026, 9, 13, 6, 5))).toEqual([
       'fila de e-mails',
+      'lembrete à filial',
       'retenção das fotos',
       'retenção dos XMLs',
       'retenção dos registros de acesso',
