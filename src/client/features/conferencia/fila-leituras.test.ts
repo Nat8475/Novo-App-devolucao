@@ -47,9 +47,11 @@ describe('fila de leituras', () => {
   });
 
   it('guarda e lê a fila (na memória quando não há armazenamento)', () => {
-    gravarFila(7, [naFila('x', '17896459704572')]);
-    expect(lerFila(7).map((l) => l.idCliente)).toEqual(['x']);
-    gravarFila(7, []);
-    expect(lerFila(7)).toEqual([]);
+    gravarFila(1, 7, [naFila('x', '17896459704572')]);
+    expect(lerFila(1, 7).map((l) => l.idCliente)).toEqual(['x']);
+    // Outro usuário no mesmo aparelho não vê (nem envia) a fila.
+    expect(lerFila(2, 7)).toEqual([]);
+    gravarFila(1, 7, []);
+    expect(lerFila(1, 7)).toEqual([]);
   });
 });

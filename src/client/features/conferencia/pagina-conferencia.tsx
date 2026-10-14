@@ -6,15 +6,17 @@ import { CarregandoTabela } from '@/client/components/carregando';
 import { EstadoVazio } from '@/client/components/estado-vazio';
 import { Entrada } from '@/client/components/ui/campo';
 import { Etiqueta } from '@/client/components/ui/etiqueta';
+import { useSessao } from '@/client/features/acesso/usar-sessao';
 import { TelaBipagem } from './tela-bipagem';
 import { useIniciarConferencia, useTransferenciasParaConferir } from './usar-conferencia';
 
 /** Conferência por bipagem (requisitos §9.5; rodada 4, celular 3 e 4). */
 export function PaginaConferencia() {
   const [params, setParams] = useSearchParams();
+  const { data: usuario } = useSessao();
   const id = Number(params.get('conferencia'));
-  if (Number.isInteger(id) && id > 0) {
-    return <TelaBipagem id={id} aoSair={() => setParams({})} />;
+  if (usuario && Number.isInteger(id) && id > 0) {
+    return <TelaBipagem id={id} usuarioId={usuario.id} aoSair={() => setParams({})} />;
   }
   return <EscolherTransferencia aoAbrir={(c) => setParams({ conferencia: String(c) })} />;
 }

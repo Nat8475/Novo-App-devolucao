@@ -22,24 +22,41 @@ export type LeituraNaFila = {
   motivo: string;
 };
 
-const chave = (conferenciaId: number) => `rms.conferencia.${conferenciaId}.fila`;
-const memoria = new Map<number, LeituraNaFila[]>();
+/**
+ * O coletor é compartilhado: a fila fica na chave do usuário logado e guarda quem leu. Só quem
+ * leu envia (a auditoria sai em nome dele); fila de outro usuário é descartada.
+ */
+const chave = (usuarioId: number, conferenciaId: number) =>
+  `rms.conferencia.${usuarioId}.${conferenciaId}.fila`;
+const memoria = new Map<string, LeituraNaFila[]>();
+type FilaGuardada = { usuarioId: number; leituras: LeituraNaFila[] };
 
-export function lerFila(conferenciaId: number): LeituraNaFila[] {
+export function lerFila(usuarioId: number, conferenciaId: number): LeituraNaFila[] {
+  const k = chave(usuarioId, conferenciaId);
   try {
-    const texto = localStorage.getItem(chave(conferenciaId));
-    if (texto) return JSON.parse(texto) as LeituraNaFila[];
+    const texto = localStorage.getItem(k);
+    if (texto) {
+      const guardada = JSON.parse(texto) as FilaGuardada;
+      if (guardada.usuarioId === usuarioId && Array.isArray(guardada.leituras)) {
+        return guardada.leituras;
+      }
+      localStorage.removeItem(k);
+      return [];
+    }
   } catch {
     // Armazenamento bloqueado ou corrompido: usa a memória.
   }
-  return memoria.get(conferenciaId) ?? [];
+  return memoria.get(k) ?? [];
 }
 
-export function gravarFila(conferenciaId: number, fila: LeituraNaFila[]) {
-  memoria.set(conferenciaId, fila);
+export function gravarFila(usuarioId: number, conferenciaId: number, fila: LeituraNaFila[]) {
+  const k = chave(usuarioId, conferenciaId);
+  memoria.set(k, fila);
   try {
-    if (fila.length) localStorage.setItem(chave(conferenciaId), JSON.stringify(fila));
-    else localStorage.removeItem(chave(conferenciaId));
+    if (fila.length) {
+      const guardada: FilaGuardada = { usuarioId, leituras: fila };
+      localStorage.setItem(k, JSON.stringify(guardada));
+    } else localStorage.removeItem(k);
   } catch {
     // Sem armazenamento: a fila fica na memória enquanto a página estiver aberta.
   }

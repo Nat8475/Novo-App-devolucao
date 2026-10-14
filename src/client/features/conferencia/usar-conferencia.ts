@@ -18,15 +18,15 @@ export function useIniciarConferencia() {
   });
 }
 
-const chaveCopia = (id: number) => `rms.conferencia.${id}.dados`;
+const chaveCopia = (usuarioId: number, id: number) => `rms.conferencia.${usuarioId}.${id}.dados`;
 
-async function buscarConferencia(id: number) {
+async function buscarConferencia(usuarioId: number, id: number) {
   const dados = await lerResposta(
     await api.conferencias[':id'].$get({ param: { id: String(id) } }),
   );
   try {
     // Cópia no aparelho: reabrir a tela sem internet continua mostrando a conferência.
-    localStorage.setItem(chaveCopia(id), JSON.stringify(dados));
+    localStorage.setItem(chaveCopia(usuarioId, id), JSON.stringify(dados));
   } catch {
     // Sem armazenamento: só não guarda a cópia.
   }
@@ -35,20 +35,20 @@ async function buscarConferencia(id: number) {
 
 export type DadosConferencia = Awaited<ReturnType<typeof buscarConferencia>>;
 
-function copiaGuardada(id: number): DadosConferencia | undefined {
+function copiaGuardada(usuarioId: number, id: number): DadosConferencia | undefined {
   try {
-    const texto = localStorage.getItem(chaveCopia(id));
+    const texto = localStorage.getItem(chaveCopia(usuarioId, id));
     return texto ? (JSON.parse(texto) as DadosConferencia) : undefined;
   } catch {
     return undefined;
   }
 }
 
-export function useConferencia(id: number) {
+export function useConferencia(usuarioId: number, id: number) {
   return useQuery({
     queryKey: ['conferencias', id],
-    queryFn: () => buscarConferencia(id),
-    initialData: () => copiaGuardada(id),
+    queryFn: () => buscarConferencia(usuarioId, id),
+    initialData: () => copiaGuardada(usuarioId, id),
     initialDataUpdatedAt: 0,
     networkMode: 'always',
     retry: (falhas, erro) => !(erro instanceof ErroApi) && falhas < 2,
@@ -64,9 +64,9 @@ function semConexao(erro: unknown) {
  * Fila de leituras do aparelho: guarda cada leitura e envia em lote; sem internet, espera a
  * conexão voltar (evento `online` ou nova tentativa a cada 10 s).
  */
-export function useFilaLeituras(id: number) {
+export function useFilaLeituras(usuarioId: number, id: number) {
   const queryClient = useQueryClient();
-  const [fila, setFila] = useState<LeituraNaFila[]>(() => lerFila(id));
+  const [fila, setFila] = useState<LeituraNaFila[]>(() => lerFila(usuarioId, id));
   const [semInternet, setSemInternet] = useState(
     () => typeof navigator !== 'undefined' && navigator.onLine === false,
   );
@@ -78,7 +78,11 @@ export function useFilaLeituras(id: number) {
     enviando.current = true;
     try {
       // Envia em lotes até esvaziar (leituras feitas durante o envio entram no próximo lote).
-      for (let lote = lerFila(id).slice(0, 200); lote.length; lote = lerFila(id).slice(0, 200)) {
+      for (
+        let lote = lerFila(usuarioId, id).slice(0, 200);
+        lote.length;
+        lote = lerFila(usuarioId, id).slice(0, 200)
+      ) {
         const resposta = await lerResposta(
           await api.conferencias[':id'].leituras.$post({
             param: { id: String(id) },
@@ -86,8 +90,8 @@ export function useFilaLeituras(id: number) {
           }),
         );
         const enviados = new Set(lote.map((l) => l.idCliente));
-        const restante = lerFila(id).filter((l) => !enviados.has(l.idCliente));
-        gravarFila(id, restante);
+        const restante = lerFila(usuarioId, id).filter((l) => !enviados.has(l.idCliente));
+        gravarFila(usuarioId, id, restante);
         setFila(restante);
         setSemInternet(false);
         setErro(null);
@@ -99,7 +103,7 @@ export function useFilaLeituras(id: number) {
     } finally {
       enviando.current = false;
     }
-  }, [id, queryClient]);
+  }, [usuarioId, id, queryClient]);
 
   useEffect(() => {
     const voltou = () => {
@@ -121,12 +125,12 @@ export function useFilaLeituras(id: number) {
 
   const adicionar = useCallback(
     (leitura: LeituraNaFila) => {
-      const nova = [...lerFila(id), leitura];
-      gravarFila(id, nova);
+      const nova = [...lerFila(usuarioId, id), leitura];
+      gravarFila(usuarioId, id, nova);
       setFila(nova);
       void enviar();
     },
-    [id, enviar],
+    [usuarioId, id, enviar],
   );
 
   return { fila, adicionar, semInternet, erro };

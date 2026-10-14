@@ -32,8 +32,16 @@ const hora = (ms: number) =>
 type Mensagem = { tom: 'ok' | 'aviso'; texto: string };
 
 /** Telas B a F: bipando as caixas, código novo, sem internet, peças fora da caixa e concluir. */
-export function TelaBipagem({ id, aoSair }: { id: number; aoSair: () => void }) {
-  const { data, error } = useConferencia(id);
+export function TelaBipagem({
+  id,
+  usuarioId,
+  aoSair,
+}: {
+  id: number;
+  usuarioId: number;
+  aoSair: () => void;
+}) {
+  const { data, error } = useConferencia(usuarioId, id);
   if (!data) {
     return error ? (
       <section className="mx-auto max-w-xl">
@@ -48,19 +56,21 @@ export function TelaBipagem({ id, aoSair }: { id: number; aoSair: () => void }) 
       </Carregando>
     );
   }
-  return <Bipagem id={id} dados={data} aoSair={aoSair} />;
+  return <Bipagem id={id} usuarioId={usuarioId} dados={data} aoSair={aoSair} />;
 }
 
 function Bipagem({
   id,
+  usuarioId,
   dados,
   aoSair,
 }: {
   id: number;
+  usuarioId: number;
   dados: DadosConferencia;
   aoSair: () => void;
 }) {
-  const { fila, adicionar, semInternet, erro } = useFilaLeituras(id);
+  const { fila, adicionar, semInternet, erro } = useFilaLeituras(usuarioId, id);
   const [ajustes, setAjustes] = useState<AjustesLeitura>(lerAjustes);
   const [codigo, setCodigo] = useState('');
   const [camera, setCamera] = useState(false);
