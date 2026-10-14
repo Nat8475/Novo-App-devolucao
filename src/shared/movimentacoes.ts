@@ -36,7 +36,7 @@ export const vendaSchema = z.object({
   observacoes: z.string().trim().max(500, 'Use até 500 caracteres nas observações.').default(''),
 });
 
-export type DadosVenda = z.input<typeof vendaSchema>;
+export type DadosVenda = z.output<typeof vendaSchema>;
 
 /** Reabertura (§8.3): Devolvido ou Venda → Pendente, com motivo livre, em lote. */
 export const reaberturaSchema = z.object({
@@ -48,7 +48,7 @@ export const reaberturaSchema = z.object({
     .max(500, 'Use até 500 caracteres no motivo.'),
 });
 
-export type DadosReabertura = z.input<typeof reaberturaSchema>;
+export type DadosReabertura = z.output<typeof reaberturaSchema>;
 
 /** "Localizada no CD" (§8.1): NFD de falta Arquivada → Pendente. */
 export const localizadaSchema = z.object({
@@ -61,7 +61,7 @@ export const localizadaSchema = z.object({
   caixas: z.number().int().min(0).max(100_000).nullable().default(null),
 });
 
-export type DadosLocalizada = z.input<typeof localizadaSchema>;
+export type DadosLocalizada = z.output<typeof localizadaSchema>;
 
 export function podeVender(nota: { status: StatusNota }): boolean {
   return nota.status === 'pendente';

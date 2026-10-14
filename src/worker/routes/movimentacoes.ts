@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { validator } from 'hono/validator';
 import { localizadaSchema, reaberturaSchema, vendaSchema } from '@/shared/movimentacoes';
 import { codigoTransferencia } from '@/shared/transferencias';
 import { criarDb } from '../db/cliente';
@@ -36,21 +37,27 @@ export const rotasMovimentacoes = new Hono<AppEnv>()
    * Transferências concluídas das notas (aviso da janela "Reabrir": a transferência continua no
    * histórico). `?notas=1,2,3`.
    */
-  .get('/transferencias-concluidas', exigirPermissao('reabertura'), async (c) => {
-    const ids = (c.req.query('notas') ?? '')
-      .split(',')
-      .map(Number)
-      .filter((n) => Number.isInteger(n) && n > 0)
-      .slice(0, 500);
-    const ligacoes = ids.length ? await transferenciasConcluidas(criarDb(c.env.DB), ids) : [];
-    return c.json({
-      transferencias: ligacoes.map((l) => ({
-        id: l.transferencia,
-        codigo: codigoTransferencia(l.transferencia),
-        notaId: l.nota,
-      })),
-    });
-  })
+  .get(
+    '/transferencias-concluidas',
+    exigirPermissao('reabertura'),
+    validator('query', (valor) => ({ notas: String(valor.notas ?? '') })),
+    async (c) => {
+      const ids = c.req
+        .valid('query')
+        .notas.split(',')
+        .map(Number)
+        .filter((n) => Number.isInteger(n) && n > 0)
+        .slice(0, 500);
+      const ligacoes = ids.length ? await transferenciasConcluidas(criarDb(c.env.DB), ids) : [];
+      return c.json({
+        transferencias: ligacoes.map((l) => ({
+          id: l.transferencia,
+          codigo: codigoTransferencia(l.transferencia),
+          notaId: l.nota,
+        })),
+      });
+    },
+  )
 
   .post('/reabertura', exigirPermissao('reabertura'), validarJson(reaberturaSchema), async (c) => {
     const r = await reabrirNotas(
