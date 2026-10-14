@@ -65,6 +65,7 @@ export async function lancarManual(
       chave: notas.chave,
       numero: notas.numero,
       criadoEm: notas.criadoEm,
+      excluidoEm: notas.excluidoEm,
       nome: usuarios.nome,
       email: usuarios.email,
     })
@@ -77,13 +78,16 @@ export async function lancarManual(
     return {
       ok: false,
       status: 409,
-      erro: `A nota ${duplicada.numero.toLocaleString('pt-BR')} já foi lançada em ${formatarDiaHora(duplicada.criadoEm)} por ${por}.`,
+      erro: duplicada.excluidoEm
+        ? `A nota ${duplicada.numero.toLocaleString('pt-BR')} está na lixeira. Restaure-a na Lixeira para usá-la de novo.`
+        : `A nota ${duplicada.numero.toLocaleString('pt-BR')} já foi lançada em ${formatarDiaHora(duplicada.criadoEm)} por ${por}.`,
       duplicadas: [
         {
           chave: duplicada.chave,
           numero: duplicada.numero,
           lancadaEm: duplicada.criadoEm.getTime(),
           por,
+          naLixeira: Boolean(duplicada.excluidoEm),
         },
       ],
     };

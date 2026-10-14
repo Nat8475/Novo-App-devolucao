@@ -29,6 +29,8 @@ export type NotaJaLancada = {
   id: number;
   lancadaEm: number;
   por: string;
+  /** A nota está na lixeira: para lançar de novo, restaure-a (requisitos §14). */
+  naLixeira?: boolean;
   email?: { situacao: 'enviado' | 'agendado' | 'enviando'; quando: number; por: string } | null;
 } | null;
 
@@ -269,6 +271,7 @@ export async function buscarNotaLancada(db: Db, chave: string): Promise<NotaJaLa
     .select({
       id: notas.id,
       criadoEm: notas.criadoEm,
+      excluidoEm: notas.excluidoEm,
       nome: usuarios.nome,
       email: usuarios.email,
     })
@@ -282,6 +285,7 @@ export async function buscarNotaLancada(db: Db, chave: string): Promise<NotaJaLa
     id: nota.id,
     lancadaEm: nota.criadoEm.getTime(),
     por: nota.nome || nota.email,
+    naLixeira: Boolean(nota.excluidoEm),
     email: email
       ? {
           situacao: email.situacao as 'enviado' | 'agendado' | 'enviando',

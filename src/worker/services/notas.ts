@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, like, ne, notLike, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, isNull, like, ne, notLike, or, sql, type SQL } from 'drizzle-orm';
 import { TIPOS_NOTA } from '@/shared/alertas';
 import { somenteDigitos } from '@/shared/cnpj';
 import { NOTAS_POR_PAGINA, type FiltrosNotas } from '@/shared/lista-notas';
@@ -38,6 +38,8 @@ function condicaoDosFiltros(
   parada: SQL<boolean>,
 ) {
   const condicoes: (SQL | undefined)[] = [
+    // Nota na lixeira some das listas e dos contadores (requisitos §14).
+    isNull(notas.excluidoEm),
     {
       todas: undefined,
       pendentes: eq(notas.status, 'pendente'),
@@ -127,7 +129,7 @@ function listarUltimasMovimentadas(db: Db) {
     })
     .from(notas)
     .innerJoin(fornecedores, eq(fornecedores.id, notas.fornecedorId))
-    .where(ne(notas.status, 'pendente'))
+    .where(and(ne(notas.status, 'pendente'), isNull(notas.excluidoEm)))
     .orderBy(desc(notas.atualizadoEm), desc(notas.id))
     .limit(3);
 }
@@ -195,7 +197,8 @@ export async function listarNotas(db: Db, filtros: FiltrosNotas, agora = Date.no
         valorAguardando: sql<number>`coalesce(sum(case when ${notas.status} in ('pendente', 'em-transferencia') then ${notas.valorCentavos} end), 0)`,
       })
       .from(notas)
-      .innerJoin(fornecedores, eq(fornecedores.id, notas.fornecedorId)),
+      .innerJoin(fornecedores, eq(fornecedores.id, notas.fornecedorId))
+      .where(isNull(notas.excluidoEm)),
     // Opções dos filtros (quem só lança não consulta os cadastros).
     db
       .select({ id: filiais.id, codigo: filiais.codigo, nome: filiais.nome })
@@ -205,7 +208,7 @@ export async function listarNotas(db: Db, filtros: FiltrosNotas, agora = Date.no
     db
       .selectDistinct({ id: fornecedores.id, razaoSocial: fornecedores.razaoSocial })
       .from(fornecedores)
-      .innerJoin(notas, eq(notas.fornecedorId, fornecedores.id))
+      .innerJoin(notas, and(eq(notas.fornecedorId, fornecedores.id), isNull(notas.excluidoEm)))
       .orderBy(asc(fornecedores.razaoSocial))
       .limit(500),
   ]);
@@ -263,7 +266,7 @@ export async function detalharNota(db: Db, id: number, agora = Date.now()) {
     .leftJoin(filiais, eq(filiais.id, fornecedores.filialId))
     .innerJoin(usuarios, eq(usuarios.id, notas.criadoPor))
     .leftJoin(xmlsNotas, eq(xmlsNotas.chave, notas.chave))
-    .where(eq(notas.id, id))
+    .where(and(eq(notas.id, id), isNull(notas.excluidoEm)))
     .get();
   if (!nota) return null;
 
@@ -283,7 +286,7 @@ export async function detalharNota(db: Db, id: number, agora = Date.now()) {
         tamanho: arquivos.tamanho,
       })
       .from(arquivos)
-      .where(eq(arquivos.notaId, id))
+      .where(and(eq(arquivos.notaId, id), isNull(arquivos.excluidoEm)))
       .orderBy(asc(arquivos.id)),
     db
       .select({

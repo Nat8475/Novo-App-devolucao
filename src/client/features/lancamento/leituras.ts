@@ -62,6 +62,9 @@ export function novaLeitura(chave: string): Leitura {
  * Lima" (requisitos §7, passo 4: avisa se a nota já teve e-mail).
  */
 export function textoJaLancada(ja: NonNullable<NotaLidaApi['jaLancada']>): string {
+  if (ja.naLixeira) {
+    return `Esta nota está na lixeira (lançada em ${formatarDiaHora(ja.lancadaEm)} por ${ja.por}). Para usá-la de novo, restaure-a na Lixeira.`;
+  }
   const lancada = `Já lançada em ${formatarDiaHora(ja.lancadaEm)} por ${ja.por}`;
   if (ja.email === undefined) return lancada;
   if (!ja.email) return `${lancada} · sem e-mail enviado`;
