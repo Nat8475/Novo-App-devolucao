@@ -1,9 +1,7 @@
 import type { PropsAcoesEmLote } from '@/client/features/notas/acoes-em-lote';
+import { ExcluirNotas } from './excluir-notas';
 
-/**
- * Ações em lote na barra das notas selecionadas (rodada 3a, tela 1).
- * Encaixe da Fase 2: Lixeira ("Excluir").
- */
-export function AcoesLoteLixeira(_props: PropsAcoesEmLote) {
-  return null;
+/** Ações em lote na barra das notas selecionadas: "Excluir" (para a lixeira, com motivo). */
+export function AcoesLoteLixeira({ notas, aoConcluir }: PropsAcoesEmLote) {
+  return <ExcluirNotas notas={notas} aoExcluir={aoConcluir} />;
 }

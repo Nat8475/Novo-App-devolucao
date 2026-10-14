@@ -8,7 +8,7 @@ import {
   type CategoriaArquivo,
 } from '@/shared/arquivos';
 import { criarDb } from '../db/cliente';
-import { arquivos } from '../db/schema';
+import { arquivos, notas } from '../db/schema';
 import { exigirPermissao } from '../middleware/sessao';
 import type { AppEnv } from '../tipos';
 
@@ -67,14 +67,32 @@ export const rotasArquivos = new Hono<AppEnv>()
   .get('/:id', async (c) => {
     const id = lerId(c.req.param('id'));
     const registro = id
-      ? await criarDb(c.env.DB).select().from(arquivos).where(eq(arquivos.id, id)).get()
+      ? await criarDb(c.env.DB)
+          .select({
+            chaveR2: arquivos.chaveR2,
+            nome: arquivos.nome,
+            tipo: arquivos.tipo,
+            tamanho: arquivos.tamanho,
+            notaId: arquivos.notaId,
+            enviadoPor: arquivos.enviadoPor,
+            excluidoEm: arquivos.excluidoEm,
+            notaExcluidaEm: notas.excluidoEm,
+          })
+          .from(arquivos)
+          .leftJoin(notas, eq(notas.id, arquivos.notaId))
+          .where(eq(arquivos.id, id))
+          .get()
       : undefined;
     const usuario = c.get('usuario')!;
-    const podeVer = registro?.notaId
-      ? (['consultar', 'lancarNfd', 'lancamentoManual'] as const).some((p) =>
-          usuario.permissoes.includes(p),
-        )
-      : registro?.enviadoPor === usuario.id;
+    // Na lixeira (o arquivo ou a nota dele), só quem cuida da lixeira vê, para decidir se restaura.
+    const naLixeira = Boolean(registro?.excluidoEm || registro?.notaExcluidaEm);
+    const podeVer = naLixeira
+      ? usuario.permissoes.includes('lixeira')
+      : registro?.notaId
+        ? (['consultar', 'lancarNfd', 'lancamentoManual'] as const).some((p) =>
+            usuario.permissoes.includes(p),
+          )
+        : registro?.enviadoPor === usuario.id;
     if (!registro || !podeVer) return c.json({ erro: 'Arquivo não encontrado.' }, 404);
 
     const objeto = await c.env.ARQUIVOS.get(registro.chaveR2);

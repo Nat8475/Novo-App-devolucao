@@ -14,6 +14,7 @@ import { formatarTamanho } from '@/shared/arquivos';
 import { formatarHora, formatarMoeda } from '@/shared/formatacao';
 import { Carregando, Esqueleto } from '@/client/components/carregando';
 import { EstadoVazio } from '@/client/components/estado-vazio';
+import { BotaoExcluir } from '@/client/features/lixeira/botao-excluir';
 import { ErroApi } from '@/client/lib/api';
 import { cn } from '@/client/lib/utils';
 import { AdicionarFotos } from './adicionar-fotos';
@@ -23,11 +24,28 @@ import type { DetalheDaNota } from './usar-notas';
 
 /** Partes do detalhe da nota usadas no computador e no celular. */
 
-export function Miniaturas({ fotos }: { fotos: DetalheDaNota['anexos'] }) {
+export function Miniaturas({
+  fotos,
+  excluir,
+}: {
+  fotos: DetalheDaNota['anexos'];
+  /** Mostra o "Excluir" (para a lixeira) em cada foto. */
+  excluir?: boolean;
+}) {
   return (
     <ul className="flex flex-wrap gap-2">
-      {fotos.map((f) => (
-        <li key={f.id}>
+      {fotos.map((f, i) => (
+        <li key={f.id} className="relative">
+          {excluir && (
+            <div className="absolute top-1 right-1">
+              <BotaoExcluir
+                entidade="arquivo"
+                id={f.id}
+                descricao={`a foto ${i + 1} de ${fotos.length}`}
+                compacto
+              />
+            </div>
+          )}
           <a href={`/api/arquivos/${f.id}`} target="_blank" rel="noreferrer">
             <img
               src={`/api/arquivos/${f.id}`}
@@ -105,7 +123,7 @@ export function Anexos({
       {fotos.length > 0 && (
         <section>
           <h3 className="t-label mb-2">Fotos ({fotos.length})</h3>
-          <Miniaturas fotos={fotos} />
+          <Miniaturas fotos={fotos} excluir />
         </section>
       )}
       {!vazia && (
@@ -169,6 +187,15 @@ const ROTULOS_EVENTO: Record<string, string> = {
   'nota.completada': 'Completada com o XML',
   'nota.arquivada': 'Arquivada',
   'nota.fotos-adicionadas': 'Fotos adicionadas',
+  'nota.vendida': 'Baixa para venda',
+  'nota.reaberta': 'Reaberta',
+  'nota.localizada-no-cd': 'Localizada no CD',
+  'nota.excluida': 'Enviada para a lixeira',
+  'nota.restaurada': 'Restaurada da lixeira',
+  'nota.arquivo-excluido': 'Arquivo enviado para a lixeira',
+  'nota.arquivo-restaurado': 'Arquivo restaurado da lixeira',
+  'nota.transferencia-excluida': 'Transferência enviada para a lixeira',
+  'nota.transferencia-restaurada': 'Transferência restaurada da lixeira',
 };
 
 export function Eventos({

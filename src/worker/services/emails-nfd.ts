@@ -207,9 +207,12 @@ export async function anexosDasNotas(
     .from(notas)
     .innerJoin(fornecedores, eq(fornecedores.id, notas.fornecedorId))
     .where(
-      'lancamentoId' in filtro
-        ? eq(notas.lancamentoId, filtro.lancamentoId)
-        : inArray(notas.id, filtro.notaIds),
+      and(
+        'lancamentoId' in filtro
+          ? eq(notas.lancamentoId, filtro.lancamentoId)
+          : inArray(notas.id, filtro.notaIds),
+        isNull(notas.excluidoEm),
+      ),
     )
     .orderBy(asc(notas.id))
     .all();
@@ -224,9 +227,12 @@ export async function anexosDasNotas(
         })
         .from(arquivos)
         .where(
-          inArray(
-            arquivos.notaId,
-            linhas.map((l) => l.notaId),
+          and(
+            inArray(
+              arquivos.notaId,
+              linhas.map((l) => l.notaId),
+            ),
+            isNull(arquivos.excluidoEm),
           ),
         )
         .orderBy(asc(arquivos.id))
@@ -351,7 +357,11 @@ export async function selecaoParaEmail(
   config: Configuracao<'emailNfd'>,
   danfeDisponivel: boolean,
 ) {
-  const linhas = await db.select().from(notas).where(inArray(notas.id, notaIds)).all();
+  const linhas = await db
+    .select()
+    .from(notas)
+    .where(and(inArray(notas.id, notaIds), isNull(notas.excluidoEm)))
+    .all();
   const [anexos, jaEnviadas, destinatarios] = await Promise.all([
     anexosDasNotas(db, { notaIds }, config, danfeDisponivel),
     notasJaEnviadas(db, notaIds),
@@ -478,7 +488,11 @@ export async function criarEmailNfd(
       .select()
       .from(notas)
       .where(
-        and(eq(notas.lancamentoId, lancamento.id), eq(notas.fornecedorId, pedido.fornecedorId)),
+        and(
+          eq(notas.lancamentoId, lancamento.id),
+          eq(notas.fornecedorId, pedido.fornecedorId),
+          isNull(notas.excluidoEm),
+        ),
       )
       .orderBy(asc(notas.id))
       .all();
@@ -492,7 +506,7 @@ export async function criarEmailNfd(
     doFornecedor = await db
       .select()
       .from(notas)
-      .where(inArray(notas.id, ids))
+      .where(and(inArray(notas.id, ids), isNull(notas.excluidoEm)))
       .orderBy(asc(notas.id))
       .all();
     if (doFornecedor.length !== ids.length) {
@@ -968,7 +982,12 @@ async function arquivarFaltas(db: Db, email: typeof emails.$inferSelect): Promis
     .from(notas)
     .innerJoin(emailsNotas, eq(emailsNotas.notaId, notas.id))
     .where(
-      and(eq(emailsNotas.emailId, email.id), eq(notas.tipo, 'falta'), eq(notas.status, 'pendente')),
+      and(
+        eq(emailsNotas.emailId, email.id),
+        eq(notas.tipo, 'falta'),
+        eq(notas.status, 'pendente'),
+        isNull(notas.excluidoEm),
+      ),
     )
     .all();
   if (!faltas.length) return 0;

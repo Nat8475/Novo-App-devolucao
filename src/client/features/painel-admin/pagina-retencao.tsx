@@ -36,7 +36,6 @@ const LINHAS: { campo: CampoPrazo; rotulo: string; dica: string; entraCom?: stri
     campo: 'comprovantes',
     rotulo: 'Comprovantes de entrega',
     dica: 'Canhoto e comunicado assinados. Mínimo fiscal: 5 anos',
-    entraCom: 'Entra com as transferências',
   },
   {
     campo: 'xmls',
@@ -58,7 +57,6 @@ const LINHAS: { campo: CampoPrazo; rotulo: string; dica: string; entraCom?: stri
     campo: 'lixeira',
     rotulo: 'Lixeira',
     dica: 'Itens excluídos podem ser restaurados até o prazo',
-    entraCom: 'Entra com a lixeira',
   },
 ];
 
@@ -335,6 +333,19 @@ function PreviaLimpeza() {
         <>
           Saem também <b>{plural(data.xmlsNaoLancados.quantidade, 'XML', 'XMLs')}</b> de notas lidas
           e nunca lançadas.{' '}
+        </>
+      )}
+      {data.comprovantes > 0 && (
+        <>
+          Saem também{' '}
+          <b>{plural(data.comprovantes, 'comprovante de entrega', 'comprovantes de entrega')}</b>{' '}
+          que passaram do prazo.{' '}
+        </>
+      )}
+      {data.lixeira > 0 && (
+        <>
+          Saem também <b>{plural(data.lixeira, 'item da lixeira', 'itens da lixeira')}</b>, apagados
+          de vez.{' '}
         </>
       )}
       {data.acessos.registros + data.acessos.sessoes > 0 && (

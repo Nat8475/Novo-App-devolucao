@@ -30,6 +30,20 @@ export const rotasNotas = new Hono<AppEnv>()
     async (c) => c.json(await listarNotas(criarDb(c.env.DB), c.req.valid('query'))),
   )
 
+  // Nota na lixeira: XML, DANFE, fotos e "Completar" respondem como se ela não existisse.
+  .use('/:id/*', async (c, next) => {
+    const id = lerId(c.req.param('id'));
+    const nota = id
+      ? await criarDb(c.env.DB)
+          .select({ id: notas.id })
+          .from(notas)
+          .where(and(eq(notas.id, id), isNull(notas.excluidoEm)))
+          .get()
+      : undefined;
+    if (!nota) return c.json({ erro: 'Nota não encontrada.' }, 404);
+    await next();
+  })
+
   .get('/:id', async (c) => {
     const id = lerId(c.req.param('id'));
     const nota = id ? await detalharNota(criarDb(c.env.DB), id) : null;

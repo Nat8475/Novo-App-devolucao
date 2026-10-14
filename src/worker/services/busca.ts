@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
+import { and, asc, count, desc, eq, isNull, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import {
   escaparLike,
   interpretarBusca,
@@ -97,7 +97,7 @@ export async function buscar(db: Db, texto: string, permissoes: Permissao[], ago
           })
           .from(notas)
           .innerJoin(fornecedores, eq(fornecedores.id, notas.fornecedorId))
-          .where(condicaoNota)
+          .where(and(condicaoNota, isNull(notas.excluidoEm)))
           .orderBy(
             ...(primeiroExato ? [primeiroExato] : []),
             // Pendentes primeiro: é o que a operação procura.
@@ -116,7 +116,7 @@ export async function buscar(db: Db, texto: string, permissoes: Permissao[], ago
             notas: count(notas.id),
           })
           .from(fornecedores)
-          .leftJoin(notas, eq(notas.fornecedorId, fornecedores.id))
+          .leftJoin(notas, and(eq(notas.fornecedorId, fornecedores.id), isNull(notas.excluidoEm)))
           .where(condicaoFornecedor)
           .groupBy(fornecedores.id)
           .orderBy(desc(fornecedores.ativo), asc(fornecedores.razaoSocial))

@@ -22,6 +22,8 @@ export type NotaDuplicada = {
   numero: number;
   lancadaEm: number;
   por: string;
+  /** Está na lixeira: para usá-la de novo, restaure-a (requisitos §14). */
+  naLixeira?: boolean;
 };
 
 export type ResultadoLancamento =
@@ -103,6 +105,7 @@ export async function lancarNotas(
       chave: notas.chave,
       numero: notas.numero,
       criadoEm: notas.criadoEm,
+      excluidoEm: notas.excluidoEm,
       nome: usuarios.nome,
       email: usuarios.email,
     })
@@ -116,13 +119,16 @@ export async function lancarNotas(
       status: 409,
       erro:
         duplicadas.length === 1
-          ? `A nota ${duplicadas[0].numero} já foi lançada. Tire-a da lista para continuar.`
+          ? duplicadas[0].excluidoEm
+            ? `A nota ${duplicadas[0].numero} está na lixeira. Restaure-a na Lixeira ou tire-a da lista para continuar.`
+            : `A nota ${duplicadas[0].numero} já foi lançada. Tire-a da lista para continuar.`
           : `${duplicadas.length} notas já foram lançadas. Tire-as da lista para continuar.`,
       duplicadas: duplicadas.map((d) => ({
         chave: d.chave,
         numero: d.numero,
         lancadaEm: d.criadoEm.getTime(),
         por: d.nome || d.email,
+        naLixeira: Boolean(d.excluidoEm),
       })),
     };
   }
@@ -432,7 +438,7 @@ export async function notasLancadasHoje(db: Db, agora = Date.now()) {
     .from(notas)
     .innerJoin(fornecedores, eq(fornecedores.id, notas.fornecedorId))
     .innerJoin(usuarios, eq(usuarios.id, notas.criadoPor))
-    .where(gte(notas.criadoEm, new Date(inicioDoDia(agora))))
+    .where(and(gte(notas.criadoEm, new Date(inicioDoDia(agora))), isNull(notas.excluidoEm)))
     .orderBy(desc(notas.criadoEm), desc(notas.id))
     .limit(50)
     .all();
@@ -448,7 +454,9 @@ export async function motivosDeRejeicao(db: Db) {
   return db
     .select({ motivo: notas.motivo, notas: sql<number>`count(*)` })
     .from(notas)
-    .where(sql`${notas.tipo} = 'rejeicao' and ${notas.motivo} <> ''`)
+    .where(
+      sql`${notas.tipo} = 'rejeicao' and ${notas.motivo} <> '' and ${notas.excluidoEm} is null`,
+    )
     .groupBy(notas.motivo)
     .orderBy(desc(sql`count(*)`), notas.motivo)
     .limit(50)
