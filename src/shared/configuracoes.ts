@@ -4,7 +4,14 @@ import { validarCnpj } from './cnpj';
 import { destaquesSchema } from './destaques';
 import { documentosConfigSchema } from './documentos-config';
 import { listaEmailsSchema } from './emails';
-import { variaveisDesconhecidas } from './emails/variaveis';
+import {
+  VARIAVEIS_EMAIL_NFD,
+  VARIAVEIS_EMAIL_REABERTURA,
+  VARIAVEIS_EMAIL_TRANSFERENCIA,
+  VARIAVEIS_EMAIL_VENDA,
+  variaveisDesconhecidas,
+  type ConjuntoVariaveis,
+} from './emails/variaveis';
 import { usoEmpresasSchema } from './empresas-emissoras';
 import { MINIMOS_RETENCAO, prazoSchema } from './retencao';
 
@@ -17,19 +24,47 @@ export const MODOS_ENVIO = ['sempre', 'opcional-marcado', 'opcional-desmarcado']
 export type ModoEnvio = (typeof MODOS_ENVIO)[number];
 
 /** Texto com variáveis (`{fornecedor}`…) dos modelos de e-mail. */
-const textoModelo = (padrao: string) =>
+const textoModelo = (padrao: string, conjunto: ConjuntoVariaveis = VARIAVEIS_EMAIL_NFD) =>
   z
     .string()
     .trim()
     .min(1, 'Preencha o texto.')
     .max(500, 'Use no máximo 500 caracteres.')
-    .refine((texto) => !variaveisDesconhecidas(texto).length, {
+    .refine((texto) => !variaveisDesconhecidas(texto, conjunto).length, {
       error: (q) =>
-        `Variável desconhecida: ${variaveisDesconhecidas(String(q.input))
+        `Variável desconhecida: ${variaveisDesconhecidas(String(q.input), conjunto)
           .map((v) => `{${v}}`)
           .join(', ')}.`,
     })
     .default(padrao);
+
+const modoEnvio = (padrao: ModoEnvio) => z.enum(MODOS_ENVIO).default(padrao);
+
+/** Resposta na conversa da transferência (reagendamento, cancelamento, entrega). */
+const respostaTransferencia = (abertura: string) =>
+  z
+    .object({
+      modoEnvio: modoEnvio('opcional-marcado'),
+      abertura: textoModelo(abertura, VARIAVEIS_EMAIL_TRANSFERENCIA),
+    })
+    .prefault({});
+
+/** Venda e reabertura: modo, destinatários além dos e-mails fixos, assunto e abertura. */
+const emailMovimentacao = (
+  conjunto: ConjuntoVariaveis,
+  padrao: { assunto: string; abertura: string },
+) =>
+  z.object({
+    modoEnvio: modoEnvio('opcional-marcado'),
+    /** Recebem além dos e-mails fixos marcados com este tipo (Cadastros › E-mails fixos). */
+    destinatarios: listaEmailsSchema.default([]),
+    modelo: z
+      .object({
+        assunto: textoModelo(padrao.assunto, conjunto),
+        abertura: textoModelo(padrao.abertura, conjunto),
+      })
+      .prefault({}),
+  });
 
 /**
  * Configurações do Painel Admin: cada chave tem valor padrão e validação (requisitos §2).
@@ -174,6 +209,64 @@ export const configuracoesSchema = {
         ),
       })
       .prefault({}),
+  }),
+  /**
+   * E-mail de transferência (requisitos §9.2, §9.3 e §10.4; rodada 4): modo de envio, cópia aos
+   * comerciais e à filial, anexos que já vêm marcados, link da filial e os textos. Reagendamento,
+   * cancelamento e entrega respondem na mesma conversa, cada um com seu modo e abertura.
+   */
+  emailTransferencia: z.object({
+    modoEnvio: modoEnvio('opcional-marcado'),
+    /** Com filial escolhida, os comerciais do fornecedor vão em cópia. */
+    copiaComerciais: z.boolean().default(true),
+    /** Com filial escolhida, os e-mails da filial vão em cópia. */
+    copiaFilial: z.boolean().default(true),
+    /** Anexos que já vêm marcados (o usuário pode desmarcar antes de enviar). */
+    anexos: z
+      .object({
+        danfe: z.boolean().default(true),
+        xml: z.boolean().default(true),
+        fotos: z.boolean().default(false),
+        comunicados: z.boolean().default(true),
+      })
+      .prefault({}),
+    /** O e-mail leva o link para a filial confirmar a entrega (prazo em `confirmacaoFilial`). */
+    linkFilial: z.boolean().default(true),
+    modelo: z
+      .object({
+        assunto: textoModelo(
+          'Transferência {codigo} · {fornecedor} · {nfds} · {data}',
+          VARIAVEIS_EMAIL_TRANSFERENCIA,
+        ),
+        abertura: textoModelo(
+          'Programamos a devolução das notas abaixo. A {filial} fará a entrega ao fornecedor.',
+          VARIAVEIS_EMAIL_TRANSFERENCIA,
+        ),
+        aberturaSemFilial: textoModelo(
+          'Programamos a devolução das notas abaixo. A entrega ao fornecedor sai direto da Matriz.',
+          VARIAVEIS_EMAIL_TRANSFERENCIA,
+        ),
+      })
+      .prefault({}),
+    reagendamento: respostaTransferencia(
+      'A entrega desta transferência foi reagendada. Os demais dados continuam iguais.',
+    ),
+    cancelamento: respostaTransferencia(
+      'Esta transferência foi cancelada. As notas voltaram para Pendente e não saem nesta data.',
+    ),
+    entrega: respostaTransferencia(
+      'As notas desta transferência foram entregues ao fornecedor e passaram para Devolvido.',
+    ),
+  }),
+  /** E-mail de baixa para venda (requisitos §8.2 e §10.2). */
+  emailVenda: emailMovimentacao(VARIAVEIS_EMAIL_VENDA, {
+    assunto: 'Venda · {fornecedor} · {notas} · {valor_venda}',
+    abertura: 'As notas abaixo não voltam ao fornecedor: a mercadoria foi vendida.',
+  }),
+  /** E-mail de reabertura (requisitos §8.3 e §10.2). */
+  emailReabertura: emailMovimentacao(VARIAVEIS_EMAIL_REABERTURA, {
+    assunto: 'Reabertura · {nf} · {fornecedor}',
+    abertura: 'As notas abaixo voltaram para Pendente.',
   }),
   /** Conta do Gmail que envia os e-mails (requisitos §10.1 e §19.2). */
   gmail: z.object({

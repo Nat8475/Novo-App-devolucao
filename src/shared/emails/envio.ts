@@ -125,6 +125,63 @@ export function contarAnexos(anexos: { tipo: TipoAnexoNfd }[]) {
   };
 }
 
+/** E-mails da conversa da transferência (requisitos §9.2 e §9.3). */
+export const EVENTOS_EMAIL_TRANSFERENCIA = [
+  'transferencia',
+  'reagendamento',
+  'cancelamento',
+  'entrega',
+] as const;
+
+export type EventoEmailTransferencia = (typeof EVENTOS_EMAIL_TRANSFERENCIA)[number];
+
+/**
+ * Anexos do e-mail da transferência: os das notas (como no e-mail de NFD) e, na entrega, os
+ * comprovantes (canhoto e comunicado assinados).
+ */
+export const anexoTransferenciaSchema = z.union([
+  z.object({ notaId: z.number().int().positive(), tipo: z.enum(TIPOS_ANEXO_NFD) }),
+  z.object({ comprovanteId: z.number().int().positive() }),
+]);
+
+export type AnexoTransferencia = z.infer<typeof anexoTransferenciaSchema>;
+
+const listaDestinatarios = z
+  .array(z.string().trim().toLowerCase().pipe(z.email({ error: 'Há um e-mail inválido.' })))
+  .max(50, 'Use no máximo 50 destinatários.')
+  .transform((lista) => [...new Set(lista)]);
+
+/**
+ * Pedido do e-mail da transferência ou de uma resposta na conversa (reagendamento, cancelamento,
+ * entrega), feito depois da ação na transferência. Os fixos não podem sair de "Para" (o Worker
+ * confere); assunto só no e-mail da transferência (as respostas usam "Re: …").
+ */
+export const criarEmailTransferenciaSchema = z.object({
+  transferenciaId: z.number().int().positive(),
+  evento: z.enum(EVENTOS_EMAIL_TRANSFERENCIA),
+  para: listaDestinatarios,
+  copia: listaDestinatarios,
+  assunto: z.string().trim().max(200, 'Use no máximo 200 caracteres no assunto.').default(''),
+  mensagem: z.string().trim().max(1000, 'Use no máximo 1000 caracteres.').default(''),
+  /** Leva o link da filial (só no e-mail da transferência, com filial). */
+  linkFilial: z.boolean().default(false),
+  agendadoPara: z.number().int().positive().nullable().default(null),
+  partes: z
+    .array(z.object({ anexos: z.array(anexoTransferenciaSchema).max(500) }))
+    .min(1)
+    .max(20, 'Anexos demais: o e-mail passaria de 20 partes.'),
+});
+
+export type PedidoEmailTransferencia = z.input<typeof criarEmailTransferenciaSchema>;
+
+/** E-mail de venda: sai depois da baixa, sem anexos. */
+export const emailVendaSchema = z.object({ vendaId: z.number().int().positive() });
+
+/** E-mail de reabertura: as notas reabertas agora e o motivo dado. */
+export const emailReaberturaSchema = z.object({
+  notas: z.array(z.number().int().positive()).min(1).max(200),
+});
+
 /** Abas do histórico de e-mails (rodada 3c, "Histórico de e-mails"). */
 export const ABAS_HISTORICO_EMAILS = ['todos', 'falharam', 'agendados'] as const;
 
