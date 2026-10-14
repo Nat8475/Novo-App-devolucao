@@ -427,10 +427,8 @@ function EtapaDados({
           </div>
         ) : (
           <>
-            <fieldset className={classeCartao}>
-              <legend className="t-h3 float-left mb-3 w-full text-title">
-                Frete e agendamento
-              </legend>
+            <section className={classeCartao}>
+              <h2 className="t-h3 mb-3 text-title">Frete e agendamento</h2>
               <div className="grid gap-4 sm:grid-cols-3">
                 <Campo id="tipo-frete" rotulo="Tipo de frete" erro={erros.tipoFrete?.message}>
                   <Selecao id="tipo-frete" {...register('tipoFrete')}>
@@ -472,10 +470,10 @@ function EtapaDados({
                   <Entrada id="pedido" placeholder="Opcional" {...register('pedido')} />
                 </Campo>
               </div>
-            </fieldset>
+            </section>
 
-            <fieldset className={classeCartao}>
-              <legend className="t-h3 float-left mb-3 w-full text-title">Veículo</legend>
+            <section className={classeCartao}>
+              <h2 className="t-h3 mb-3 text-title">Veículo</h2>
               <div className="grid gap-4 sm:grid-cols-[1fr_2fr_7rem]">
                 <Campo id="motorista" rotulo="Motorista">
                   <Entrada id="motorista" {...register('motorista')} />
@@ -534,10 +532,10 @@ function EtapaDados({
                   />
                 </Campo>
               </div>
-            </fieldset>
+            </section>
 
-            <fieldset className={classeCartao}>
-              <legend className="t-h3 float-left mb-3 w-full text-title">Filial que entrega</legend>
+            <section className={classeCartao}>
+              <h2 className="t-h3 mb-3 text-title">Filial que entrega</h2>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Campo
                   id="filial"
@@ -568,7 +566,7 @@ function EtapaDados({
                   />
                 </Campo>
               </div>
-            </fieldset>
+            </section>
           </>
         )}
 
