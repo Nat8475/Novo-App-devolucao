@@ -1,6 +1,7 @@
 import { CalendarClock, ChevronDown, FileText, PackageCheck, Printer } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Aviso } from '@/client/components/ui/aviso';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { formatarCnpj } from '@/shared/cnpj';
 import { enderecoDocumento } from '@/shared/documentos';
 import { formatarDiaHora, formatarMoeda, formatarNumeroNota } from '@/shared/formatacao';
@@ -39,6 +40,12 @@ export function PaginaTransferencia() {
   } = useTransferencia(Number.isInteger(id) && id > 0 ? id : null);
   const { data: usuario } = useSessao();
   const [painel, setPainel] = useState<Painel>(null);
+  const estadoNavegacao = useLocation().state as { avisoEmail?: string } | null;
+  const [avisoEmail, setAvisoEmail] = useState<string | null>(estadoNavegacao?.avisoEmail ?? null);
+  const fechar = (aviso?: string | null) => {
+    setPainel(null);
+    if (aviso) setAvisoEmail(aviso);
+  };
   const permissoes = usuario?.permissoes ?? [];
   const podeGerenciar = permissoes.includes('gerenciarTransferencias');
   const podeEntregar = permissoes.includes('registrarEntrega');
@@ -91,6 +98,14 @@ export function PaginaTransferencia() {
 
   return (
     <section>
+      {avisoEmail && (
+        <Aviso
+          className="mb-3"
+          tom={avisoEmail.startsWith('O e-mail não saiu') ? 'alerta' : undefined}
+        >
+          {avisoEmail}
+        </Aviso>
+      )}
       <nav aria-label="Caminho" className="text-[0.84rem] text-ink2">
         <Link to="/transferencias" className="hover:underline">
           Transferências
@@ -266,9 +281,9 @@ export function PaginaTransferencia() {
         </div>
       </div>
 
-      {painel === 'reagendar' && <PainelReagendar t={t} aoFechar={() => setPainel(null)} />}
-      {painel === 'cancelar' && <PainelCancelar t={t} aoFechar={() => setPainel(null)} />}
-      {painel === 'entrega' && <PainelEntrega t={t} aoFechar={() => setPainel(null)} />}
+      {painel === 'reagendar' && <PainelReagendar t={t} aoFechar={fechar} />}
+      {painel === 'cancelar' && <PainelCancelar t={t} aoFechar={fechar} />}
+      {painel === 'entrega' && <PainelEntrega t={t} aoFechar={fechar} />}
     </section>
   );
 }

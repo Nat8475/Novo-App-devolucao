@@ -53,7 +53,7 @@ import { inicioDoDia } from './lancamento';
  * 3. `enviarEmail`: agora ou na hora agendada (tarefa agendada do Worker), pelo Gmail.
  */
 
-type Env = {
+export type EnvEmails = {
   AMBIENTE: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
@@ -73,7 +73,7 @@ export const caminhosR2 = {
 };
 
 /** O logo vai embutido em todo e-mail (`cid:logo`). */
-const LOGO: ImagemEmbutida = {
+export const LOGO: ImagemEmbutida = {
   cid: 'logo',
   tipo: 'image/png',
   nome: 'logo.png',
@@ -312,6 +312,8 @@ export async function notasJaEnviadas(db: Db, notaIds: number[]) {
     .where(
       and(
         inArray(emailsNotas.notaId, notaIds),
+        // Só os de NFD: os de transferência, venda e reabertura também ficam ligados às notas.
+        eq(emails.tipo, 'nfd'),
         eq(emails.parte, 1),
         inArray(emails.situacao, ['enviado', 'agendado', 'enviando']),
       ),
@@ -430,13 +432,13 @@ export type ResultadoCriacao =
   | { ok: false; status: 404 | 409 | 422 | 503; erro: string };
 
 /** Ambiente de testes ou computador local: os e-mails não vão aos destinatários reais. */
-function ambienteDeTestes(env: Env, local: boolean) {
+export function ambienteDeTestes(env: Pick<EnvEmails, 'AMBIENTE'>, local: boolean) {
   return env.AMBIENTE === 'testes' || local;
 }
 
 export async function criarEmailNfd(
   db: Db,
-  env: Env,
+  env: EnvEmails,
   pedido: z.output<typeof criarEmailNfdSchema>,
   usuario: Usuario,
   local: boolean,
@@ -784,7 +786,7 @@ export type ResultadoEnvio = {
  */
 export async function receberAnexos(
   db: Db,
-  env: Env,
+  env: EnvEmails,
   emailId: number,
   corpo: ReadableStream<Uint8Array> | null,
   tamanho: number,
@@ -877,7 +879,7 @@ async function marcarFalha(db: Db, id: number, erro: string) {
  */
 export async function enviarEmail(
   db: Db,
-  env: Env,
+  env: EnvEmails,
   id: number,
   fetcher: typeof fetch = fetch,
   cliente?: ClienteGmail,
@@ -971,8 +973,58 @@ export async function enviarEmail(
   await env.ARQUIVOS.delete(caminhosR2.mensagem(id));
 
   let faltasArquivadas = 0;
-  if (email.parte === 1) faltasArquivadas = await arquivarFaltas(db, email);
+  if (email.parte === 1 && email.tipo === 'nfd') faltasArquivadas = await arquivarFaltas(db, email);
+  if (email.parte === 1 && email.transferenciaId != null) {
+    await registrarEmailNaLinhaDoTempo(db, email);
+  }
   return situacaoDoEnvio(db, id, faltasArquivadas);
+}
+
+const DETALHE_EMAIL_TRANSFERENCIA: Partial<Record<(typeof emails.$inferSelect)['tipo'], string>> = {
+  transferencia: 'E-mail de transferência',
+  reagendamento: 'Resposta na mesma conversa: reagendamento',
+  cancelamento: 'Resposta na mesma conversa: cancelamento',
+  entrega: 'Resposta na mesma conversa: entrega',
+};
+
+/**
+ * E-mail da transferência que saiu: entra na linha do tempo dela (requisitos §9.3; rodada 4,
+ * "E-mail de transferência enviado · para 6 destinatários · 4 anexos").
+ */
+async function registrarEmailNaLinhaDoTempo(db: Db, email: typeof emails.$inferSelect) {
+  const autor = await db
+    .select({ id: usuarios.id, email: usuarios.email, nome: usuarios.nome })
+    .from(usuarios)
+    .where(eq(usuarios.id, email.criadoPor))
+    .get();
+  const destinatarios = email.destinatariosReais?.length ?? email.para.length + email.copia.length;
+  const { fotos, comunicados, danfes, xmls } = email.anexos;
+  const anexos = fotos + comunicados + danfes + xmls;
+  const tipo =
+    email.tipo === 'transferencia' && email.principalId != null
+      ? 'Lembrete à filial na mesma conversa'
+      : (DETALHE_EMAIL_TRANSFERENCIA[email.tipo] ?? 'E-mail');
+  await registrarAuditoria(db, {
+    usuarioId: autor?.id ?? null,
+    usuarioEmail: autor?.email ?? null,
+    usuarioNome: autor?.nome ?? null,
+    acao: 'email.enviado',
+    entidade: 'transferencia',
+    entidadeId: String(email.transferenciaId),
+    depois: {
+      emailId: email.id,
+      tipo: email.tipo,
+      modo: email.modo,
+      detalhe: [
+        tipo,
+        `para ${destinatarios} ${destinatarios === 1 ? 'destinatário' : 'destinatários'}`,
+        anexos ? `${anexos} ${anexos === 1 ? 'anexo' : 'anexos'}` : null,
+        email.modo === 'simulado' ? 'simulado' : null,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    },
+  });
 }
 
 /** Depois do e-mail, a NFD de falta vai para Arquivada (requisitos §8.1). */
@@ -1033,7 +1085,7 @@ async function arquivarFaltas(db: Db, email: typeof emails.$inferSelect): Promis
  */
 export async function tentarDeNovo(
   db: Db,
-  env: Env,
+  env: EnvEmails,
   id: number,
   fetcher: typeof fetch = fetch,
 ): Promise<
@@ -1092,7 +1144,7 @@ export async function tentarDeNovo(
  * `gmail.diasGuardarFalhas` dias e não foram reenviados. O HTML fica, para "Ver". Cada e-mail é
  * limpo uma vez só (`mensagem_apagada_em`); no máximo 100 por vez.
  */
-export async function limparMensagensDeFalhas(db: Db, env: Env, agora = Date.now()) {
+export async function limparMensagensDeFalhas(db: Db, env: EnvEmails, agora = Date.now()) {
   const { diasGuardarFalhas } = await lerConfiguracao(db, 'gmail');
   const antigos = await db
     .select({ id: emails.id })
@@ -1123,7 +1175,7 @@ export async function limparMensagensDeFalhas(db: Db, env: Env, agora = Date.now
  */
 export async function processarFilaDeEmails(
   db: Db,
-  env: Env,
+  env: EnvEmails,
   agora = Date.now(),
   fetcher: typeof fetch = fetch,
 ): Promise<{ enviados: number; falhas: number; apagadas: number }> {

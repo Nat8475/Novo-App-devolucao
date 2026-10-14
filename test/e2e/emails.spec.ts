@@ -126,7 +126,7 @@ test('Painel Admin › Modelos e envio: textos, variáveis, prévia e remetente'
   await page.getByRole('button', { name: '{fornecedor}' }).click();
   await expect(assunto).toHaveValue('Devolução {tipo} · {fornecedor}');
 
-  await page.getByRole('button', { name: 'Ver prévia' }).click();
+  await page.getByRole('button', { name: 'Ver prévia', exact: true }).click();
   const previa = page.getByRole('dialog', { name: 'Prévia do e-mail de NFD' });
   await expect(previa.getByText('Assunto: Devolução Avaria · FORNECEDOR TESTE LTDA')).toBeVisible();
   await previa.getByRole('button', { name: 'Fechar' }).click();

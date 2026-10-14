@@ -8,7 +8,7 @@ import { api, ErroApi, lerResposta } from '@/client/lib/api';
  * Gmail, sem estourar o limite de CPU.
  */
 
-type AnexoPronto = {
+export type AnexoPronto = {
   notaId: number;
   tipo: TipoAnexoNfd;
   nome: string;
@@ -35,7 +35,7 @@ export type EstadoEmail =
       anexosDeFora: string[];
     };
 
-type AnexosDoLancamento = Awaited<ReturnType<typeof buscarAnexos>>;
+export type AnexosDoLancamento = Awaited<ReturnType<typeof buscarAnexos>>;
 
 async function buscarAnexos(lancamentoId: number) {
   return lerResposta(
@@ -52,7 +52,7 @@ async function baixar(url: string): Promise<Uint8Array> {
 const nomeArquivoSeguro = (nome: string) => nome.replace(/[\\/:*?"<>|]+/g, '_').slice(-120);
 
 /** Busca e codifica os anexos de cada nota do fornecedor, na ordem das notas. */
-async function prepararAnexos(
+export async function prepararAnexos(
   notas: AnexosDoLancamento['fornecedores'][number]['notas'],
 ): Promise<{ anexos: AnexoPronto[]; deFora: string[] }> {
   const anexos: AnexoPronto[] = [];
@@ -137,7 +137,7 @@ type ResultadoParte = {
 };
 
 /** Manda os anexos de uma parte (corpo cru, já codificado). */
-async function enviarParte(id: number, separador: string, anexos: AnexoPronto[]) {
+export async function enviarParte(id: number, separador: string, anexos: AnexoPronto[]) {
   const corpo = new Blob(
     anexos.map((a) =>
       parteDeAnexo(separador, { nome: a.nome, tipo: a.contentType, base64: a.base64 }),

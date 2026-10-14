@@ -5,6 +5,8 @@ import { formatarMoeda, hojeIso, lerNumeroBr } from '@/shared/formatacao';
 import { vendaSchema } from '@/shared/movimentacoes';
 import { Button } from '@/client/components/ui/button';
 import { Campo, Entrada, Selecao } from '@/client/components/ui/campo';
+import { enviarEmailVenda } from '@/client/features/emails/emails-fase-2';
+import { CaixaEnviarEmail, useEnviarEmailMovimentacao } from './enviar-email';
 import { ErroDaJanela, Janela, NotasDaJanela, type NotaDaJanela } from './janela';
 import { useMotivosVenda, useVender } from './usar-movimentacoes';
 
@@ -29,6 +31,7 @@ export function DialogoVenda({
   const [numeroDocumento, setNumeroDocumento] = useState('');
   const [observacoes, setObservacoes] = useState('');
   const [gerarDocumento, setGerarDocumento] = useState(true);
+  const email = useEnviarEmailMovimentacao('venda');
   const [erro, setErro] = useState<string | null>(null);
 
   const totalNotas = notas.reduce((s, n) => s + n.valorCentavos, 0);
@@ -54,6 +57,14 @@ export function DialogoVenda({
     try {
       const { venda } = await vender.mutateAsync(dados.data);
       if (aba) aba.location.href = enderecoDocumento({ documento: 'carga-venda', venda });
+      if (email.enviar) {
+        const falha = await enviarEmailVenda(venda);
+        if (falha) {
+          setErro(`A venda foi registrada, mas o e-mail não saiu: ${falha}`);
+          aoConcluir?.();
+          return;
+        }
+      }
       aoConcluir?.();
       aoFechar();
     } catch {
@@ -151,6 +162,8 @@ export function DialogoVenda({
           />
           Gerar documento de carga da venda
         </label>
+
+        <CaixaEnviarEmail email={email} rotulo="Enviar e-mail de venda" />
 
         <ErroDaJanela erro={erro ?? vender.error} />
 

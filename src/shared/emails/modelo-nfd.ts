@@ -248,7 +248,7 @@ const caixa = (conteudo: string, fundo = '#F5F6FA', cor = '#1F2937') =>
     '10px 22px 0',
   );
 
-function selo(tipo: TipoNota): string {
+export function selo(tipo: TipoNota): string {
   const c = CORES_TIPO[tipo];
   return `<span style="display:inline-block;padding:2px 10px;border-radius:999px;background:${c.fundo};border:1px solid ${c.borda};color:${c.forte};font-size:12px;font-weight:bold;line-height:18px;white-space:nowrap">${ROTULOS_TIPO_NOTA[tipo]}</span>`;
 }
