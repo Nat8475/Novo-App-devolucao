@@ -158,7 +158,7 @@ describe('e-mails da transferência (simulado)', () => {
     expect(re!.principal_id).toBe(parte.id);
     expect(re!.assunto).toMatch(/^\[TESTE\] Re: Transferência TR-/);
 
-    // Cancelamento sem cancelar: recusado.
+    // Cancelamento sem cancelar: recusado (ninguém fez a ação).
     const naoCancelada = await req('/api/emails/transferencia', {
       transferenciaId: id,
       evento: 'cancelamento',
@@ -166,7 +166,7 @@ describe('e-mails da transferência (simulado)', () => {
       copia: [],
       partes: [{ anexos: [] }],
     });
-    expect(naoCancelada.status).toBe(409);
+    expect(naoCancelada.status).toBe(403);
 
     // Linha do tempo: os dois e-mails.
     const detalhe = await req(`/api/transferencias/${id}`);
@@ -223,6 +223,39 @@ describe('e-mails da transferência (simulado)', () => {
     expect(email.status).toBe(201);
     const [parte] = email.corpo.emails as { id: number }[];
     expect((await enviarAnexos(parte.id)).corpo).toMatchObject({ situacao: 'enviado' });
+  });
+});
+
+describe('permissões do e-mail da transferência', () => {
+  it('recusa sem a permissão do evento e de quem não fez a ação', async () => {
+    const [falta] = await lancarNotas();
+    const criada = await req('/api/transferencias', {
+      notas: [falta],
+      tipoFrete: 'Tabela',
+      agendadaPara: hojeEmBrasilia(),
+    });
+    const id = criada.corpo.id as number;
+    const pedido = {
+      transferenciaId: id,
+      evento: 'transferencia',
+      para: ['a@exemplo.com.br'],
+      copia: [],
+      partes: [{ anexos: [] }],
+    };
+    await req('/api/cargos', { nome: 'Entrega', permissoes: ['registrarEntrega'] });
+    await req('/api/cargos', { nome: 'Transf', permissoes: ['gerenciarTransferencias'] });
+    await req('/api/usuarios', { email: 'entrega@exemplo.com', cargoId: 2 });
+    await req('/api/usuarios', { email: 'outro@exemplo.com', cargoId: 3 });
+
+    amb.cookies.clear();
+    await req('/api/auth/simulado', { email: 'entrega@exemplo.com' });
+    expect((await req('/api/emails/transferencia', pedido)).status).toBe(403);
+
+    amb.cookies.clear();
+    await req('/api/auth/simulado', { email: 'outro@exemplo.com' });
+    const r = await req('/api/emails/transferencia', pedido);
+    expect(r.status).toBe(403);
+    expect(r.corpo.erro).toMatch(/Só quem fez/);
   });
 });
 

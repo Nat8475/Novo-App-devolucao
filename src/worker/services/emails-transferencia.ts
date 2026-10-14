@@ -17,6 +17,7 @@ import {
   type TransferenciaDoEmail,
 } from '@/shared/emails/modelo-transferencia';
 import { codigoTransferencia, formatarFrota, msParaDia } from '@/shared/transferencias';
+import type { Permissao } from '@/shared/permissoes';
 import type { Db } from '../db/cliente';
 import { lerConfiguracao } from '../db/configuracoes';
 import {
@@ -51,7 +52,20 @@ import { criarLinkFilial } from './links-filial';
  * tela pede este e-mail com a configuração escolhida e manda os anexos (como no e-mail de NFD).
  */
 
-type Falha = { ok: false; status: 404 | 409 | 422 | 503; erro: string };
+type Falha = { ok: false; status: 403 | 404 | 409 | 422 | 503; erro: string };
+
+/** Permissão e ação da auditoria de cada e-mail da conversa. */
+export const REGRAS_EVENTO: Record<
+  EventoEmailTransferencia,
+  { permissao: Permissao; acao: string }
+> = {
+  transferencia: { permissao: 'gerenciarTransferencias', acao: 'transferencia.criada' },
+  reagendamento: { permissao: 'gerenciarTransferencias', acao: 'transferencia.reagendada' },
+  cancelamento: { permissao: 'gerenciarTransferencias', acao: 'transferencia.cancelada' },
+  entrega: { permissao: 'registrarEntrega', acao: 'transferencia.entregue' },
+};
+
+const SEM_PERMISSAO = 'Você não tem permissão para esta ação. Fale com o administrador.';
 
 /** Nome da filial no e-mail: "Filial 2 – Itajaí". */
 const nomeFilial = (f: { nome: string; cidade: string }) =>
@@ -367,7 +381,7 @@ export async function criarEmailTransferencia(
   db: Db,
   env: EnvEmails,
   pedido: z.output<typeof criarEmailTransferenciaSchema>,
-  usuario: Usuario,
+  usuario: Usuario & { permissoes: readonly Permissao[] },
   local: boolean,
   origem: string,
   fetcher: typeof fetch = fetch,
@@ -375,8 +389,32 @@ export async function criarEmailTransferencia(
   if (pedido.agendadoPara != null && pedido.agendadoPara <= Date.now() - 60_000) {
     return { ok: false, status: 422, erro: 'Escolha uma data e hora futuras para o envio.' };
   }
+  const regra = REGRAS_EVENTO[pedido.evento];
+  if (!usuario.permissoes.includes(regra.permissao)) {
+    return { ok: false, status: 403, erro: SEM_PERMISSAO };
+  }
   const c = await carregar(db, pedido.transferenciaId);
   if (!c) return { ok: false, status: 404, erro: 'Transferência não encontrada.' };
+  // Só quem fez a última ação correspondente envia o e-mail dela (como na venda e reabertura).
+  const ultima = await db
+    .select({ usuarioId: auditoria.usuarioId })
+    .from(auditoria)
+    .where(
+      and(
+        eq(auditoria.entidade, 'transferencia'),
+        eq(auditoria.entidadeId, String(c.tr.id)),
+        eq(auditoria.acao, regra.acao),
+      ),
+    )
+    .orderBy(desc(auditoria.id))
+    .get();
+  if (!ultima || ultima.usuarioId !== usuario.id) {
+    return {
+      ok: false,
+      status: 403,
+      erro: 'Só quem fez esta ação na transferência envia o e-mail dela.',
+    };
+  }
   const [config, confirmacao, contas, conversa] = await Promise.all([
     lerConfiguracao(db, 'emailTransferencia'),
     lerConfiguracao(db, 'confirmacaoFilial'),

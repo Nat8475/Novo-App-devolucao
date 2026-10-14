@@ -122,7 +122,7 @@ describe('e-mails de venda e reabertura', () => {
       notas: [nota],
       venda: { motivo: 'Autorizada pelo fornecedor', valorCentavos: 1450000, data: '2026-10-10', numeroDocumento: 'NF 58.112', observacoes: '' },
     });
-    expect(e.assunto).toBe('Venda · Têxtil Vale Azul Ltda · 1 nota · R$ 14.500,00');
+    expect(e.assunto).toMatch(/^Venda · Têxtil Vale Azul Ltda · 1 nota · R\$\s14\.500,00$/);
     expect(e.previa).toBe('1 nota baixada para venda · motivo: autorizada pelo fornecedor · NF 58.112');
   });
 
