@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { hojeEmBrasilia } from '@/shared/transferencias';
 import { criarDb } from '../db/cliente';
+import { confirmarPelaFilial } from '../services/links-filial';
 import { lembrarFiliais, linksParaLembrar } from '../services/tarefas-lembrete-filial';
 import { criarAmbienteTeste } from '../testes/ambiente';
 
@@ -46,6 +47,20 @@ function foto(nome = 'canhoto.jpg') {
   return new File([new Uint8Array([0xff, 0xd8, 0xff, 1, 2, 3])], nome, { type: 'image/jpeg' });
 }
 
+/** Envia o formulário como o navegador: corpo pronto e com Content-Length. */
+async function postarForm(caminho: string, form: FormData) {
+  const pronto = new Response(form);
+  const corpo = await pronto.arrayBuffer();
+  return amb.requisitar(caminho, {
+    method: 'POST',
+    body: corpo,
+    headers: {
+      'content-type': pronto.headers.get('content-type')!,
+      'content-length': String(corpo.byteLength),
+    },
+  });
+}
+
 async function confirmar(token: string, extra: Record<string, string | File> = {}) {
   const form = new FormData();
   form.set('entregueEm', hojeEmBrasilia());
@@ -54,7 +69,7 @@ async function confirmar(token: string, extra: Record<string, string | File> = {
   for (const [k, v] of Object.entries(extra)) form.set(k, v);
   // A filial não tem sessão.
   amb.cookies.clear();
-  const r = await amb.requisitar(`/api/filial/${token}/confirmar`, { method: 'POST', body: form });
+  const r = await postarForm(`/api/filial/${token}/confirmar`, form);
   return { status: r.status, corpo: (await r.json()) as Corpo };
 }
 
@@ -158,10 +173,7 @@ describe('link da filial', () => {
     form.set('entregueEm', hojeEmBrasilia());
     form.set('recebedor', 'Juliana Pires');
     amb.cookies.clear();
-    const semFoto = await amb.requisitar(`/api/filial/${token}/confirmar`, {
-      method: 'POST',
-      body: form,
-    });
+    const semFoto = await postarForm(`/api/filial/${token}/confirmar`, form);
     expect(semFoto.status).toBe(422);
 
     // Tipo de arquivo não aceito.
@@ -288,5 +300,44 @@ describe('link da filial', () => {
     expect((await linksParaLembrar(db, depois)).map((l) => l.transferenciaId)).toEqual([id]);
     expect(await lembrarFiliais(db, depois)).toEqual({ lembrados: 1 });
     expect(await linksParaLembrar(db, depois)).toEqual([]);
+  });
+  it('recusa envio sem tamanho ou grande demais antes de ler o corpo', async () => {
+    const { token } = await prepararLink();
+    amb.cookies.clear();
+    const sem = await amb.requisitar(`/api/filial/${token}/confirmar`, {
+      method: 'POST',
+      headers: { 'content-type': 'multipart/form-data; boundary=x' },
+    });
+    expect(sem.status).toBe(411);
+    const grande = await amb.requisitar(`/api/filial/${token}/confirmar`, {
+      method: 'POST',
+      headers: { 'content-length': String(26 * 1024 * 1024) },
+      body: 'x',
+    });
+    expect(grande.status).toBe(413);
+    // Token mal formado: nem confere o tamanho.
+    expect((await amb.requisitar('/api/filial/curto/confirmar', { method: 'POST' })).status).toBe(
+      404,
+    );
+  });
+
+  it('reconfere o link na gravação: revogado no meio do envio não grava', async () => {
+    const { id } = await prepararLink();
+    const link = (await amb.db.prepare('select id from links_filial').first<{ id: number }>())!;
+    await amb.db.prepare('update links_filial set revogado_em = ?').bind(Date.now()).run();
+    const resultado = await confirmarPelaFilial(criarDb(amb.db), {
+      entregueEm: hojeEmBrasilia(),
+      recebedor: 'Juliana Pires',
+      observacao: '',
+      linkId: link.id,
+      transferenciaId: id,
+      comprovantes: [],
+      ip: null,
+    });
+    expect(resultado).toMatchObject({ ok: false, status: 409 });
+    const n = await amb.db
+      .prepare('select count(*) as n from confirmacoes_filial')
+      .first<{ n: number }>();
+    expect(n!.n).toBe(0);
   });
 });

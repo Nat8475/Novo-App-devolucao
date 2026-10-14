@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gt, isNull } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, isNull, sql } from 'drizzle-orm';
 import {
   diasParaExpirar,
   estadoDoLink,
@@ -363,19 +363,27 @@ export async function confirmarPelaFilial(
     .filter(Boolean)
     .join(' · ');
 
-  const confirmacao = await db
-    .insert(confirmacoesFilial)
-    .values({
-      transferenciaId: pedido.transferenciaId,
-      linkId: pedido.linkId,
-      entregueEm: new Date(diaParaMs(pedido.entregueEm)),
-      recebedor: pedido.recebedor,
-      observacoes: pedido.observacao,
-      situacao: 'aguardando',
-      criadoEm: momento,
-    })
-    .returning({ id: confirmacoesFilial.id })
-    .get();
+  // Reconfere o link na gravação: só insere se ele seguir válido e sem outra confirmação.
+  const inseridas = await db.all<{ id: number }>(sql`
+    insert into confirmacoes_filial
+      (transferencia_id, link_id, entregue_em, recebedor, observacoes, situacao, criado_em)
+    select ${pedido.transferenciaId}, ${pedido.linkId}, ${diaParaMs(pedido.entregueEm)},
+      ${pedido.recebedor}, ${pedido.observacao}, 'aguardando', ${agora}
+    where exists (
+      select 1 from links_filial l
+      where l.id = ${pedido.linkId} and l.transferencia_id = ${pedido.transferenciaId}
+        and l.revogado_em is null and l.expira_em > ${agora}
+    )
+    and not exists (
+      select 1 from confirmacoes_filial c
+      where c.transferencia_id = ${pedido.transferenciaId}
+        and c.situacao in ('aguardando', 'validada')
+    )
+    returning id`);
+  const confirmacao = inseridas[0];
+  if (!confirmacao) {
+    return falha(409, 'Este link não aceita mais confirmação. Fale com a Matriz.');
+  }
 
   await db.batch([
     registrarAuditoria(db, {

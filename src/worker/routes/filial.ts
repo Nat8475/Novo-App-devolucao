@@ -11,7 +11,6 @@ import {
   conferirComprovante,
   hojeEmBrasilia,
   LIMITE_COMPROVANTES,
-  MAXIMO_BYTES_COMPROVANTE,
   type TipoComprovante,
 } from '@/shared/transferencias';
 import { criarDb } from '../db/cliente';
@@ -46,7 +45,7 @@ const LINK_INVALIDO = {
 };
 
 /** Tamanho máximo do envio inteiro (todas as fotos e os campos). Contra abuso. */
-const MAXIMO_BYTES_ENVIO = LIMITE_COMPROVANTES * MAXIMO_BYTES_COMPROVANTE + 64 * 1024;
+const MAXIMO_BYTES_ENVIO = 25 * 1024 * 1024;
 
 function arquivosDe(valor: unknown): File[] {
   const lista = Array.isArray(valor) ? valor : valor === undefined ? [] : [valor];
@@ -73,17 +72,28 @@ export const rotasFilial = new Hono<AppEnv>()
   /** Confirma a entrega: data, quem recebeu, observação e as fotos no mesmo envio. */
   .post(
     '/:token/confirmar',
-    // Conferido abaixo; aqui só fica tipado para o cliente.
-    validator('form', (valor) => valor as unknown as FormConfirmacao),
-    async (c) => {
+    // Antes de ler o corpo: formato do token, tamanho declarado e link válido.
+    async (c, next) => {
       const token = c.req.param('token');
-      if (!TOKEN_LINK.test(token)) return c.json(LINK_INVALIDO, 404);
-      if (Number(c.req.header('content-length') ?? 0) > MAXIMO_BYTES_ENVIO) {
+      if (!TOKEN_LINK.test(token ?? '')) return c.json(LINK_INVALIDO, 404);
+      const tamanho = Number(c.req.header('content-length'));
+      if (!c.req.header('content-length') || !Number.isFinite(tamanho) || tamanho <= 0) {
+        return c.json({ erro: 'Envio sem tamanho declarado. Tente de novo.' }, 411);
+      }
+      if (tamanho > MAXIMO_BYTES_ENVIO) {
         return c.json(
           { erro: 'As fotos passam do tamanho permitido. Envie menos ou menores.' },
           413,
         );
       }
+      const link = await conferirLinkParaConfirmar(criarDb(c.env.DB), token!);
+      if (!link.ok) return c.json({ erro: link.erro }, link.status);
+      await next();
+    },
+    // Só agora o corpo é lido; os campos são conferidos abaixo.
+    validator('form', (valor) => valor as unknown as FormConfirmacao),
+    async (c) => {
+      const token = c.req.param('token');
       const db = criarDb(c.env.DB);
       const link = await conferirLinkParaConfirmar(db, token);
       if (!link.ok) return c.json({ erro: link.erro }, link.status);
