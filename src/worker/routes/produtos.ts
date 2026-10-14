@@ -48,7 +48,7 @@ export const rotasProdutos = new Hono<AppEnv>()
         .innerJoin(produtos, eq(produtos.id, produtosGtins.produtoId))
         .leftJoin(usuarios, eq(usuarios.id, produtosGtins.criadoPor))
         .where(fornecedorId ? eq(produtos.fornecedorId, fornecedorId) : undefined)
-        .orderBy(asc(produtosGtins.criadoEm)),
+        .orderBy(asc(produtosGtins.criadoEm), asc(produtosGtins.gtin)),
       db
         .select({ id: fornecedores.id, razaoSocial: fornecedores.razaoSocial })
         .from(fornecedores)

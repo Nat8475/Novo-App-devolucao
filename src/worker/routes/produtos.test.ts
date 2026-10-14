@@ -42,7 +42,7 @@ describe('catálogo de produtos', () => {
       {
         codigo: '445614-1',
         pecasPorEmbalagem: 4,
-        gtins: ['17896459704596', '07896459704575'],
+        gtins: ['07896459704575', '17896459704596'],
         ultimoVinculo: { por: 'Admin' },
         nfds: 0,
       },
