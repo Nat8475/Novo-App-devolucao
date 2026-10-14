@@ -1,5 +1,6 @@
-import { Check, RotateCw, ScanBarcode } from 'lucide-react';
+import { Check, Printer, RotateCw, ScanBarcode } from 'lucide-react';
 import { Link } from 'react-router';
+import { enderecoDocumento } from '@/shared/documentos';
 import {
   formatarDiaHora,
   formatarHora,
@@ -236,6 +237,19 @@ export function ResultadoLancamento({
           <Button onClick={aoNovo}>
             <ScanBarcode aria-hidden />
             {textoNovo}
+          </Button>
+          <Button variant="secondary" asChild>
+            <a
+              href={enderecoDocumento({
+                documento: 'ficha-002',
+                notas: lancamento.notas.map((x) => x.id),
+              })}
+              target="_blank"
+              rel="noopener"
+            >
+              <Printer aria-hidden />
+              Imprimir Ficha 002
+            </a>
           </Button>
           <Button variant="secondary" asChild>
             <Link to="/notas">Ver notas lançadas</Link>
