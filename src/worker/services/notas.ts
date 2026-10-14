@@ -3,6 +3,7 @@ import { TIPOS_NOTA } from '@/shared/alertas';
 import { somenteDigitos } from '@/shared/cnpj';
 import { NOTAS_POR_PAGINA, type FiltrosNotas } from '@/shared/lista-notas';
 import { codigoLancamento } from '@/shared/notas';
+import { diaParaMs, hojeEmBrasilia } from '@/shared/transferencias';
 import type { Db } from '../db/cliente';
 import { lerConfiguracao } from '../db/configuracoes';
 import {
@@ -165,6 +166,8 @@ export async function listarNotas(db: Db, filtros: FiltrosNotas, agora = Date.no
         dias,
         prazo,
         parada,
+        // Destaque "Em Transferência agendada para hoje" (destaques globais).
+        agendadaHoje: sql<number>`exists(select 1 from transferencias_notas tn join transferencias t on t.id = tn.transferencia_id where tn.nota_id = ${notas.id} and tn.reaberta_em is null and t.status = 'em-transferencia' and t.excluido_em is null and t.agendada_para = ${diaParaMs(hojeEmBrasilia(agora))})`,
         volumes: notas.volumes,
         pallets: notas.pallets,
         valorCentavos: notas.valorCentavos,
@@ -227,10 +230,11 @@ export async function listarNotas(db: Db, filtros: FiltrosNotas, agora = Date.no
     alternativas,
     /** Pendentes vazia: as notas que mudaram de situação por último (rodada 8). */
     ultimasMovimentadas,
-    notas: linhas.map(({ entrada, parada: estaParada, ...linha }) => ({
+    notas: linhas.map(({ entrada, parada: estaParada, agendadaHoje, ...linha }) => ({
       ...linha,
       entrada: entrada.getTime(),
       parada: Boolean(estaParada),
+      agendadaHoje: Boolean(agendadaHoje),
     })),
     totais,
     contadores,

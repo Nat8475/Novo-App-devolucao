@@ -340,4 +340,11 @@ describe('link da filial', () => {
       .first<{ n: number }>();
     expect(n!.n).toBe(0);
   });
+  it('lista de notas: marca a nota em transferência agendada para hoje', async () => {
+    await prepararLink();
+    const lista = await get<{ notas: { agendadaHoje: boolean }[] }>(
+      '/api/notas?aba=em-transferencia',
+    );
+    expect(lista.corpo.notas.map((n) => n.agendadaHoje)).toEqual([true]);
+  });
 });

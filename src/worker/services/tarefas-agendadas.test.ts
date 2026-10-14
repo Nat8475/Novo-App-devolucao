@@ -496,6 +496,6 @@ describe('tarefas agendadas', () => {
   it('roda as tarefas da hora da limpeza sem erro', async () => {
     const resultado = await executarTarefasAgendadas(amb.env, Date.UTC(2026, 9, 13, 6, 0));
     expect(Object.values(resultado).every((r) => r === 'ok')).toBe(true);
-    expect(Object.keys(resultado)).toHaveLength(9);
+    expect(Object.keys(resultado)).toHaveLength(10);
   });
 });

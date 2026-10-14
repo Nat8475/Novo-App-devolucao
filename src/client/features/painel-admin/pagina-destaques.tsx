@@ -9,6 +9,7 @@ import {
   CORES_DESTAQUE,
   descreverRegra,
   MAXIMO_REGRAS_DESTAQUE,
+  REGRA_AGENDADA_HOJE,
   regraDestaqueSchema,
   ROTULOS_CORES_DESTAQUE,
   type RegraDestaque,
@@ -31,6 +32,7 @@ const EXEMPLOS: {
   status: StatusNota;
   tipo: TipoNota;
   dias: number;
+  agendadaHoje?: boolean;
 }[] = [
   {
     numero: '3.184.052',
@@ -59,6 +61,7 @@ const EXEMPLOS: {
     status: 'em-transferencia',
     tipo: 'avaria',
     dias: 12,
+    agendadaHoje: true,
   },
 ];
 
@@ -138,15 +141,28 @@ export function PaginaDestaques() {
         <div className="rounded-l border-(length:--border_w) border-line bg-surface px-4.5 py-3">
           <div className="flex items-center justify-between gap-3">
             <h3 className="t-h3 text-title">Regras</h3>
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={regras.length >= MAXIMO_REGRAS_DESTAQUE}
-              onClick={() => setEditando('nova')}
-            >
-              <Plus aria-hidden />
-              Nova regra
-            </Button>
+            <div className="flex flex-wrap gap-1">
+              {!regras.some((r) => r.agendadaHoje) && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={regras.length >= MAXIMO_REGRAS_DESTAQUE}
+                  onClick={() => mudar([...regras, REGRA_AGENDADA_HOJE])}
+                >
+                  <Plus aria-hidden />
+                  Agendada para hoje
+                </Button>
+              )}
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={regras.length >= MAXIMO_REGRAS_DESTAQUE}
+                onClick={() => setEditando('nova')}
+              >
+                <Plus aria-hidden />
+                Nova regra
+              </Button>
+            </div>
           </div>
           {regras.length === 0 ? (
             <p className="py-6 text-center text-[0.9rem] text-ink2">
