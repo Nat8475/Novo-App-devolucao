@@ -9,20 +9,9 @@ import { Button } from '@/client/components/ui/button';
 import { Selecao } from '@/client/components/ui/campo';
 import { CargaTransferencia, CargaVenda, Protocolo, RelacaoNotas } from './documentos-a4';
 import { Comunicado, Etiquetas, Ficha002 } from './documentos-especiais';
+import { tamanhoDaFolha } from './folha-impressao';
 import { useDocumento, type DadosDocumento } from './usar-documento';
 import './imprimir.css';
-
-/** Tamanho da folha de cada documento (CSS `@page`). */
-function tamanhoDaFolha(
-  documento: Documento,
-  etiqueta?: { formato: FormatoEtiqueta; larguraMm: number; alturaMm: number },
-) {
-  if (documento === 'ficha-002') return 'A4 landscape';
-  if (documento === 'etiquetas' && etiqueta?.formato === 'zebra') {
-    return `${etiqueta.larguraMm}mm ${etiqueta.alturaMm}mm`;
-  }
-  return 'A4 portrait';
-}
 
 /**
  * Documentos impressos gerados no navegador (requisitos §12; rodada 4, 4-documentos-impressos.html):
