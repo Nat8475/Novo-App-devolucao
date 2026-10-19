@@ -231,3 +231,42 @@ Em cada publicação a ordem é a da [seção 4](#4-ordem-com-migrações-do-ban
 | `Authentication error [code: 10000]` | Token sem a permissão certa (falta **D1 · Edit** ou a conta em *Account Resources*) ou expirado: crie outro e troque o segredo |
 | "Produção só é publicada a partir da Main" | No *Run workflow*, escolha a branch `Main` |
 | Job de produção parado em *Waiting* | Está esperando a aprovação do passo 4: *Review deployments* › *Approve* |
+
+## 9. Backup do banco
+
+O histórico automático do D1 grátis (Time Travel, [seção 5](#5-voltar-atrás-rollback)) guarda só 7 dias. Para ter mais, o workflow **Backup do banco** (`.github/workflows/backup.yml`; requisitos §14 e §18.3) exporta o banco de **produção** todo dia às **02:41 de Brasília** (antes da limpeza das 3h):
+
+1. `wrangler d1 export DB --remote` gera um `.sql` com o esquema e os dados;
+2. o arquivo é compactado (`gzip`) e **criptografado** com a senha do segredo `BACKUP_SENHA` (`gpg`, AES-256), porque o banco tem dados pessoais (LGPD) e o artefato não pode ficar legível para quem acessa o repositório;
+3. sobe como **artefato** do GitHub (`rms-transben-producao-<data>`) com um `.sha256` ao lado, guardado por **30 dias**.
+
+Os arquivos (fotos, comprovantes) do R2 **não** entram: só o banco.
+
+### Configuração (uma vez só)
+
+- Os segredos `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID` da [seção 8](#8-publicar-pelo-github-actions) já servem (o token precisa de **D1 · Edit**, que também permite exportar).
+- Crie o segredo **`BACKUP_SENHA`** em *Settings* › *Secrets and variables* › *Actions*: uma senha longa e aleatória (ex.: `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`). **Guarde a senha fora do GitHub** (gerenciador de senhas): sem ela, nenhum backup pode ser aberto. Sem o segredo, o workflow falha de propósito.
+- O agendamento só roda a partir da branch padrão do repositório: o arquivo precisa estar nela.
+
+### Rodar na hora e conferir
+
+*Actions* › **Backup do banco** › *Run workflow* (dá para escolher `testes`). Ao terminar, o artefato aparece no fim da página da execução, em *Artifacts*. Se o agendamento falhar, o GitHub manda e-mail para quem configurou o workflow.
+
+> A exportação deixa o banco indisponível por alguns segundos enquanto roda (por isso de madrugada). Com o banco pequeno (dezenas de MB), leva menos de um minuto.
+
+### Restaurar
+
+1. Baixe o artefato (*Actions* › execução do dia › *Artifacts*) e descompacte o `.zip`.
+2. Confira e abra:
+   ```
+   sha256sum -c rms-transben-producao-<data>.sql.gz.gpg.sha256
+   gpg --decrypt rms-transben-producao-<data>.sql.gz.gpg > backup.sql.gz   # pede a BACKUP_SENHA
+   gunzip backup.sql.gz
+   ```
+3. **Teste primeiro num banco novo**, nunca direto na produção:
+   ```
+   npx wrangler d1 create rms-transben-restauracao
+   npx wrangler d1 execute rms-transben-restauracao --remote --file=backup.sql
+   ```
+   Para só olhar os dados, dá para usar o banco local: `npx wrangler d1 execute DB --local --file=backup.sql` (num banco local vazio, sem rodar `npm run preparar` antes).
+4. Para trocar a produção pelo backup: crie o banco novo como no passo 3, troque o `database_id` de produção no `wrangler.jsonc` pelo do banco novo, faça o PR e publique ([seção 3](#3-publicar-em-produção)). Tudo o que foi gravado depois do horário do backup é perdido; se o problema tem menos de 7 dias, prefira o Time Travel ([seção 5](#5-voltar-atrás-rollback)).
