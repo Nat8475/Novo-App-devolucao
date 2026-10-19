@@ -17,7 +17,13 @@ function paraRgb(hex: string): Rgb {
 }
 
 function paraHex(rgb: Rgb): string {
-  return `#${rgb.map((c) => Math.round(Math.min(255, Math.max(0, c))).toString(16).padStart(2, '0')).join('')}`;
+  return `#${rgb
+    .map((c) =>
+      Math.round(Math.min(255, Math.max(0, c)))
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`;
 }
 
 /** Luminância relativa (WCAG 2.x), de 0 (preto) a 1 (branco). */

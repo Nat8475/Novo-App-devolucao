@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { CONTRASTE_MINIMO, REGEX_COR_HEX, contraste, formatarContraste, misturar } from './contraste';
+import {
+  CONTRASTE_MINIMO,
+  REGEX_COR_HEX,
+  contraste,
+  formatarContraste,
+  misturar,
+} from './contraste';
 import { ROTULOS_STATUS_NOTA, STATUS_NOTA, type StatusNota } from './notas';
 
 /**
