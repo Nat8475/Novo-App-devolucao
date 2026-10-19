@@ -1,4 +1,6 @@
+import { definirFormatoDados } from '@/shared/formatacao';
 import { naHoraDaLimpeza } from '@/shared/retencao';
+import { lerConfiguracao } from '../db/configuracoes';
 import { criarDb } from '../db/cliente';
 import { registrarErro } from '../erros';
 import type { AppEnv } from '../tipos';
@@ -11,6 +13,7 @@ import { apagarAcessosVencidos } from './tarefas-retencao-acessos';
 import { apagarComprovantesVencidos } from './tarefas-retencao-comprovantes';
 import { apagarFotosVencidas } from './tarefas-retencao-fotos';
 import { apagarXmlsNaoLancados, apagarXmlsVencidos } from './tarefas-retencao-xmls';
+import { apagarImagensIdentidadeSemUso } from './tarefas-identidade';
 import { apagarTimbradosSemUso } from './tarefas-timbrado';
 import { buscarXmlsNotasManuais } from './tarefas-xml-notas-manuais';
 
@@ -30,6 +33,8 @@ export function tarefasDoMomento(env: Bindings, momento: number): Tarefa[] {
     {
       nome: 'fila de e-mails',
       executar: async () => {
+        // Datas e pesos dos e-mails no formato do Painel Admin (identidade).
+        definirFormatoDados((await lerConfiguracao(db, 'identidade')).formato);
         const { enviados, falhas, apagadas } = await processarFilaDeEmails(db, env, momento);
         const partes = [
           (enviados || falhas) && `${enviados} enviados, ${falhas} com falha`,
@@ -112,6 +117,13 @@ export function tarefasDoMomento(env: Bindings, momento: number): Tarefa[] {
       executar: async () => {
         const { apagados } = await apagarTimbradosSemUso(db, env, momento);
         return apagados ? `Papel timbrado: ${apagados} imagens sem uso apagadas.` : null;
+      },
+    },
+    {
+      nome: 'imagens da identidade sem uso',
+      executar: async () => {
+        const { apagados } = await apagarImagensIdentidadeSemUso(db, env, momento);
+        return apagados ? `Identidade: ${apagados} imagens sem uso apagadas.` : null;
       },
     },
     {
