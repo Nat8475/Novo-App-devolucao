@@ -11,6 +11,7 @@ import { apagarAcessosVencidos } from './tarefas-retencao-acessos';
 import { apagarComprovantesVencidos } from './tarefas-retencao-comprovantes';
 import { apagarFotosVencidas } from './tarefas-retencao-fotos';
 import { apagarXmlsNaoLancados, apagarXmlsVencidos } from './tarefas-retencao-xmls';
+import { apagarTimbradosSemUso } from './tarefas-timbrado';
 import { buscarXmlsNotasManuais } from './tarefas-xml-notas-manuais';
 
 type Bindings = AppEnv['Bindings'];
@@ -104,6 +105,13 @@ export function tarefasDoMomento(env: Bindings, momento: number): Tarefa[] {
       executar: async () => {
         const { apagados } = await apagarLixeiraVencida(db, env, momento);
         return apagados ? `Lixeira: ${apagados} itens apagados de vez.` : null;
+      },
+    },
+    {
+      nome: 'papel timbrado sem uso',
+      executar: async () => {
+        const { apagados } = await apagarTimbradosSemUso(db, env, momento);
+        return apagados ? `Papel timbrado: ${apagados} imagens sem uso apagadas.` : null;
       },
     },
     {
