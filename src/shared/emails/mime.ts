@@ -126,7 +126,19 @@ export type CabecalhosMensagem = {
   messageId: string;
   /** Resposta na mesma conversa (partes 2 em diante). */
   emResposta?: string | null;
+  /** `Message-ID` do primeiro e-mail da conversa (sem ele, a própria mensagem abre a conversa). */
+  raiz?: string | null;
 };
+
+/**
+ * Referência comum a todos os e-mails de uma conversa, derivada do `Message-ID` do primeiro.
+ * O Gmail pode trocar o `Message-ID` que mandamos pelo dele; aí o `In-Reply-To` da resposta
+ * aponta para um e-mail que o destinatário nunca recebeu e a caixa dele não junta os dois.
+ * Como todos levam esta mesma referência em `References`, a conversa se junta de qualquer jeito.
+ */
+export function ancoraDaConversa(messageIdRaiz: string): string {
+  return messageIdRaiz.replace(/^<(.*)>$/, '<conversa.$1>');
+}
 
 /**
  * Começo da mensagem: cabeçalhos, texto puro e HTML (com as imagens embutidas por `cid:`).
@@ -146,9 +158,8 @@ export function inicioDaMensagem(
     ...(cabecalhos.copia.length ? [`Cc: ${cabecalhos.copia.join(', ')}`] : []),
     `Subject: ${codificarCabecalho(cabecalhos.assunto)}`,
     `Message-ID: ${cabecalhos.messageId}`,
-    ...(cabecalhos.emResposta
-      ? [`In-Reply-To: ${cabecalhos.emResposta}`, `References: ${cabecalhos.emResposta}`]
-      : []),
+    ...(cabecalhos.emResposta ? [`In-Reply-To: ${cabecalhos.emResposta}`] : []),
+    `References: ${[ancoraDaConversa(cabecalhos.raiz ?? cabecalhos.messageId), cabecalhos.emResposta].filter(Boolean).join(' ')}`,
     'MIME-Version: 1.0',
     `Content-Type: multipart/mixed; boundary="${separador}"`,
     '',

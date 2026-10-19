@@ -55,6 +55,7 @@ describe('MIME', () => {
         assunto: 'Re: NFD Avaria',
         messageId: '<1@rms>',
         emResposta: '<0@rms>',
+        raiz: '<0@rms>',
       },
       {
         texto: 'olá',
@@ -72,7 +73,7 @@ describe('MIME', () => {
       }) +
       fimDaMensagem('rms_sep');
     expect(mensagem).toContain('Cc: b@transben.com.br\r\n');
-    expect(mensagem).toContain('In-Reply-To: <0@rms>\r\nReferences: <0@rms>\r\n');
+    expect(mensagem).toContain('In-Reply-To: <0@rms>\r\nReferences: <conversa.0@rms> <0@rms>\r\n');
     expect(mensagem).toContain('Content-Type: multipart/mixed; boundary="rms_sep"');
     expect(mensagem).toContain('Content-ID: <logo>');
     expect(mensagem).toContain('Content-Disposition: attachment; filename="NFD 1.xml"');
