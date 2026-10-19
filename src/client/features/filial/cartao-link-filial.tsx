@@ -6,6 +6,7 @@ import { Button } from '@/client/components/ui/button';
 import { Confirmacao } from '@/client/components/ui/confirmacao';
 import { useSessao } from '@/client/features/acesso/usar-sessao';
 import { enderecoComprovante } from '@/client/features/transferencias/usar-transferencias';
+import { textoResultado, useEmailDaAcao } from '@/client/features/emails/email-da-transferencia';
 import {
   useCriarLinkFilial,
   useLinkFilial,
@@ -40,12 +41,19 @@ export function CartaoLinkFilial({
   const [confirmarRevogar, setConfirmarRevogar] = useState(false);
   const [recusando, setRecusando] = useState(false);
   const [motivo, setMotivo] = useState('');
+  const [resultadoEmail, setResultadoEmail] = useState<string | null>(null);
 
   if (!data) return null;
   const { link, aguardando } = data;
   const podeGerenciar = usuario?.permissoes.includes('gerenciarTransferencias') ?? false;
-  if (!data.ligado && !link && !aguardando) return null;
-  if (!aberta && !aguardando) return null;
+  // Depois de validar, a transferência fecha e o cartão some: fica só o resultado do e-mail.
+  if ((!data.ligado && !link && !aguardando) || (!aberta && !aguardando)) {
+    return resultadoEmail ? (
+      <p role="status" className="text-[0.88rem] text-ink2">
+        {resultadoEmail}
+      </p>
+    ) : null;
+  }
   const novo = criar.data;
   const erro = criar.error ?? revogar.error ?? validar.error ?? recusar.error;
 
@@ -141,13 +149,12 @@ export function CartaoLinkFilial({
               </div>
             ) : (
               <div className="mt-3 flex flex-wrap gap-2">
-                <Button
-                  disabled={validar.isPending}
-                  onClick={() => validar.mutate({ id: aguardando.id })}
-                >
-                  <Check aria-hidden />
-                  Validar entrega
-                </Button>
+                <BotaoValidar
+                  transferenciaId={transferenciaId}
+                  confirmacaoId={aguardando.id}
+                  validar={validar}
+                  aoTerminar={setResultadoEmail}
+                />
                 <Button variant="secondary" onClick={() => setRecusando(true)}>
                   Recusar
                 </Button>
@@ -212,6 +219,11 @@ export function CartaoLinkFilial({
           {erro.message}
         </p>
       )}
+      {resultadoEmail && (
+        <p role="status" className="mt-2 text-[0.88rem] text-ink2">
+          {resultadoEmail}
+        </p>
+      )}
 
       <Confirmacao
         aberto={confirmarRevogar}
@@ -231,5 +243,45 @@ export function CartaoLinkFilial({
         A filial deixa de conseguir confirmar a entrega por ele. Dá para gerar outro depois.
       </Confirmacao>
     </section>
+  );
+}
+
+/**
+ * "Validar entrega" no cartão: registra a entrega e manda o e-mail da entrega na conversa da
+ * transferência, com os comprovantes da filial (a configuração padrão do e-mail; para mudar
+ * destinatários ou texto, use "Registrar entrega").
+ */
+function BotaoValidar({
+  transferenciaId,
+  confirmacaoId,
+  validar,
+  aoTerminar,
+}: {
+  transferenciaId: number;
+  confirmacaoId: number;
+  validar: ReturnType<typeof useValidarConfirmacao>;
+  aoTerminar: (aviso: string | null) => void;
+}) {
+  const email = useEmailDaAcao(transferenciaId, 'entrega');
+  const [enviando, setEnviando] = useState(false);
+
+  async function validarEEnviar() {
+    setEnviando(true);
+    try {
+      await validar.mutateAsync({ id: confirmacaoId });
+      const r = await email.enviar();
+      aoTerminar(r ? textoResultado(r) : null);
+    } catch {
+      // O erro da validação aparece no cartão.
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <Button disabled={enviando || !email.estado} onClick={() => void validarEEnviar()}>
+      <Check aria-hidden />
+      {enviando ? 'Validando…' : 'Validar entrega'}
+    </Button>
   );
 }

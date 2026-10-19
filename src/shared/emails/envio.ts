@@ -178,6 +178,11 @@ export const criarEmailTransferenciaSchema = z.object({
     .max(20, 'Anexos demais: o e-mail passaria de 20 partes.'),
 });
 
+/** Nome do comprovante de entrega como anexo do e-mail (o mesmo pela Matriz e pela filial). */
+export function nomeAnexoComprovante(codigo: string, tipo: string, nome: string): string {
+  return `${codigo}-${tipo}-${nome}`.replace(/[\\/:*?"<>|]+/g, '_');
+}
+
 export type PedidoEmailTransferencia = z.input<typeof criarEmailTransferenciaSchema>;
 
 /** E-mail de venda: sai depois da baixa, sem anexos. */

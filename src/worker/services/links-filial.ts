@@ -105,7 +105,7 @@ export async function criarLinkFilial(
 
 // --- Página da filial (sem login) -----------------------------------------------------------
 
-async function linkDoToken(db: Db, token: string) {
+export async function linkDoToken(db: Db, token: string) {
   return db
     .select({
       id: linksFilial.id,
@@ -349,7 +349,7 @@ export async function confirmarPelaFilial(
     ip: string | null;
   },
   agora = Date.now(),
-): Promise<Resultado<{ situacao: SituacaoConfirmacao }>> {
+): Promise<Resultado<{ situacao: SituacaoConfirmacao; confirmacaoId: number }>> {
   const config = await lerConfiguracao(db, 'confirmacaoFilial');
   const filial = await filialDaTransferencia(db, pedido.transferenciaId);
   const autor = autorFilial(filial, pedido.ip);
@@ -408,7 +408,9 @@ export async function confirmarPelaFilial(
       : []),
   ]);
 
-  if (config.exigeValidacao) return { ok: true, situacao: 'aguardando' };
+  if (config.exigeValidacao) {
+    return { ok: true, situacao: 'aguardando', confirmacaoId: confirmacao.id };
+  }
 
   const entrega = await registrarEntrega(
     db,
@@ -436,7 +438,7 @@ export async function confirmarPelaFilial(
     .update(confirmacoesFilial)
     .set({ situacao: 'validada', validadoEm: momento })
     .where(eq(confirmacoesFilial.id, confirmacao.id));
-  return { ok: true, situacao: 'validada' };
+  return { ok: true, situacao: 'validada', confirmacaoId: confirmacao.id };
 }
 
 // --- Matriz (com login) ---------------------------------------------------------------------

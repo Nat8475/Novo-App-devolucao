@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { EventoEmailTransferencia } from '@/shared/emails/envio';
+import { nomeAnexoComprovante, type EventoEmailTransferencia } from '@/shared/emails/envio';
 import { dividirEmPartes, paraBase64 } from '@/shared/emails/mime';
 import { api, ErroApi, lerResposta } from '@/client/lib/api';
 import { enviarParte, prepararAnexos, type AnexoPronto } from './enviar-emails';
@@ -111,10 +111,7 @@ export async function enviarEmailTransferencia(
           anexo: {
             notaId: 0,
             tipo: 'comunicado',
-            nome: `${previa.transferencia.codigo}-${c.tipo}-${c.nome}`.replace(
-              /[\\/:*?"<>|]+/g,
-              '_',
-            ),
+            nome: nomeAnexoComprovante(previa.transferencia.codigo, c.tipo, c.nome),
             contentType: r.headers.get('content-type') ?? 'application/octet-stream',
             base64: paraBase64(bytes),
             tamanho: bytes.length,

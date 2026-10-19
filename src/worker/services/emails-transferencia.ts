@@ -3,6 +3,7 @@ import type { z } from 'zod';
 import type { Configuracao } from '@/shared/configuracoes';
 import {
   contarAnexos,
+  nomeAnexoComprovante,
   type AnexoTransferencia,
   type criarEmailTransferenciaSchema,
   type EventoEmailTransferencia,
@@ -16,6 +17,7 @@ import {
   type EventoTransferencia,
   type TransferenciaDoEmail,
 } from '@/shared/emails/modelo-transferencia';
+import { dividirEmPartes, tamanhoParteDeAnexo } from '@/shared/emails/mime';
 import { codigoTransferencia, formatarFrota, msParaDia } from '@/shared/transferencias';
 import type { Permissao } from '@/shared/permissoes';
 import type { Db } from '../db/cliente';
@@ -24,6 +26,7 @@ import {
   auditoria,
   comerciais,
   comprovantes,
+  confirmacoesFilial,
   emails,
   emailsFixos,
   filiais,
@@ -458,6 +461,20 @@ export async function criarEmailTransferencia(
       erro: 'Só quem fez esta ação na transferência envia o e-mail dela.',
     };
   }
+  return gravarEmailTransferencia(db, env, c, pedido, usuario, local, origem, fetcher);
+}
+
+/** Monta e grava o e-mail já autorizado (quem pede foi conferido por quem chama). */
+async function gravarEmailTransferencia(
+  db: Db,
+  env: EnvEmails,
+  c: Carregada,
+  pedido: z.output<typeof criarEmailTransferenciaSchema>,
+  usuario: Usuario,
+  local: boolean,
+  origem: string,
+  fetcher: typeof fetch,
+): Promise<ResultadoCriacaoTransferencia> {
   const [config, confirmacao, contas, conversa] = await Promise.all([
     lerConfiguracao(db, 'emailTransferencia'),
     lerConfiguracao(db, 'confirmacaoFilial'),
@@ -738,6 +755,164 @@ export async function enviarLembreteFilial(
   const r = await receberAnexos(db, env, criado.id, null, 0, autor, fetcher);
   if (!r.ok) return { ok: false, status: 409, erro: r.erro };
   return { ok: true, envio: r.envio };
+}
+
+/** Comprovantes da confirmação da filial, na ordem do envio, divididos nas partes do e-mail. */
+async function anexosDaConfirmacao(db: Db, confirmacaoId: number, codigo: string) {
+  const [lista, config] = await Promise.all([
+    db
+      .select({
+        id: comprovantes.id,
+        tipo: comprovantes.tipo,
+        nome: comprovantes.nome,
+        mime: comprovantes.mime,
+        tamanho: comprovantes.tamanho,
+      })
+      .from(comprovantes)
+      .where(eq(comprovantes.confirmacaoId, confirmacaoId))
+      .orderBy(asc(comprovantes.id))
+      .all(),
+    lerConfiguracao(db, 'emailNfd'),
+  ]);
+  const itens = lista.map((x, indice) => ({
+    ...x,
+    indice,
+    nome: nomeAnexoComprovante(codigo, x.tipo, x.nome),
+  }));
+  return dividirEmPartes(itens, config.limiteAnexosMb * 1024 * 1024);
+}
+
+export type EmailEntregaDaFilial = {
+  /** Uma por parte; `indice` = posição do arquivo no envio da filial (canhotos, depois comunicados). */
+  partes: {
+    id: number;
+    separador: string;
+    anexos: { indice: number; nome: string; tipo: string }[];
+  }[];
+};
+
+/**
+ * E-mail da entrega quando a filial confirma pelo link e a entrega é registrada direto (sem
+ * validação da Matriz; requisitos §9.3 e §9.4): resposta na conversa da transferência, em nome de
+ * quem a criou, para os mesmos destinatários, com os comprovantes que a filial enviou. Os anexos
+ * são montados no navegador da filial (requisitos §18.3) e chegam por `receberAnexosDaFilial`.
+ * null = não sai (sem conversa, ou o Admin deixou o e-mail da entrega desmarcado).
+ */
+export async function criarEmailEntregaDaFilial(
+  db: Db,
+  env: EnvEmails,
+  transferenciaId: number,
+  confirmacaoId: number,
+  local: boolean,
+  fetcher: typeof fetch = fetch,
+): Promise<EmailEntregaDaFilial | null> {
+  const previa = await prepararEmailTransferencia(
+    db,
+    env,
+    transferenciaId,
+    'entrega',
+    local,
+    false,
+  );
+  if (!previa.ok || !previa.conversa || previa.modoEnvio === 'opcional-desmarcado') return null;
+  const c = await carregar(db, transferenciaId);
+  if (!c) return null;
+  const autor = await db
+    .select({ id: usuarios.id, email: usuarios.email, nome: usuarios.nome })
+    .from(usuarios)
+    .where(eq(usuarios.id, c.tr.criadoPor))
+    .get();
+  if (!autor) return null;
+  const partes = await anexosDaConfirmacao(db, confirmacaoId, c.dados.codigo);
+  const criado = await gravarEmailTransferencia(
+    db,
+    env,
+    c,
+    {
+      transferenciaId,
+      evento: 'entrega',
+      para: previa.para,
+      copia: previa.copia,
+      assunto: '',
+      mensagem: '',
+      linkFilial: false,
+      agendadoPara: null,
+      partes: partes.map((p) => ({ anexos: p.map((x) => ({ comprovanteId: x.id })) })),
+    },
+    autor,
+    local,
+    '',
+    fetcher,
+  );
+  if (!criado.ok) return null;
+  const [unica] = criado.emails;
+  // Sem comprovantes: não há o que montar, sai daqui mesmo.
+  if (criado.emails.length === 1 && !partes[0].length) {
+    await receberAnexos(db, env, unica.id, null, 0, autor, fetcher);
+    return { partes: [] };
+  }
+  return {
+    partes: criado.emails.map((e, i) => ({
+      id: e.id,
+      separador: e.separador,
+      anexos: partes[i].map((x) => ({ indice: x.indice, nome: x.nome, tipo: x.mime })),
+    })),
+  };
+}
+
+/**
+ * Anexos do e-mail da entrega, montados na página da filial. O link tem de ser da transferência
+ * do e-mail, e o corpo tem de ter exatamente o tamanho dos comprovantes daquela parte (a filial
+ * só manda de volta o que ela mesma enviou).
+ */
+export async function receberAnexosDaFilial(
+  db: Db,
+  env: EnvEmails,
+  transferenciaId: number,
+  emailId: number,
+  corpo: ReadableStream<Uint8Array> | null,
+  tamanho: number,
+  fetcher: typeof fetch = fetch,
+): Promise<{ ok: true; envio: ResultadoEnvio } | Falha> {
+  const naoEncontrado = {
+    ok: false as const,
+    status: 404 as const,
+    erro: 'E-mail não encontrado.',
+  };
+  const email = await db.select().from(emails).where(eq(emails.id, emailId)).get();
+  if (!email || email.transferenciaId !== transferenciaId || email.tipo !== 'entrega') {
+    return naoEncontrado;
+  }
+  const confirmacao = await db
+    .select({ id: confirmacoesFilial.id })
+    .from(confirmacoesFilial)
+    .where(
+      and(
+        eq(confirmacoesFilial.transferenciaId, transferenciaId),
+        eq(confirmacoesFilial.situacao, 'validada'),
+      ),
+    )
+    .orderBy(desc(confirmacoesFilial.id))
+    .get();
+  const c = await carregar(db, transferenciaId);
+  if (!confirmacao || !c) return naoEncontrado;
+  const parte = (await anexosDaConfirmacao(db, confirmacao.id, c.dados.codigo))[email.parte - 1];
+  const esperado = (parte ?? []).reduce(
+    (soma, a) =>
+      soma + tamanhoParteDeAnexo(email.separador, { nome: a.nome, tipo: a.mime }, a.tamanho),
+    0,
+  );
+  if (!parte?.length || tamanho !== esperado) {
+    return { ok: false, status: 422, erro: 'Os anexos não conferem com as fotos enviadas.' };
+  }
+  const autor = await db
+    .select({ id: usuarios.id, email: usuarios.email, nome: usuarios.nome })
+    .from(usuarios)
+    .where(eq(usuarios.id, email.criadoPor))
+    .get();
+  if (!autor) return naoEncontrado;
+  const r = await receberAnexos(db, env, emailId, corpo, tamanho, autor, fetcher);
+  return r.ok ? r : { ok: false, status: r.status === 413 ? 422 : r.status, erro: r.erro };
 }
 
 /** E-mails da conversa da transferência, os mais antigos primeiro. */

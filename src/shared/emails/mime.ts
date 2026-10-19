@@ -110,6 +110,21 @@ export function parteDeAnexo(separador: string, anexo: Anexo): string {
   ].join(CRLF);
 }
 
+/**
+ * Tamanho exato (em bytes) de `parteDeAnexo` para um arquivo de `bytes` bytes, sem codificar:
+ * o Worker confere com ele os anexos montados fora do sistema (página da filial).
+ */
+export function tamanhoParteDeAnexo(
+  separador: string,
+  anexo: Omit<Anexo, 'base64'>,
+  bytes: number,
+): number {
+  const base64 = 4 * Math.ceil(bytes / 3);
+  const linhas = Math.ceil(base64 / 76);
+  const cabecalho = parteDeAnexo(separador, { ...anexo, base64: '' });
+  return new TextEncoder().encode(cabecalho).length + base64 + 2 * Math.max(linhas - 1, 0);
+}
+
 /** Fim da mensagem (fecha o separador principal). */
 export function fimDaMensagem(separador: string): string {
   return `--${separador}--${CRLF}`;

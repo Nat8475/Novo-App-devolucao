@@ -250,10 +250,12 @@ function PainelValidarFilial({
 }: {
   t: DetalheDaTransferencia;
   aguardando: Aguardando;
-  aoFechar: () => void;
+  aoFechar: (aviso?: string | null) => void;
 }) {
   const validar = useValidarConfirmacao();
   const recusar = useRecusarConfirmacao();
+  // Ao validar, a entrega é registrada e o e-mail da entrega responde na conversa.
+  const email = useEmailDaAcao(t.id, 'entrega');
   const [recusando, setRecusando] = useState(false);
   const [motivo, setMotivo] = useState('');
   const form = useForm<z.input<typeof entregaSchema>, unknown, z.output<typeof entregaSchema>>({
@@ -266,10 +268,13 @@ function PainelValidarFilial({
   });
   const erros = form.formState.errors;
   const enviar = form.handleSubmit(async (v) => {
+    if (email.problema) return;
     await validar.mutateAsync({ id: aguardando.id, ...v });
-    aoFechar();
+    const r = await email.enviar();
+    aoFechar(r ? textoResultado(r) : null);
   });
   const n = aguardando.comprovantes.length;
+  const valores = form.watch();
   const erro = validar.error ?? recusar.error;
 
   return (
@@ -347,6 +352,26 @@ function PainelValidarFilial({
             {...form.register('observacao')}
           />
         </Campo>
+        {!recusando && (
+          <>
+            <EmailDaAcao
+              email={email}
+              eventoProvisorio={{
+                tipo: 'entrega',
+                entregueEm: valores.entregueEm || aguardando.entregueEm,
+                recebedor: valores.recebedor ?? '',
+                confirmacao: `${t.filial?.nome ?? 'Filial'}, pelo link`,
+                observacao: valores.observacao ?? '',
+                anexos: {
+                  canhotos: aguardando.comprovantes.filter((c) => c.tipo === 'canhoto').length,
+                  comunicados: aguardando.comprovantes.filter((c) => c.tipo === 'comunicado')
+                    .length,
+                },
+              }}
+            />
+            {email.problema && <p className="text-[0.84rem] text-ink3">{email.problema}</p>}
+          </>
+        )}
         {recusando && (
           <Campo id="motivo-recusa-painel" rotulo="Motivo da recusa">
             <textarea

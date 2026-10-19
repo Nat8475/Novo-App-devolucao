@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { paraBase64, parteDeAnexo } from '@/shared/emails/mime';
 import type { DadosEntrega } from '@/shared/transferencias';
 import { api, lerResposta } from '@/client/lib/api';
 
@@ -21,7 +22,7 @@ export function useConfirmarEntregaFilial(token: string) {
     mutationFn: async (dados: DadosEntrega & { fotos: FotoFilial[] }) => {
       const canhoto = dados.fotos.filter((f) => f.tipo === 'canhoto').map((f) => f.arquivo);
       const comunicado = dados.fotos.filter((f) => f.tipo === 'comunicado').map((f) => f.arquivo);
-      return lerResposta(
+      const resposta = await lerResposta(
         await api.filial[':token'].confirmar.$post({
           param: { token },
           form: {
@@ -33,8 +34,51 @@ export function useConfirmarEntregaFilial(token: string) {
           },
         }),
       );
+      // Na mesma ordem do envio: o Worker devolve a posição de cada arquivo em cada parte.
+      if (resposta.email)
+        await enviarEmailEntrega(token, resposta.email, [...canhoto, ...comunicado]);
+      return resposta;
     },
   });
+}
+
+/**
+ * E-mail da entrega (resposta na conversa da transferência): os comprovantes são montados aqui,
+ * como nos outros e-mails (requisitos §18.3). Se falhar, a entrega continua registrada e a
+ * Matriz reenvia pelo histórico de e-mails.
+ */
+async function enviarEmailEntrega(
+  token: string,
+  email: {
+    partes: {
+      id: number;
+      separador: string;
+      anexos: { indice: number; nome: string; tipo: string }[];
+    }[];
+  },
+  arquivos: File[],
+) {
+  try {
+    for (const parte of email.partes) {
+      const pedacos = await Promise.all(
+        parte.anexos.map(async (a) =>
+          parteDeAnexo(parte.separador, {
+            nome: a.nome,
+            tipo: a.tipo,
+            base64: paraBase64(new Uint8Array(await arquivos[a.indice].arrayBuffer())),
+          }),
+        ),
+      );
+      const r = await fetch(`/api/filial/${token}/emails/${parte.id}/anexos`, {
+        method: 'PUT',
+        headers: { 'content-type': 'application/octet-stream' },
+        body: new Blob(pedacos),
+      });
+      if (!r.ok) return;
+    }
+  } catch {
+    // A entrega já foi registrada; o e-mail fica para a Matriz.
+  }
 }
 
 // --- Matriz: cartão "Link da filial" ---------------------------------------------------------

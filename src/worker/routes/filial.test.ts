@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { paraBase64, parteDeAnexo } from '@/shared/emails/mime';
 import { hojeEmBrasilia } from '@/shared/transferencias';
 import { criarDb } from '../db/cliente';
 import { confirmarPelaFilial } from '../services/links-filial';
@@ -271,6 +272,81 @@ describe('link da filial', () => {
       .bind(id)
       .first<{ status: string }>();
     expect(tr!.status).toBe('concluida');
+  });
+
+  it('sem validação, o e-mail da entrega sai na conversa com os comprovantes da filial', async () => {
+    const config = await get<Record<string, unknown>>('/api/configuracoes/confirmacaoFilial');
+    await enviar(
+      '/api/configuracoes/confirmacaoFilial',
+      { ...(config.corpo.valor as object), exigeValidacao: false },
+      'PUT',
+    );
+    const { id, token } = await prepararLink();
+    // O e-mail da transferência abre a conversa.
+    const original = await enviar('/api/emails/transferencia', {
+      transferenciaId: id,
+      evento: 'transferencia',
+      para: ['logistica@transben.com.br'],
+      copia: [],
+      partes: [{ anexos: [] }],
+    });
+    const [primeiro] = original.corpo.emails as { id: number }[];
+    await amb.requisitar(`/api/emails/${primeiro.id}/anexos`, {
+      method: 'PUT',
+      headers: { 'content-length': '0' },
+    });
+
+    const canhoto = foto('canhoto.jpg');
+    const r = await confirmar(token, { canhoto });
+    expect(r.corpo.situacao).toBe('validada');
+    const email = r.corpo.email as {
+      partes: {
+        id: number;
+        separador: string;
+        anexos: { indice: number; nome: string; tipo: string }[];
+      }[];
+    };
+    expect(email.partes).toHaveLength(1);
+    const [parte] = email.partes;
+    expect(parte.anexos).toEqual([
+      {
+        indice: 0,
+        nome: expect.stringMatching(/^TR-\d+-canhoto-canhoto\.jpg$/),
+        tipo: 'image/jpeg',
+      },
+    ]);
+
+    const anexos = (base64: string) =>
+      parteDeAnexo(parte.separador, { nome: parte.anexos[0].nome, tipo: 'image/jpeg', base64 });
+    const mandar = (corpo: string, tk = token) =>
+      amb.requisitar(`/api/filial/${tk}/emails/${parte.id}/anexos`, {
+        method: 'PUT',
+        body: corpo,
+        headers: { 'content-length': String(new TextEncoder().encode(corpo).length) },
+      });
+    // Outro arquivo (outro tamanho) não passa.
+    expect((await mandar(anexos(paraBase64(new Uint8Array(50))))).status).toBe(422);
+    // Link de outra transferência não manda.
+    expect((await mandar(anexos('x'), 'A'.repeat(43))).status).toBe(404);
+
+    const certo = await mandar(anexos(paraBase64(new Uint8Array(await canhoto.arrayBuffer()))));
+    expect(certo.status).toBe(200);
+    expect(await certo.json()).toEqual({ situacao: 'enviado' });
+
+    const linha = await amb.db
+      .prepare('select tipo, principal_id, assunto, situacao from emails where id = ?')
+      .bind(parte.id)
+      .first<{ tipo: string; principal_id: number; assunto: string; situacao: string }>();
+    expect(linha).toMatchObject({
+      tipo: 'entrega',
+      principal_id: primeiro.id,
+      situacao: 'enviado',
+    });
+    expect(linha!.assunto).toMatch(/Re: Transferência TR-/);
+    // Não manda de novo.
+    expect(
+      (await mandar(anexos(paraBase64(new Uint8Array(await canhoto.arrayBuffer()))))).status,
+    ).toBe(409);
   });
 
   it('cargos que validam: outro cargo não valida', async () => {
