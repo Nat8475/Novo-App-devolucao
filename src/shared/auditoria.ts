@@ -256,6 +256,7 @@ export const ROTULOS_CONFIGURACAO: Record<string, string> = {
  * do banco quando a API consegue achar o registro; senão, dos dados gravados ou do id.
  */
 export function rotuloRegistro(r: {
+  acao?: string;
   entidade: string | null;
   entidadeId: string | null;
   nome?: string | null;
@@ -263,7 +264,11 @@ export function rotuloRegistro(r: {
   depois?: unknown;
 }): string {
   const { entidade, entidadeId } = r;
-  if (!entidade) return entidadeId ?? '—';
+  if (!entidade) {
+    if (r.acao === 'acesso.negado') return 'Login';
+    if (r.acao?.startsWith('acesso.')) return 'Sessão';
+    return entidadeId ?? '—';
+  }
   if (entidade === 'configuracao' && entidadeId)
     return ROTULOS_CONFIGURACAO[entidadeId] ?? entidadeId;
   if (entidade === 'integracao' && entidadeId)

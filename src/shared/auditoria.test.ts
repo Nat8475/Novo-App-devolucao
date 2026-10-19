@@ -84,6 +84,9 @@ describe('registro e período', () => {
       'NFD 3.210.455',
     );
     expect(rotuloRegistro({ entidade: 'cargo', entidadeId: '3' })).toBe('Cargo #3');
+    expect(rotuloRegistro({ acao: 'acesso.entrada', entidade: null, entidadeId: null })).toBe(
+      'Sessão',
+    );
   });
 
   it('calcula o período no fuso de Brasília', () => {

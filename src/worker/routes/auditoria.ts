@@ -167,6 +167,7 @@ function paraTela(l: Linha, nomes: Map<string, string>) {
     entidade: l.entidade,
     entidadeId: l.entidadeId,
     registro: rotuloRegistro({
+      acao: l.acao,
       entidade: l.entidade,
       entidadeId: l.entidadeId,
       nome: nomes.get(`${l.entidade}:${l.entidadeId}`),
