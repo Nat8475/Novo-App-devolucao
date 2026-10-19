@@ -28,6 +28,18 @@ afterEach(async () => {
 });
 
 describe('Auditoria', () => {
+  it('a busca não procura no antes e depois (onde pode haver segredo)', async () => {
+    await amb.db
+      .prepare(
+        `insert into auditoria (ocorrido_em, acao, entidade, entidade_id, depois)
+         values (?, 'integracao.alterada', 'integracao', 'meuDanfe', '{"chave":"segredo-abc123"}')`,
+      )
+      .bind(Date.now())
+      .run();
+    const r = await req('/api/auditoria?periodo=tudo&busca=abc123');
+    expect(r.corpo.registros).toEqual([]);
+  });
+
   it('lista as alterações com nome da ação, registro e antes/depois', async () => {
     const cargo = await req('/api/cargos', 'POST', { nome: 'Operação', permissoes: ['consultar'] });
     await req(`/api/cargos/${cargo.corpo.id}`, 'PATCH', {

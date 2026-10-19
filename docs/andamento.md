@@ -72,6 +72,7 @@ Cada branch parte do commit `8f6442d` (estrutura comum) e só mexe nas suas áre
   - **Integrações › Armazenamento:** espaço usado no R2 com aviso a partir de 80% dos 10 GB (`routes/armazenamento.ts`, `cartao-armazenamento.tsx`).
   - **Backup diário do D1** (`.github/workflows/backup.yml`, `docs/deploy.md` seção 9): exporta, compacta e **criptografa** (LGPD) e guarda como artefato por 30 dias. **Falta configurar:** o segredo `BACKUP_SENHA` no GitHub (sem ele o backup falha de propósito). Também roda à mão (Actions › Backup do banco).
   - Teste `emails-fase-2` ganhou limite de 20 s: passava de 5 s neste ambiente (já passava antes da auditoria).
+  - Segurança: a busca não procura no "antes e depois" (evita adivinhar um segredo letra por letra).
   - **A conferir com o usuário:** os filtros são listas de seleção, não os botões com menu do protótipo.
 
 - **19/10/2026 · Nuvem** — **Bug da conversa dos e-mails, confirmação da filial com e-mail e o que faltava da Fase 2** (branch `claude/tarefas-pendentes-do400g`). Sem migração. `npm run check` e os testes de tela das áreas mexidas passando.

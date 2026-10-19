@@ -63,8 +63,8 @@ function condicoes(f: FiltrosAuditoria): SQL | undefined {
         contem(sql`${auditoria.acao}`),
         contem(sql`${auditoria.entidade}`),
         contem(sql`${auditoria.entidadeId}`),
-        contem(sql`${auditoria.antes}`),
-        contem(sql`${auditoria.depois}`),
+        // Nunca no "antes e depois": lá pode haver segredo, e a busca viraria um jeito de
+        // adivinhá-lo letra por letra, mesmo com a tela escondendo o valor.
         acoes.length ? inArray(auditoria.acao, acoes) : undefined,
       ),
     );
