@@ -1,6 +1,12 @@
 import { and, asc, eq } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
-import { alteracaoProdutoSchema, novoProdutoSchema } from '@/shared/produtos';
+import { gerarCsv } from '@/shared/csv';
+import {
+  alteracaoProdutoSchema,
+  filtrarProdutos,
+  filtrosCatalogoSchema,
+  novoProdutoSchema,
+} from '@/shared/produtos';
 import { registrarAuditoria } from '../db/auditoria';
 import { criarDb, type Db } from '../db/cliente';
 import {
@@ -15,6 +21,52 @@ import { gtinEmOutroProduto, nfdsPorCodigo } from '../services/produtos';
 import type { AppEnv } from '../tipos';
 import { lerId, validarJson } from '../validacao';
 
+/** Produtos (de um fornecedor ou de todos), com os GTINs, o último vínculo e as NFDs. */
+async function listarProdutos(db: Db, fornecedorId: number | null) {
+  const [lista, gtins] = await Promise.all([
+    db
+      .select({
+        id: produtos.id,
+        fornecedorId: produtos.fornecedorId,
+        codigo: produtos.codigo,
+        descricao: produtos.descricao,
+        pecasPorEmbalagem: produtos.pecasPorEmbalagem,
+        categoria: produtos.categoria,
+        atualizadoEm: produtos.atualizadoEm,
+      })
+      .from(produtos)
+      .where(fornecedorId ? eq(produtos.fornecedorId, fornecedorId) : undefined)
+      .orderBy(asc(produtos.codigo)),
+    db
+      .select({
+        produtoId: produtosGtins.produtoId,
+        gtin: produtosGtins.gtin,
+        criadoEm: produtosGtins.criadoEm,
+        criadoPor: usuarios.nome,
+      })
+      .from(produtosGtins)
+      .innerJoin(produtos, eq(produtos.id, produtosGtins.produtoId))
+      .leftJoin(usuarios, eq(usuarios.id, produtosGtins.criadoPor))
+      .where(fornecedorId ? eq(produtos.fornecedorId, fornecedorId) : undefined)
+      .orderBy(asc(produtosGtins.criadoEm), asc(produtosGtins.gtin)),
+  ]);
+  const nfds = await nfdsPorCodigo(db, [...new Set(lista.map((p) => p.fornecedorId))]);
+  return lista.map((p) => {
+    const doProduto = gtins.filter((g) => g.produtoId === p.id);
+    const ultimo = doProduto.at(-1);
+    return {
+      ...p,
+      atualizadoEm: p.atualizadoEm.getTime(),
+      gtins: doProduto.map((g) => g.gtin),
+      /** Último GTIN ligado: quem e quando (na conferência ou aqui). */
+      ultimoVinculo: ultimo
+        ? { em: ultimo.criadoEm.getTime(), por: ultimo.criadoPor ?? null }
+        : null,
+      nfds: nfds.get(`${p.fornecedorId}|${p.codigo}`) ?? 0,
+    };
+  });
+}
+
 /**
  * Catálogo de produtos (requisitos §6.6; rodada 4, apoio 1). Consulta com "Consultar" ou
  * "Catálogo de produtos"; cadastro e edição só com esta última.
@@ -23,58 +75,78 @@ export const rotasProdutos = new Hono<AppEnv>()
   .get('/', exigirPermissao('consultar', 'catalogoProdutos'), async (c) => {
     const db = criarDb(c.env.DB);
     const fornecedorId = lerId(c.req.query('fornecedorId') ?? '');
-    const [lista, gtins, todosFornecedores] = await Promise.all([
-      db
-        .select({
-          id: produtos.id,
-          fornecedorId: produtos.fornecedorId,
-          codigo: produtos.codigo,
-          descricao: produtos.descricao,
-          pecasPorEmbalagem: produtos.pecasPorEmbalagem,
-          categoria: produtos.categoria,
-          atualizadoEm: produtos.atualizadoEm,
-        })
-        .from(produtos)
-        .where(fornecedorId ? eq(produtos.fornecedorId, fornecedorId) : undefined)
-        .orderBy(asc(produtos.codigo)),
-      db
-        .select({
-          produtoId: produtosGtins.produtoId,
-          gtin: produtosGtins.gtin,
-          criadoEm: produtosGtins.criadoEm,
-          criadoPor: usuarios.nome,
-        })
-        .from(produtosGtins)
-        .innerJoin(produtos, eq(produtos.id, produtosGtins.produtoId))
-        .leftJoin(usuarios, eq(usuarios.id, produtosGtins.criadoPor))
-        .where(fornecedorId ? eq(produtos.fornecedorId, fornecedorId) : undefined)
-        .orderBy(asc(produtosGtins.criadoEm), asc(produtosGtins.gtin)),
+    const [lista, todosFornecedores] = await Promise.all([
+      listarProdutos(db, fornecedorId),
       db
         .select({ id: fornecedores.id, razaoSocial: fornecedores.razaoSocial })
         .from(fornecedores)
         .where(eq(fornecedores.ativo, true))
         .orderBy(asc(fornecedores.razaoSocial)),
     ]);
-    const nfds = await nfdsPorCodigo(db, [...new Set(lista.map((p) => p.fornecedorId))]);
-
-    return c.json({
-      fornecedores: todosFornecedores,
-      produtos: lista.map((p) => {
-        const doProduto = gtins.filter((g) => g.produtoId === p.id);
-        const ultimo = doProduto.at(-1);
-        return {
-          ...p,
-          atualizadoEm: p.atualizadoEm.getTime(),
-          gtins: doProduto.map((g) => g.gtin),
-          /** Último GTIN ligado: quem e quando (na conferência ou aqui). */
-          ultimoVinculo: ultimo
-            ? { em: ultimo.criadoEm.getTime(), por: ultimo.criadoPor ?? null }
-            : null,
-          nfds: nfds.get(`${p.fornecedorId}|${p.codigo}`) ?? 0,
-        };
-      }),
-    });
+    return c.json({ fornecedores: todosFornecedores, produtos: lista });
   })
+
+  /**
+   * Exportar (rodada 4, apoio 1): o catálogo com os filtros da tela, em CSV para o Excel.
+   * Exige "Exportar dados" e fica na auditoria (requisitos §19.4, "Rastro").
+   */
+  .get(
+    '/exportar',
+    exigirPermissao('exportar'),
+    exigirPermissao('consultar', 'catalogoProdutos'),
+    async (c) => {
+      const db = criarDb(c.env.DB);
+      const filtros = filtrosCatalogoSchema.parse(c.req.query());
+      const [lista, nomes] = await Promise.all([
+        listarProdutos(db, filtros.fornecedorId),
+        db
+          .select({ id: fornecedores.id, razaoSocial: fornecedores.razaoSocial })
+          .from(fornecedores),
+      ]);
+      const nome = new Map(nomes.map((f) => [f.id, f.razaoSocial]));
+      const escolhidos = filtrarProdutos(lista, filtros);
+      const csv = gerarCsv(
+        [
+          'Fornecedor',
+          'Código Havan',
+          'Descrição',
+          'Categoria',
+          'GTINs da caixa',
+          'Peças por caixa',
+          'NFDs',
+          'Último vínculo',
+        ],
+        escolhidos.map((p) => [
+          nome.get(p.fornecedorId) ?? '',
+          p.codigo,
+          p.descricao,
+          p.categoria,
+          p.gtins.join(' | '),
+          p.pecasPorEmbalagem,
+          p.nfds,
+          p.ultimoVinculo
+            ? `${p.ultimoVinculo.por ?? '—'} · ${new Date(p.ultimoVinculo.em).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}`
+            : '',
+        ]),
+      );
+      const quem = c.get('usuario')!;
+      await registrarAuditoria(db, {
+        usuarioId: quem.id,
+        usuarioEmail: quem.email,
+        usuarioNome: quem.nome,
+        acao: 'dados.exportou',
+        entidade: 'produtos',
+        entidadeId: null,
+        depois: { formato: 'csv', produtos: escolhidos.length, filtros },
+        ip: c.req.header('cf-connecting-ip') ?? null,
+      });
+      return c.body(csv, 200, {
+        'content-type': 'text/csv; charset=utf-8',
+        'content-disposition': `attachment; filename="catalogo-de-produtos-${new Date().toISOString().slice(0, 10)}.csv"`,
+        'cache-control': 'no-store',
+      });
+    },
+  )
 
   .post('/', exigirPermissao('catalogoProdutos'), validarJson(novoProdutoSchema), async (c) => {
     const dados = c.req.valid('json');

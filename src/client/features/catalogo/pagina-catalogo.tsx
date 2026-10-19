@@ -1,6 +1,11 @@
-import { Barcode, Pencil, Plus, ScanLine, Search } from 'lucide-react';
+import { Barcode, Download, Pencil, Plus, ScanLine, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { alteracaoProdutoSchema, novoProdutoSchema } from '@/shared/produtos';
+import {
+  alteracaoProdutoSchema,
+  filtrarProdutos,
+  novoProdutoSchema,
+  type FiltrosCatalogo,
+} from '@/shared/produtos';
 import { AvisoSomenteLeitura } from '@/client/components/aviso-somente-leitura';
 import { CarregandoTabela } from '@/client/components/carregando';
 import { EstadoVazio, SemResultado } from '@/client/components/estado-vazio';
@@ -25,10 +30,12 @@ const dataCurta = (ms: number) =>
 export function PaginaCatalogo() {
   const { data: usuario } = useSessao();
   const podeEditar = Boolean(usuario?.permissoes.includes('catalogoProdutos'));
+  const podeExportar = Boolean(usuario?.permissoes.includes('exportar'));
   const { data, isPending, error } = useProdutos();
   const [busca, setBusca] = useState('');
   const [fornecedorId, setFornecedorId] = useState('');
-  const [gtin, setGtin] = useState<'' | 'sem' | 'com'>('');
+  const [gtin, setGtin] = useState<FiltrosCatalogo['gtin']>('');
+  const [categoria, setCategoria] = useState('');
   const [editando, setEditando] = useState<ProdutoDaLista | 'novo' | null>(null);
 
   const todos = useMemo(() => data?.produtos ?? [], [data]);
@@ -38,20 +45,26 @@ export function PaginaCatalogo() {
   );
   const semGtin = todos.filter((p) => !p.gtins.length).length;
   const qtdFornecedores = new Set(todos.map((p) => p.fornecedorId)).size;
-  const filtrando = Boolean(busca.trim() || fornecedorId || gtin);
+  const filtrando = Boolean(busca.trim() || fornecedorId || gtin || categoria);
+  const categorias = useMemo(
+    () =>
+      [...new Set(todos.map((p) => p.categoria).filter(Boolean))].sort((a, b) =>
+        a.localeCompare(b, 'pt-BR'),
+      ),
+    [todos],
+  );
 
-  const visiveis = useMemo(() => {
-    const termo = busca.trim().toLowerCase();
-    return todos.filter(
-      (p) =>
-        (!termo ||
-          p.codigo.toLowerCase().includes(termo) ||
-          p.descricao.toLowerCase().includes(termo) ||
-          p.gtins.some((g) => g.includes(termo))) &&
-        (!fornecedorId || String(p.fornecedorId) === fornecedorId) &&
-        (!gtin || (gtin === 'sem' ? !p.gtins.length : p.gtins.length > 0)),
-    );
-  }, [todos, busca, fornecedorId, gtin]);
+  const filtros: FiltrosCatalogo = {
+    busca: busca.trim(),
+    fornecedorId: fornecedorId ? Number(fornecedorId) : null,
+    gtin,
+    categoria,
+  };
+  const visiveis = filtrarProdutos(todos, filtros);
+  // O arquivo sai com os mesmos filtros da tela.
+  const enderecoExportar = `/api/produtos/exportar?${new URLSearchParams(
+    Object.entries(filtros).flatMap(([k, v]) => (v ? [[k, String(v)]] : [])),
+  )}`;
 
   return (
     <section>
@@ -68,11 +81,20 @@ export function PaginaCatalogo() {
             </p>
           )}
         </div>
-        {podeEditar && (
-          <Button onClick={() => setEditando('novo')}>
-            <Plus aria-hidden /> Novo produto
-          </Button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {podeExportar && (
+            <Button variant="secondary" asChild>
+              <a href={enderecoExportar} download>
+                <Download aria-hidden /> Exportar
+              </a>
+            </Button>
+          )}
+          {podeEditar && (
+            <Button onClick={() => setEditando('novo')}>
+              <Plus aria-hidden /> Novo produto
+            </Button>
+          )}
+        </div>
       </div>
 
       {usuario && !podeEditar && <AvisoSomenteLeitura oQue="o catálogo" className="mt-4" />}
@@ -115,6 +137,21 @@ export function PaginaCatalogo() {
           <option value="sem">Sem GTIN</option>
           <option value="com">Com GTIN</option>
         </Selecao>
+        {categorias.length > 0 && (
+          <Selecao
+            aria-label="Filtrar por categoria"
+            value={categoria}
+            onChange={(e) => setCategoria(e.target.value)}
+            className="w-auto"
+          >
+            <option value="">Todas as categorias</option>
+            {categorias.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </Selecao>
+        )}
       </div>
 
       <Aviso className="mt-4">
@@ -156,9 +193,11 @@ export function PaginaCatalogo() {
                 <td className="px-(--cell-x) text-[0.9rem] font-semibold text-ink">{p.codigo}</td>
                 <td className="px-(--cell-x) text-[0.9rem] text-ink">
                   {p.descricao || '—'}
-                  {!fornecedorId && (
+                  {(!fornecedorId || p.categoria) && (
                     <span className="block text-[0.78rem] text-ink3">
-                      {nomeFornecedor.get(p.fornecedorId)}
+                      {[!fornecedorId && nomeFornecedor.get(p.fornecedorId), p.categoria]
+                        .filter(Boolean)
+                        .join(' · ')}
                     </span>
                   )}
                 </td>
@@ -224,6 +263,7 @@ export function PaginaCatalogo() {
                           setBusca('');
                           setFornecedorId('');
                           setGtin('');
+                          setCategoria('');
                         }}
                       >
                         A busca e os filtros escondem os {todos.length} produtos.
@@ -247,6 +287,7 @@ export function PaginaCatalogo() {
         <PainelProduto
           produto={editando === 'novo' ? null : editando}
           fornecedores={data.fornecedores}
+          categorias={categorias}
           fornecedorPadrao={fornecedorId}
           aoFechar={() => setEditando(null)}
         />
@@ -258,11 +299,14 @@ export function PaginaCatalogo() {
 function PainelProduto({
   produto,
   fornecedores,
+  categorias,
   fornecedorPadrao,
   aoFechar,
 }: {
   produto: ProdutoDaLista | null;
   fornecedores: { id: number; razaoSocial: string }[];
+  /** Categorias já usadas, como sugestão. */
+  categorias: string[];
   fornecedorPadrao: string;
   aoFechar: () => void;
 }) {
@@ -275,6 +319,7 @@ function PainelProduto({
   const [codigo, setCodigo] = useState(produto?.codigo ?? '');
   const [descricao, setDescricao] = useState(produto?.descricao ?? '');
   const [pecas, setPecas] = useState(produto?.pecasPorEmbalagem?.toString() ?? '');
+  const [categoria, setCategoria] = useState(produto?.categoria ?? '');
   const [gtins, setGtins] = useState(produto?.gtins.join('\n') ?? '');
   const [erro, setErro] = useState<string | null>(null);
 
@@ -282,7 +327,7 @@ function PainelProduto({
     e.preventDefault();
     const comum = {
       descricao,
-      categoria: produto?.categoria ?? '',
+      categoria,
       pecasPorEmbalagem: pecas.trim() ? Number(pecas) : null,
       gtins: gtins
         .split(/[\s,;]+/)
@@ -364,6 +409,23 @@ function PainelProduto({
             value={descricao}
             onChange={(e) => setDescricao(e.target.value)}
           />
+        </Campo>
+        <Campo
+          id="produto-categoria"
+          rotulo="Categoria"
+          dica="Como na etiqueta sorter (ex.: Utilidades domésticas)."
+        >
+          <Entrada
+            id="produto-categoria"
+            list="categorias-produto"
+            value={categoria}
+            onChange={(e) => setCategoria(e.target.value)}
+          />
+          <datalist id="categorias-produto">
+            {categorias.map((c) => (
+              <option key={c} value={c} />
+            ))}
+          </datalist>
         </Campo>
         <Campo
           id="produto-pecas"

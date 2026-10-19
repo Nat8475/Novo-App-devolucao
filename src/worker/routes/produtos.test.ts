@@ -87,4 +87,57 @@ describe('catálogo de produtos', () => {
     expect(outro.status).toBe(409);
     expect(outro.corpo.erro).toContain('1-1');
   });
+
+  it('exportar: CSV com os filtros da tela, só com "Exportar dados" e na auditoria', async () => {
+    await req('/api/produtos', 'POST', {
+      fornecedorId,
+      codigo: '445614-1',
+      descricao: 'Escorredor louças 50cm',
+      categoria: 'Utilidades domésticas',
+      pecasPorEmbalagem: 4,
+      gtins: ['17896459704596'],
+    });
+    await req('/api/produtos', 'POST', { fornecedorId, codigo: '445631-1', descricao: 'Suporte' });
+
+    const todos = await amb.requisitar('/api/produtos/exportar');
+    expect(todos.status).toBe(200);
+    expect(todos.headers.get('content-type')).toBe('text/csv; charset=utf-8');
+    expect(todos.headers.get('content-disposition')).toMatch(/catalogo-de-produtos-.+\.csv/);
+    const linhas = (await todos.text())
+      .replace(/^\uFEFF/, '')
+      .trim()
+      .split('\r\n');
+    expect(linhas[0]).toBe(
+      'Fornecedor;Código Havan;Descrição;Categoria;GTINs da caixa;Peças por caixa;NFDs;Último vínculo',
+    );
+    expect(linhas).toHaveLength(3);
+    expect(linhas[1]).toMatch(
+      /^Metalúrgica Serra Leste;445614-1;Escorredor louças 50cm;Utilidades domésticas;17896459704596;4;0;Admin · /,
+    );
+
+    const semGtin = await amb.requisitar('/api/produtos/exportar?gtin=sem&busca=suporte');
+    expect((await semGtin.text()).trim().split('\r\n')).toHaveLength(2);
+    const porCategoria = await amb.requisitar(
+      `/api/produtos/exportar?categoria=${encodeURIComponent('Utilidades domésticas')}`,
+    );
+    expect((await porCategoria.text()).trim().split('\r\n')).toHaveLength(2);
+
+    const exportou = await criarDb(amb.db)
+      .select({ depois: auditoria.depois })
+      .from(auditoria)
+      .where(eq(auditoria.acao, 'dados.exportou'));
+    expect(exportou).toHaveLength(3);
+    expect(exportou[0].depois).toMatchObject({ formato: 'csv', produtos: 2 });
+
+    // Quem consulta o catálogo mas não pode exportar.
+    const cargo = await req('/api/cargos', 'POST', { nome: 'Consulta', permissoes: ['consultar'] });
+    await req('/api/usuarios', 'POST', {
+      email: 'consulta@exemplo.com.br',
+      cargoId: cargo.corpo.id,
+    });
+    amb.cookies.clear();
+    await req('/api/auth/simulado', 'POST', { email: 'consulta@exemplo.com.br' });
+    expect((await amb.requisitar('/api/produtos')).status).toBe(200);
+    expect((await amb.requisitar('/api/produtos/exportar')).status).toBe(403);
+  });
 });
