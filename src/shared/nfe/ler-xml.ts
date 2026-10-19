@@ -2,7 +2,7 @@ import { XMLParser } from 'fast-xml-parser';
 import type { TipoNota } from '../alertas';
 import type { Configuracao } from '../configuracoes';
 import { normalizarChave, partesDaChave, validarChave } from './chave-acesso';
-import { normalizarTexto } from './padroes-classificacao';
+import { classificarNfd, normalizarTexto } from './padroes-classificacao';
 
 /** Que documento é o XML (requisitos §3.1). */
 export type DocumentoNota = 'nfd' | 'nf-venda' | 'desconhecido';
@@ -71,7 +71,7 @@ const parser = new XMLParser({
   isArray: (nome) => ['det', 'vol', 'NFref'].includes(nome),
 });
 
-export { normalizarTexto };
+export { classificarNfd, normalizarTexto };
 
 /**
  * Lê o XML da NF-e (com ou sem o `nfeProc` do Meu DANFE), extrai os dados e classifica
@@ -193,19 +193,6 @@ export function lerXmlNota(xml: string, regras: Configuracao<'classificacaoNotas
     valorTotal: numero(no(no(infNFe.total).ICMSTot).vNF),
     informacoesComplementares: infCpl,
   };
-}
-
-/** Tipo da NFD pelo texto das informações complementares (padrões do Admin). */
-export function classificarNfd(
-  infCpl: string,
-  regras: Pick<Configuracao<'classificacaoNotas'>, 'padroesFalta' | 'padroesAvaria'>,
-): TipoNota | null {
-  const textoNormal = normalizarTexto(infCpl);
-  const casa = (padroes: string[]) => padroes.some((p) => textoNormal.includes(normalizarTexto(p)));
-  const falta = casa(regras.padroesFalta);
-  const avaria = casa(regras.padroesAvaria);
-  if (falta === avaria) return null; // nenhum ou os dois: o usuário decide
-  return falta ? 'falta' : 'avaria';
 }
 
 /** "… do fornecedor: NOME (90000001) …" ou "Ent: 90000001". */

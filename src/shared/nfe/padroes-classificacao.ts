@@ -1,3 +1,5 @@
+import type { TipoNota } from '../alertas';
+
 /**
  * Padrões de texto que classificam a NFD em falta ou avaria (requisitos §3.1 e §17, "Listas
  * editáveis"). Procurados nas informações complementares, sem diferenciar maiúsculas e acentos.
@@ -32,4 +34,17 @@ export function repetidoNosPadroes(falta: string[], avaria: string[]): string | 
     }
   }
   return null;
+}
+
+/** Tipo da NFD pelo texto das informações complementares (padrões do Admin). */
+export function classificarNfd(
+  infCpl: string,
+  regras: { padroesFalta: string[]; padroesAvaria: string[] },
+): TipoNota | null {
+  const textoNormal = normalizarTexto(infCpl);
+  const casa = (padroes: string[]) => padroes.some((p) => textoNormal.includes(normalizarTexto(p)));
+  const falta = casa(regras.padroesFalta);
+  const avaria = casa(regras.padroesAvaria);
+  if (falta === avaria) return null; // nenhum ou os dois: o usuário decide
+  return falta ? 'falta' : 'avaria';
 }

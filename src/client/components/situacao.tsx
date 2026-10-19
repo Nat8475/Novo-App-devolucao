@@ -15,7 +15,7 @@ const TONS = {
 
 export type TomSituacao = keyof typeof TONS;
 
-const TOM_STATUS: Record<StatusNota, TomSituacao> = {
+export const TOM_STATUS_NOTA: Record<StatusNota, TomSituacao> = {
   pendente: 'pendente',
   'em-transferencia': 'transf',
   devolvido: 'ok',
@@ -43,7 +43,7 @@ export function Situacao({ tom, children }: { tom: TomSituacao; children: ReactN
  */
 export function SituacaoNota({ status }: { status: StatusNota }) {
   const nomes = useNomesStatus();
-  return <Situacao tom={TOM_STATUS[status]}>{nomes[status]}</Situacao>;
+  return <Situacao tom={TOM_STATUS_NOTA[status]}>{nomes[status]}</Situacao>;
 }
 
 const COR_TIPO: Record<TipoNota, string> = {
