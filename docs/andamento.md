@@ -6,15 +6,17 @@
 
 ## Em andamento
 
-Rodada de subagentes da nuvem (19/10), cada um na sua cópia do repositório, juntados pela sessão principal na branch `claude/tarefas-pendentes-do400g`. Cada agente só mexe nas áreas listadas.
+Nenhuma tarefa rodando agora. A rodada de subagentes da nuvem (19/10) foi **parada pelo usuário** antes de terminar; o trabalho de cada agente foi guardado como **rascunho** numa branch própria no GitHub, **sem juntar** na `claude/tarefas-pendentes-do400g` nem na `Main`. Os agentes não rodaram o `npm run check`. Quem retomar uma delas: traga a branch, rode `npm run check` e os testes de tela, termine o que falta e só então junte.
 
-| Tarefa | Onde | Branch do agente | Áreas que ocupa | Desde |
-|---|---|---|---|---|
-| Admin Geral: aviso geral e manutenção, identidade e formato de dados, organização do menu | Nuvem | `agente/admin-geral` | `painel-admin/pagina-aviso-geral`, `pagina-identidade-e-padroes` (menos `secao-padroes-usuarios`), `pagina-organizacao-do-menu`, `shell/faixa-aviso-geral`, `shell/itens-visiveis`, `shared/aviso-geral`, `identidade`, `organizacao-menu`, `worker/routes/sistema`, tela de entrar | 19/10 |
-| Preferências de cada usuário (§16) e padrões/travas do Admin | Nuvem | `agente/preferencias` | `shared/preferencias`, `padroes-usuarios`, `features/perfil`, `painel-admin/secao-padroes-usuarios`, menus e barras do shell, `app-shell`, `atalhos-globais`, detalhe e lista de notas (modo de abrir, prévia), `routes/perfil` | 19/10 |
-| Auditoria, armazenamento em Integrações e backup | Nuvem | `agente/auditoria` | `painel-admin/pagina-auditoria`, `routes/auditoria`, `pagina-integracoes` (cartão de armazenamento), `.github/workflows/backup.yml`, `docs/deploy.md` | 19/10 |
-| Listas editáveis: nomes e cores dos status | Nuvem | `agente/status` | `shared/status-config`, `pagina-listas-editaveis`, `components/situacao`, onde os nomes dos status aparecem | 19/10 |
-| Base da Fase 3: tabelas e migração (única que mexe no banco) | Nuvem | `agente/base-fase-3` | `db/schema.ts`, `migrations/`, `wrangler.jsonc`, `worker-configuration.d.ts`, `docs/fase-3-contratos.md` | 19/10 |
+| Branch (rascunho) | O que tem | Situação | Áreas que ocupa |
+|---|---|---|---|
+| `agente/base-fase-3` | Tabelas da Fase 3 e migração, binding do Browser Rendering nos dois ambientes, `docs/fase-3-contratos.md` | Parece completa (3 commits); conferir a migração antes de juntar. **Única que mexe no banco** | `db/schema.ts`, `migrations/`, `wrangler.jsonc`, `worker-configuration.d.ts` |
+| `agente/auditoria` | API e tela da Auditoria (filtros, antes e depois, exportação CSV), cartão de armazenamento em Integrações, backup diário do D1 pelo GitHub Actions | Parece completa (5 commits) | `pagina-auditoria`, `routes/auditoria`, `pagina-integracoes`, `.github/workflows/backup.yml`, `docs/deploy.md` |
+| `agente/status` | Nomes e cores dos status com verificação de contraste, aplicados nas telas e no e-mail de reabertura; validação dos padrões de texto de classificação | Último commit é rascunho (teste de tela pela metade) | `shared/status-config`, `pagina-listas-editaveis`, `components/situacao`, `shared/nfe/` |
+| `agente/admin-geral` | API do aviso geral, manutenção, identidade e organização do menu; formato de peso e data | Telas pela metade (último commit é rascunho) | `pagina-aviso-geral`, `pagina-identidade-e-padroes`, `pagina-organizacao-do-menu`, `shell/faixa-aviso-geral`, `shell/itens-visiveis`, `features/sistema/`, `routes/sistema`, tela de entrar |
+| `agente/preferencias` | API das preferências do §16, padrões e travas do Admin; aparência, modos do menu, atalhos globais e tela inicial | Meu perfil pela metade (último commit é rascunho) | `shared/preferencias`, `padroes-usuarios`, `features/perfil`, menus e barras do shell, `atalhos-globais`, `routes/perfil` |
+
+Cada branch parte do commit `8f6442d` (estrutura comum) e só mexe nas suas áreas; dá para juntar uma por uma.
 
 ## O que falta (comparação com os requisitos e os protótipos, 19/10)
 
