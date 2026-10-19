@@ -4,6 +4,7 @@ import { CarregandoFormulario } from '@/client/components/carregando';
 import { Button } from '@/client/components/ui/button';
 import { Campo, Entrada, Selecao } from '@/client/components/ui/campo';
 import { useConfiguracao, useSalvarConfiguracao } from './usar-admin';
+import { SecaoIdentidade } from './secao-identidade';
 import { SecaoPadroesUsuarios } from './secao-padroes-usuarios';
 
 type ConfigSessao = Configuracao<'sessao'>;
@@ -12,8 +13,8 @@ type ConfigSessao = Configuracao<'sessao'>;
 const PRAZOS_MANTER = [7, 15, 30, 60, 90];
 
 /**
- * Identidade e padrões (rodada 3c, Painel Admin › Geral). Por enquanto só a sessão
- * (requisitos §5.1 e §17); identidade, padrões dos usuários e formato de dados entram depois.
+ * Identidade e padrões (rodada 3c, Painel Admin › Geral): identidade e formato de dados
+ * (`secao-identidade.tsx`), sessão (requisitos §5.1 e §17) e padrões dos usuários novos.
  */
 export function PaginaIdentidadeEPadroes() {
   return (
@@ -22,6 +23,7 @@ export function PaginaIdentidadeEPadroes() {
       <p className="mt-1 text-[0.92rem] text-ink2">
         Como o sistema se apresenta e o que cada usuário novo recebe.
       </p>
+      <SecaoIdentidade />
       <SecaoSessao />
     </section>
   );

@@ -53,6 +53,7 @@ function dadosPublicos(identidade: Identidade, avisoGeral: AvisoGeral, agora: nu
     avisoLogin: aviso(avisoGeral, 'login', agora),
     manutencao: {
       situacao: situacaoManutencao(manutencao, agora),
+      agendada: manutencao.agendada,
       inicio: manutencao.inicio,
       fim: manutencao.fim,
     },
