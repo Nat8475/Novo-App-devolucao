@@ -74,11 +74,15 @@ test('visual dos documentos: PDF de teste do comunicado e prévia das etiquetas'
   await entrar(page);
   // A impressão do navegador não abre nos testes: conta as chamadas e simula o fim dela.
   await page.addInitScript(() => {
-    const janela = window as unknown as { impressoes: number };
+    const janela = globalThis as unknown as {
+      impressoes: number;
+      print: () => void;
+      dispatchEvent: (evento: Event) => void;
+    };
     janela.impressoes = 0;
-    window.print = () => {
+    janela.print = () => {
       janela.impressoes++;
-      setTimeout(() => window.dispatchEvent(new Event('afterprint')), 50);
+      setTimeout(() => janela.dispatchEvent(new Event('afterprint')), 50);
     };
   });
   await page.goto('/painel-admin/documentos');
@@ -90,7 +94,7 @@ test('visual dos documentos: PDF de teste do comunicado e prévia das etiquetas'
   await page.getByRole('button', { name: 'Desfazer' }).click();
 
   const impressoes = () =>
-    page.evaluate(() => (window as unknown as { impressoes: number }).impressoes);
+    page.evaluate(() => (globalThis as unknown as { impressoes: number }).impressoes);
   await page.getByRole('button', { name: 'Gerar PDF de teste' }).click();
   await expect.poll(impressoes).toBe(1);
   await expect(page.locator('.doc-impressao-teste')).toHaveCount(0);

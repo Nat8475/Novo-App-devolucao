@@ -3,7 +3,13 @@ import { Dialog } from 'radix-ui';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { chaveDoCodigo } from '@/shared/nfe/chave-acesso';
 import { Button } from '@/client/components/ui/button';
-import { abrirCamera, fecharCamera, lerCodigos, mensagemErroCamera } from './ler-codigo';
+import {
+  abrirCamera,
+  FORMATOS_DANFE,
+  fecharCamera,
+  lerCodigos,
+  mensagemErroCamera,
+} from './ler-codigo';
 
 /**
  * Leitura do código de barras do DANFE pela câmera (rodada 7, "Buscar pela câmera"; rodada 8,
@@ -66,13 +72,17 @@ function Visor({
       try {
         fluxo = await abrirCamera(video.current!);
         if (!ativo) return fecharCamera(fluxo);
-        parar = await lerCodigos(video.current!, (texto) => {
-          const chave = chaveDoCodigo(texto);
-          if (!chave || pausado.current) return;
-          pausado.current = true;
-          navigator.vibrate?.(80);
-          aoLerRef.current(chave);
-        });
+        parar = await lerCodigos(
+          video.current!,
+          (texto) => {
+            const chave = chaveDoCodigo(texto);
+            if (!chave || pausado.current) return;
+            pausado.current = true;
+            navigator.vibrate?.(80);
+            aoLerRef.current(chave);
+          },
+          { formatos: FORMATOS_DANFE, insistir: true },
+        );
         if (ativo) setEstado({ tipo: 'lendo' });
         else parar();
       } catch (erro) {
