@@ -1,35 +1,187 @@
 import { z } from 'zod';
+import { combinacaoValida, IDS_ATALHOS, type IdAtalho } from './atalhos';
+import { COR_HEX } from './cor-destaque';
+
+/** Telas que podem abrir ao entrar (requisitos §16.1, "Tela inicial"). */
+export const TELAS_INICIAIS = {
+  notas: { rotulo: 'Notas', caminho: '/notas' },
+  lancamento: { rotulo: 'Lançamento', caminho: '/lancamento' },
+  transferencias: { rotulo: 'Transferências', caminho: '/transferencias' },
+  conferencia: { rotulo: 'Conferência', caminho: '/conferencia' },
+  dashboard: { rotulo: 'Dashboard', caminho: '/dashboard' },
+} as const;
+
+export type TelaInicial = keyof typeof TELAS_INICIAIS;
+
+/** Onde aparecem os avisos rápidos na tela (requisitos §16.2, "Avisos na tela"). */
+export const POSICOES_AVISOS = {
+  'baixo-direita': 'Embaixo, à direita',
+  'baixo-centro': 'Embaixo, no meio',
+  'topo-direita': 'No alto, à direita',
+  'topo-centro': 'No alto, no meio',
+} as const;
+
+/** Formato padrão ao exportar (requisitos §16.2, "Exportação padrão"). */
+export const FORMATOS_EXPORTACAO = {
+  csv: 'Planilha (CSV para o Excel)',
+  pdf: 'PDF',
+} as const;
+
+const atalhosSchema = z
+  .partialRecord(
+    z.enum(IDS_ATALHOS),
+    z.string().max(30).refine(combinacaoValida, 'Combinação de teclas inválida.'),
+  )
+  .transform((v) => v as Partial<Record<IdAtalho, string>>);
 
 /**
- * Preferências de cada usuário (requisitos §16), guardadas na conta.
- * Por enquanto a posição do menu, a visão da lista de notas e a leitura de código; as demais
- * entram com a tela completa de preferências.
+ * Campos das preferências de cada usuário (requisitos §16), guardadas na conta. Sem padrão aqui:
+ * o padrão do sistema fica em `PREFERENCIAS_PADRAO` e o do Admin em `padroesUsuarios`.
  */
-export const preferenciasSchema = z.object({
-  /** Menu lateral ou no topo (padrão: lateral). */
-  posicaoMenu: z.enum(['lateral', 'topo']).default('lateral'),
+const campos = {
+  /** Menu lateral ou no topo (§16.1). */
+  posicaoMenu: z.enum(['lateral', 'topo']),
+  /** Expandido (ícone e nome), recolhido (só ícones) ou oculto (abre ao encostar na borda). */
+  modoMenu: z.enum(['expandido', 'recolhido', 'oculto']),
+  /** Claro, escuro ou automático (segue o computador). */
+  tema: z.enum(['claro', 'escuro', 'automatico']),
+  /** Alto contraste: bordas e textos mais fortes (vale sobre o tema). */
+  altoContraste: z.boolean(),
+  /** Cor de destaque (`#rrggbb`) ou `sistema` (a do tema). O contraste é ajustado na tela. */
+  corDestaque: z.union([z.literal('sistema'), z.string().regex(COR_HEX)]),
+  densidade: z.enum(['confortavel', 'compacta']),
+  fonte: z.enum(['pequena', 'normal', 'grande']),
+  animacoes: z.enum(['ligadas', 'reduzidas']),
+  /** Tela que abre ao entrar (sem permissão para ela, abre as Notas). */
+  telaInicial: z.enum(Object.keys(TELAS_INICIAIS) as [TelaInicial, ...TelaInicial[]]),
+  /** Onde o detalhe da nota abre ao clicar numa nota da lista (§16.2). */
+  detalheNota: z.enum(['painel', 'janela', 'pagina']),
+  /** Resumo da NFD ao passar o mouse no número (§16.2). */
+  previaNota: z.boolean(),
   /** Lista de notas em tabela ou em quadro por status (rodada 3a). */
-  visaoNotas: z.enum(['tabela', 'quadro']).default('tabela'),
+  visaoNotas: z.enum(['tabela', 'quadro']),
   /** Bipe na leitura de código: um para leitura certa, outro para errada (§16.2). */
-  leituraSom: z.boolean().default(true),
+  leituraSom: z.boolean(),
   /** Vibração na leitura de código (celular e coletor). */
-  leituraVibracao: z.boolean().default(true),
+  leituraVibracao: z.boolean(),
   /** Depois de ler um código, já fica pronto para o próximo (a câmera continua aberta). */
-  leituraContinua: z.boolean().default(true),
-});
+  leituraContinua: z.boolean(),
+  /** Avisos na tela: posição e quantos segundos ficam à mostra (§16.2). */
+  avisosPosicao: z.enum(
+    Object.keys(POSICOES_AVISOS) as [
+      keyof typeof POSICOES_AVISOS,
+      ...(keyof typeof POSICOES_AVISOS)[],
+    ],
+  ),
+  avisosSegundos: z.number().int().min(2).max(30),
+  /** Formato padrão da exportação (as colunas entram com os relatórios, §12). */
+  exportacaoFormato: z.enum(
+    Object.keys(FORMATOS_EXPORTACAO) as [
+      keyof typeof FORMATOS_EXPORTACAO,
+      ...(keyof typeof FORMATOS_EXPORTACAO)[],
+    ],
+  ),
+  /** Atalhos trocados pela pessoa (só os diferentes do padrão; §16.3). */
+  atalhos: atalhosSchema,
+};
+
+export const preferenciasSchema = z.object(campos);
 
 export type Preferencias = z.infer<typeof preferenciasSchema>;
+export type ChavePreferencia = keyof Preferencias;
 
-/** Alteração parcial enviada pela tela de preferências. */
-export const alteracaoPreferenciasSchema = preferenciasSchema.partial();
+export const CHAVES_PREFERENCIAS = Object.keys(campos) as ChavePreferencia[];
 
-/** Preferências gravadas com os padrões preenchidos; valor inválido volta ao padrão. */
-export function resolverPreferencias(gravado: unknown): Preferencias {
-  const base = typeof gravado === 'object' && gravado !== null ? gravado : {};
+/** Padrão do sistema (vale quando nem a pessoa nem o Admin escolheram). */
+export const PREFERENCIAS_PADRAO: Preferencias = {
+  posicaoMenu: 'lateral',
+  modoMenu: 'expandido',
+  tema: 'claro',
+  altoContraste: false,
+  corDestaque: 'sistema',
+  densidade: 'confortavel',
+  fonte: 'normal',
+  animacoes: 'ligadas',
+  telaInicial: 'notas',
+  detalheNota: 'painel',
+  previaNota: true,
+  visaoNotas: 'tabela',
+  leituraSom: true,
+  leituraVibracao: true,
+  leituraContinua: true,
+  avisosPosicao: 'baixo-direita',
+  avisosSegundos: 5,
+  exportacaoFormato: 'csv',
+  atalhos: {},
+};
+
+/**
+ * Alteração enviada pela tela: só as opções que mudaram. `null` volta a opção ao padrão
+ * (do Admin ou do sistema).
+ */
+export const alteracaoPreferenciasSchema = z.object(
+  Object.fromEntries(
+    Object.entries(campos).map(([chave, schema]) => [chave, schema.nullable().optional()]),
+  ) as { [K in ChavePreferencia]: z.ZodOptional<z.ZodNullable<(typeof campos)[K]>> },
+);
+
+export type AlteracaoPreferencias = z.infer<typeof alteracaoPreferenciasSchema>;
+
+/** Padrões do Admin e travas (ver `padroes-usuarios.ts`), no formato que o resolvedor usa. */
+export type PadroesPreferencias = {
+  valores: Partial<Record<ChavePreferencia, unknown>>;
+  travadas: readonly ChavePreferencia[];
+};
+
+/** Lê um valor gravado: válido, o próprio; senão, `undefined`. */
+function valorValido<K extends ChavePreferencia>(chave: K, valor: unknown) {
+  if (valor === undefined) return undefined;
+  const lido = campos[chave].safeParse(valor);
+  return lido.success ? (lido.data as Preferencias[K]) : undefined;
+}
+
+/**
+ * Preferências que valem para a pessoa:
+ * - opção travada pelo Admin: o valor do Admin (ou o do sistema, se o Admin não escolheu);
+ * - senão, o que a pessoa escolheu; depois, o padrão do Admin; por fim, o do sistema.
+ * Valor gravado inválido (ex.: de uma versão antiga) é ignorado sem perder os outros.
+ */
+export function resolverPreferencias(
+  gravado: unknown,
+  padroes?: PadroesPreferencias,
+): Preferencias {
+  const base = (typeof gravado === 'object' && gravado !== null ? gravado : {}) as Record<
+    string,
+    unknown
+  >;
   const resultado: Record<string, unknown> = {};
-  for (const [chave, schema] of Object.entries(preferenciasSchema.shape)) {
-    const valor = schema.safeParse((base as Record<string, unknown>)[chave]);
-    resultado[chave] = valor.success ? valor.data : schema.parse(undefined);
+  for (const chave of CHAVES_PREFERENCIAS) {
+    const doAdmin = valorValido(chave, padroes?.valores[chave]);
+    const daPessoa = valorValido(chave, base[chave]);
+    const travada = padroes?.travadas.includes(chave);
+    resultado[chave] = travada
+      ? (doAdmin ?? PREFERENCIAS_PADRAO[chave])
+      : (daPessoa ?? doAdmin ?? PREFERENCIAS_PADRAO[chave]);
   }
   return resultado as Preferencias;
+}
+
+/**
+ * Junta a alteração ao que estava gravado: guarda só o que a pessoa escolheu (o resto continua
+ * seguindo o padrão do Admin) e tira as opções que voltaram ao padrão (`null`).
+ */
+export function juntarPreferencias(
+  gravado: unknown,
+  alteracao: AlteracaoPreferencias,
+): Partial<Preferencias> {
+  const base = (typeof gravado === 'object' && gravado !== null ? gravado : {}) as Record<
+    string,
+    unknown
+  >;
+  const resultado: Record<string, unknown> = {};
+  for (const chave of CHAVES_PREFERENCIAS) {
+    const valor = chave in alteracao ? alteracao[chave] : valorValido(chave, base[chave]);
+    if (valor !== undefined && valor !== null) resultado[chave] = valor;
+  }
+  return resultado as Partial<Preferencias>;
 }

@@ -1,7 +1,11 @@
 import { and, eq, lt } from 'drizzle-orm';
 import type { Configuracao } from '@/shared/configuracoes';
 import { TODAS_PERMISSOES, type Permissao } from '@/shared/permissoes';
-import { resolverPreferencias, type Preferencias } from '@/shared/preferencias';
+import {
+  resolverPreferencias,
+  type PadroesPreferencias,
+  type Preferencias,
+} from '@/shared/preferencias';
 import type { Db } from '../db/cliente';
 import { cargos, sessoes, usuarios } from '../db/schema';
 import { gerarToken, hashToken } from './token';
@@ -72,6 +76,8 @@ export async function validarSessao(
   token: string,
   config: ConfigSessao,
   agora = Date.now(),
+  /** Padrões e travas do Admin (requisitos §16): valem no que a pessoa não escolheu. */
+  padroes?: PadroesPreferencias,
 ): Promise<UsuarioLogado | null> {
   const tokenHash = await hashToken(token);
   const linha = await db
@@ -128,7 +134,7 @@ export async function validarSessao(
     permissoes: cargo.protegido
       ? TODAS_PERMISSOES
       : TODAS_PERMISSOES.filter((p) => cargo.permissoes.includes(p)),
-    preferencias: resolverPreferencias(usuario.preferencias),
+    preferencias: resolverPreferencias(usuario.preferencias, padroes),
     temAssinatura: usuario.assinaturaArquivo != null,
   };
 }
