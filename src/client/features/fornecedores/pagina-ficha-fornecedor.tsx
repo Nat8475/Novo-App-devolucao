@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { formatarData } from '@/shared/formatacao';
 import { AvisoSomenteLeitura } from '@/client/components/aviso-somente-leitura';
 import { ChevronRight, Lock } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -534,7 +535,7 @@ function Ficha({ dados }: { dados: FichaFornecedor }) {
               {f.origem === 'nfd'
                 ? `Criado automaticamente${f.criadoPorNfd ? ` pela NFD ${f.criadoPorNfd}` : ''}`
                 : 'Cadastrado manualmente'}{' '}
-              em {new Date(f.criadoEm).toLocaleDateString('pt-BR')}.
+              em {formatarData(f.criadoEm)}.
             </p>
           </Cartao>
 

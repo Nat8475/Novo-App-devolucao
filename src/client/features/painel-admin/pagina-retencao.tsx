@@ -3,7 +3,7 @@ import { Camera } from 'lucide-react';
 import { useState } from 'react';
 import { linhasDoCarimbo } from '@/shared/arquivos';
 import { configuracoesSchema, type Configuracao } from '@/shared/configuracoes';
-import { formatarTamanho } from '@/shared/formatacao';
+import { formatarData, formatarTamanho } from '@/shared/formatacao';
 import {
   HORA_DA_LIMPEZA_BRASILIA,
   UNIDADES_PRAZO,
@@ -308,7 +308,7 @@ function PreviaLimpeza() {
   const proxima = new Date(data.proximaLimpeza);
   const hoje = proxima.toDateString() === new Date().toDateString();
   const quando = `${hoje ? 'hoje' : 'amanhã'} às ${String(HORA_DA_LIMPEZA_BRASILIA).padStart(2, '0')}:00`;
-  const ate = new Date(data.saidasAte).toLocaleDateString('pt-BR');
+  const ate = formatarData(data.saidasAte);
   return (
     <Aviso>
       Próxima limpeza: <b>{quando}</b>.{' '}
@@ -326,7 +326,7 @@ function PreviaLimpeza() {
       {data.xmls.quantidade > 0 && (
         <>
           Saem também <b>{plural(data.xmls.quantidade, 'XML', 'XMLs')}</b> de notas devolvidas ou
-          vendidas antes de {new Date(data.xmls.saidasAte).toLocaleDateString('pt-BR')}.{' '}
+          vendidas antes de {formatarData(data.xmls.saidasAte)}.{' '}
         </>
       )}
       {data.xmlsNaoLancados.quantidade > 0 && (
@@ -358,7 +358,7 @@ function PreviaLimpeza() {
               'registros de acesso',
             )}
           </b>{' '}
-          anteriores a {new Date(data.acessos.ate).toLocaleDateString('pt-BR')}.{' '}
+          anteriores a {formatarData(data.acessos.ate)}.{' '}
         </>
       )}
       Toda limpeza fica na auditoria.

@@ -1,4 +1,5 @@
 import { and, asc, eq } from 'drizzle-orm';
+import { formatarData } from '@/shared/formatacao';
 import { Hono, type Context } from 'hono';
 import { gerarCsv } from '@/shared/csv';
 import {
@@ -125,7 +126,7 @@ export const rotasProdutos = new Hono<AppEnv>()
           p.pecasPorEmbalagem,
           p.nfds,
           p.ultimoVinculo
-            ? `${p.ultimoVinculo.por ?? '—'} · ${new Date(p.ultimoVinculo.em).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}`
+            ? `${p.ultimoVinculo.por ?? '—'} · ${formatarData(p.ultimoVinculo.em, { timeZone: 'America/Sao_Paulo' })}`
             : '',
         ]),
       );
