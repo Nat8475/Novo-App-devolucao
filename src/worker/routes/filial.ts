@@ -28,7 +28,6 @@ import {
   conferirLinkParaConfirmar,
   confirmarPelaFilial,
   criarLinkPelaTela,
-  linkDoToken,
   podeValidarConfirmacao,
   recusarConfirmacao,
   revogarLinkFilial,
@@ -200,7 +199,7 @@ export const rotasFilial = new Hono<AppEnv>()
     },
   )
 
-  /** Anexos do e-mail da entrega (os comprovantes), montados nesta página (corpo cru). */
+  /** Anexos do e-mail da entrega: o base64 dos comprovantes, um depois do outro (corpo cru). */
   .put('/:token/emails/:id/anexos', async (c) => {
     const token = c.req.param('token');
     const id = lerId(c.req.param('id'));
@@ -209,13 +208,10 @@ export const rotasFilial = new Hono<AppEnv>()
     if (!c.req.header('content-length') || !Number.isFinite(tamanho) || tamanho <= 0) {
       return c.json({ erro: 'Envio sem tamanho declarado. Tente de novo.' }, 411);
     }
-    const db = criarDb(c.env.DB);
-    const link = await linkDoToken(db, token);
-    if (!link) return c.json(LINK_INVALIDO, 404);
     const resultado = await receberAnexosDaFilial(
-      db,
+      criarDb(c.env.DB),
       c.env,
-      link.transferenciaId,
+      token,
       id,
       c.req.raw.body,
       tamanho,

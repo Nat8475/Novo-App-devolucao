@@ -17,7 +17,7 @@ import {
   type EventoTransferencia,
   type TransferenciaDoEmail,
 } from '@/shared/emails/modelo-transferencia';
-import { dividirEmPartes, tamanhoParteDeAnexo } from '@/shared/emails/mime';
+import { cabecalhoDeAnexo, dividirEmPartes, tamanhoBase64EmLinhas } from '@/shared/emails/mime';
 import { codigoTransferencia, formatarFrota, msParaDia } from '@/shared/transferencias';
 import type { Permissao } from '@/shared/permissoes';
 import type { Db } from '../db/cliente';
@@ -47,7 +47,7 @@ import {
   type ParteNova,
   type Usuario,
 } from './emails-mensagens';
-import { criarLinkFilial } from './links-filial';
+import { criarLinkFilial, linkDoToken } from './links-filial';
 
 /**
  * E-mail de transferência e respostas na mesma conversa (requisitos §9.2 e §9.3). A ação na
@@ -783,12 +783,11 @@ async function anexosDaConfirmacao(db: Db, confirmacaoId: number, codigo: string
 }
 
 export type EmailEntregaDaFilial = {
-  /** Uma por parte; `indice` = posição do arquivo no envio da filial (canhotos, depois comunicados). */
-  partes: {
-    id: number;
-    separador: string;
-    anexos: { indice: number; nome: string; tipo: string }[];
-  }[];
+  /**
+   * Uma por parte; `anexos` = posição de cada arquivo no envio da filial (canhotos, depois
+   * comunicados). O separador da mensagem não vai para a página: só o Worker escreve as partes.
+   */
+  partes: { id: number; anexos: number[] }[];
 };
 
 /**
@@ -852,66 +851,134 @@ export async function criarEmailEntregaDaFilial(
     return { partes: [] };
   }
   return {
-    partes: criado.emails.map((e, i) => ({
-      id: e.id,
-      separador: e.separador,
-      anexos: partes[i].map((x) => ({ indice: x.indice, nome: x.nome, tipo: x.mime })),
-    })),
+    partes: criado.emails.map((e, i) => ({ id: e.id, anexos: partes[i].map((x) => x.indice) })),
   };
 }
 
+const CRLF = new TextEncoder().encode('\r\n');
+
 /**
- * Anexos do e-mail da entrega, montados na página da filial. O link tem de ser da transferência
- * do e-mail, e o corpo tem de ter exatamente o tamanho dos comprovantes daquela parte (a filial
- * só manda de volta o que ela mesma enviou).
+ * Junta o corpo enviado pela filial (só o base64 em linhas de cada arquivo, um depois do outro)
+ * com os cabeçalhos de cada parte, escritos aqui. A filial não conhece o separador da mensagem,
+ * então não consegue criar partes nem cabeçalhos. Corta nos tamanhos esperados, sem ler byte a
+ * byte (o limite de CPU do Worker; requisitos §18.3).
+ */
+function intercalarAnexos(
+  corpo: ReadableStream<Uint8Array>,
+  segmentos: { antes: Uint8Array; tamanho: number }[],
+): ReadableStream<Uint8Array> {
+  const leitor = corpo.getReader();
+  let resto: Uint8Array = new Uint8Array(0);
+  let i = 0;
+  /** Bytes que faltam do segmento `i`; -1 = cabeçalho ainda não escrito. */
+  let faltam = -1;
+  return new ReadableStream<Uint8Array>({
+    async pull(controle) {
+      if (i >= segmentos.length) {
+        const extra = resto.length ? resto : (await leitor.read()).value;
+        if (extra?.length) controle.error(new Error('Anexos maiores que o esperado.'));
+        else controle.close();
+        return;
+      }
+      if (faltam < 0) {
+        controle.enqueue(segmentos[i].antes);
+        faltam = segmentos[i].tamanho;
+        return;
+      }
+      if (faltam === 0) {
+        controle.enqueue(CRLF);
+        i++;
+        faltam = -1;
+        return;
+      }
+      if (!resto.length) {
+        const { done, value } = await leitor.read();
+        if (done) return controle.error(new Error('Anexos menores que o esperado.'));
+        resto = value;
+      }
+      const pedaco = resto.subarray(0, faltam);
+      resto = resto.subarray(pedaco.length);
+      faltam -= pedaco.length;
+      controle.enqueue(pedaco);
+    },
+    cancel: (motivo) => leitor.cancel(motivo),
+  });
+}
+
+/**
+ * Anexos do e-mail da entrega, vindos da página da filial: só o e-mail criado por
+ * `criarEmailEntregaDaFilial` para a confirmação direta deste mesmo link (ainda montando), com
+ * exatamente o tamanho do base64 dos comprovantes daquela parte.
  */
 export async function receberAnexosDaFilial(
   db: Db,
   env: EnvEmails,
-  transferenciaId: number,
+  token: string,
   emailId: number,
   corpo: ReadableStream<Uint8Array> | null,
   tamanho: number,
   fetcher: typeof fetch = fetch,
+  agora = Date.now(),
 ): Promise<{ ok: true; envio: ResultadoEnvio } | Falha> {
   const naoEncontrado = {
     ok: false as const,
     status: 404 as const,
     erro: 'E-mail não encontrado.',
   };
-  const email = await db.select().from(emails).where(eq(emails.id, emailId)).get();
-  if (!email || email.transferenciaId !== transferenciaId || email.tipo !== 'entrega') {
+  const link = await linkDoToken(db, token);
+  if (!link || link.revogadoEm || link.excluidoEm || link.expiraEm.getTime() <= agora) {
     return naoEncontrado;
   }
+  const [email, c] = await Promise.all([
+    db.select().from(emails).where(eq(emails.id, emailId)).get(),
+    carregar(db, link.transferenciaId),
+  ]);
+  if (
+    !email ||
+    !c ||
+    email.transferenciaId !== link.transferenciaId ||
+    email.tipo !== 'entrega' ||
+    email.situacao !== 'montando' ||
+    email.criadoPor !== c.tr.criadoPor
+  ) {
+    return naoEncontrado;
+  }
+  // A confirmação deste link que registrou a entrega direto (sem ninguém da Matriz validar).
   const confirmacao = await db
-    .select({ id: confirmacoesFilial.id })
+    .select({ id: confirmacoesFilial.id, validadoEm: confirmacoesFilial.validadoEm })
     .from(confirmacoesFilial)
     .where(
       and(
-        eq(confirmacoesFilial.transferenciaId, transferenciaId),
+        eq(confirmacoesFilial.linkId, link.id),
         eq(confirmacoesFilial.situacao, 'validada'),
+        isNull(confirmacoesFilial.validadoPor),
       ),
     )
     .orderBy(desc(confirmacoesFilial.id))
     .get();
-  const c = await carregar(db, transferenciaId);
-  if (!confirmacao || !c) return naoEncontrado;
+  if (!confirmacao?.validadoEm || email.criadoEm < confirmacao.validadoEm) return naoEncontrado;
+
   const parte = (await anexosDaConfirmacao(db, confirmacao.id, c.dados.codigo))[email.parte - 1];
-  const esperado = (parte ?? []).reduce(
-    (soma, a) =>
-      soma + tamanhoParteDeAnexo(email.separador, { nome: a.nome, tipo: a.mime }, a.tamanho),
-    0,
-  );
-  if (!parte?.length || tamanho !== esperado) {
+  const segmentos = (parte ?? []).map((a) => ({
+    antes: new TextEncoder().encode(
+      cabecalhoDeAnexo(email.separador, { nome: a.nome, tipo: a.mime }),
+    ),
+    tamanho: tamanhoBase64EmLinhas(a.tamanho),
+  }));
+  const esperado = segmentos.reduce((soma, x) => soma + x.tamanho, 0);
+  if (!corpo || !segmentos.length || tamanho !== esperado) {
     return { ok: false, status: 422, erro: 'Os anexos não conferem com as fotos enviadas.' };
   }
-  const autor = await db
-    .select({ id: usuarios.id, email: usuarios.email, nome: usuarios.nome })
-    .from(usuarios)
-    .where(eq(usuarios.id, email.criadoPor))
-    .get();
-  if (!autor) return naoEncontrado;
-  const r = await receberAnexos(db, env, emailId, corpo, tamanho, autor, fetcher);
+  const total = segmentos.reduce((soma, x) => soma + x.antes.length + x.tamanho + CRLF.length, 0);
+  const r = await receberAnexos(
+    db,
+    env,
+    emailId,
+    intercalarAnexos(corpo, segmentos),
+    total,
+    { id: email.criadoPor, email: '', nome: '' },
+    fetcher,
+  );
   return r.ok ? r : { ok: false, status: r.status === 413 ? 422 : r.status, erro: r.erro };
 }
 

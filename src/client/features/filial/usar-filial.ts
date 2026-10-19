@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { paraBase64, parteDeAnexo } from '@/shared/emails/mime';
+import { base64EmLinhas, paraBase64 } from '@/shared/emails/mime';
 import type { DadosEntrega } from '@/shared/transferencias';
 import { api, lerResposta } from '@/client/lib/api';
 
@@ -43,30 +43,20 @@ export function useConfirmarEntregaFilial(token: string) {
 }
 
 /**
- * E-mail da entrega (resposta na conversa da transferência): os comprovantes são montados aqui,
- * como nos outros e-mails (requisitos §18.3). Se falhar, a entrega continua registrada e a
- * Matriz reenvia pelo histórico de e-mails.
+ * E-mail da entrega (resposta na conversa da transferência): o base64 dos comprovantes é feito
+ * aqui, como nos outros e-mails (requisitos §18.3); o Worker escreve as partes. Se falhar, a
+ * entrega continua registrada e a Matriz reenvia pelo histórico de e-mails.
  */
 async function enviarEmailEntrega(
   token: string,
-  email: {
-    partes: {
-      id: number;
-      separador: string;
-      anexos: { indice: number; nome: string; tipo: string }[];
-    }[];
-  },
+  email: { partes: { id: number; anexos: number[] }[] },
   arquivos: File[],
 ) {
   try {
     for (const parte of email.partes) {
       const pedacos = await Promise.all(
-        parte.anexos.map(async (a) =>
-          parteDeAnexo(parte.separador, {
-            nome: a.nome,
-            tipo: a.tipo,
-            base64: paraBase64(new Uint8Array(await arquivos[a.indice].arrayBuffer())),
-          }),
+        parte.anexos.map(async (indice) =>
+          base64EmLinhas(paraBase64(new Uint8Array(await arquivos[indice].arrayBuffer()))),
         ),
       );
       const r = await fetch(`/api/filial/${token}/emails/${parte.id}/anexos`, {

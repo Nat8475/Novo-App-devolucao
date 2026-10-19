@@ -97,32 +97,27 @@ export type Anexo = {
   base64: string;
 };
 
-/** Uma parte de anexo, começando pelo separador (`--separador`). */
-export function parteDeAnexo(separador: string, anexo: Anexo): string {
+/** Cabeçalhos de uma parte de anexo, do separador até a linha em branco antes do base64. */
+export function cabecalhoDeAnexo(separador: string, anexo: Omit<Anexo, 'base64'>): string {
   return [
     `--${separador}`,
     `Content-Type: ${anexo.tipo}; ${parametroNome(anexo.nome)}`,
     `Content-Disposition: attachment; ${parametroArquivo(anexo.nome)}`,
     'Content-Transfer-Encoding: base64',
     '',
-    base64EmLinhas(anexo.base64),
     '',
   ].join(CRLF);
 }
 
-/**
- * Tamanho exato (em bytes) de `parteDeAnexo` para um arquivo de `bytes` bytes, sem codificar:
- * o Worker confere com ele os anexos montados fora do sistema (página da filial).
- */
-export function tamanhoParteDeAnexo(
-  separador: string,
-  anexo: Omit<Anexo, 'base64'>,
-  bytes: number,
-): number {
+/** Uma parte de anexo, começando pelo separador (`--separador`). */
+export function parteDeAnexo(separador: string, anexo: Anexo): string {
+  return cabecalhoDeAnexo(separador, anexo) + base64EmLinhas(anexo.base64) + CRLF;
+}
+
+/** Tamanho de `base64EmLinhas` para um arquivo de `bytes` bytes, sem codificar. */
+export function tamanhoBase64EmLinhas(bytes: number): number {
   const base64 = 4 * Math.ceil(bytes / 3);
-  const linhas = Math.ceil(base64 / 76);
-  const cabecalho = parteDeAnexo(separador, { ...anexo, base64: '' });
-  return new TextEncoder().encode(cabecalho).length + base64 + 2 * Math.max(linhas - 1, 0);
+  return base64 + 2 * Math.max(Math.ceil(base64 / 76) - 1, 0);
 }
 
 /** Fim da mensagem (fecha o separador principal). */

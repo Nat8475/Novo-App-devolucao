@@ -8,7 +8,7 @@ import {
   inicioDaMensagem,
   paraBase64,
   parteDeAnexo,
-  tamanhoParteDeAnexo,
+  tamanhoBase64EmLinhas,
 } from './mime';
 
 function decodificarCabecalho(valor: string): string {
@@ -40,12 +40,10 @@ describe('MIME', () => {
     expect(enderecoComNome('Devoluções', 'a@b.com')).toMatch(/^=\?UTF-8\?B\?.+\?= <a@b\.com>$/);
   });
 
-  it('calcula o tamanho da parte de anexo sem codificar', () => {
+  it('calcula o tamanho do base64 em linhas sem codificar', () => {
     for (const bytes of [0, 1, 56, 57, 58, 1000, 123_457]) {
-      const anexo = { nome: 'TR-000002-canhoto-recebido ção.jpg', tipo: 'image/jpeg' };
       const base64 = paraBase64(new Uint8Array(bytes).fill(7));
-      const real = new TextEncoder().encode(parteDeAnexo('rms_sep', { ...anexo, base64 })).length;
-      expect(tamanhoParteDeAnexo('rms_sep', anexo, bytes)).toBe(real);
+      expect(tamanhoBase64EmLinhas(bytes)).toBe(base64EmLinhas(base64).length);
     }
   });
 
