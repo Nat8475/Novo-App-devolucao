@@ -681,6 +681,7 @@ export async function criarEmailNfd(
 
   const remetente = gmail.conta ?? 'envio@rms-transben.invalid';
   const dominio = remetente.split('@')[1];
+  const raizConversa = conversa ? await messageIdDaRaiz(db, conversa.id) : null;
   const criados: { id: number; parte: number; separador: string; messageId: string }[] = [];
   for (const [i, parte] of pedido.partes.entries()) {
     const numero = i + 1;
@@ -733,6 +734,7 @@ export async function criarEmailNfd(
           assunto,
           messageId,
           emResposta: numero > 1 ? criados[0].messageId : (conversa?.messageId ?? null),
+          raiz: raizConversa ?? criados[0].messageId,
         },
         { texto: montado.texto, html: montado.html, imagens },
         separador,
@@ -863,6 +865,27 @@ export async function emailsEnviadosHoje(db: Db, agora = Date.now()): Promise<nu
       ),
     );
   return total;
+}
+
+/**
+ * `Message-ID` do primeiro e-mail da conversa de `emailId`: sobe pelos `principalId` (parte 1 de
+ * um e-mail, e-mail a que ele respondeu…) até o que abriu a conversa.
+ */
+export async function messageIdDaRaiz(db: Db, emailId: number): Promise<string | null> {
+  let atual: number | null = emailId;
+  let messageId: string | null = null;
+  // Limite contra um ciclo inesperado nos dados.
+  for (let i = 0; atual != null && i < 50; i++) {
+    const linha: { principalId: number | null; messageId: string } | undefined = await db
+      .select({ principalId: emails.principalId, messageId: emails.messageId })
+      .from(emails)
+      .where(eq(emails.id, atual))
+      .get();
+    if (!linha) break;
+    messageId = linha.messageId;
+    atual = linha.principalId;
+  }
+  return messageId;
 }
 
 async function marcarFalha(db: Db, id: number, erro: string) {

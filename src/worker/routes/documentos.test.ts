@@ -11,6 +11,7 @@ import {
   usuarios,
   vendas,
 } from '../db/schema';
+import { apagarTimbradosSemUso } from '../services/tarefas-timbrado';
 import { criarAmbienteTeste } from '../testes/ambiente';
 
 let amb: Awaited<ReturnType<typeof criarAmbienteTeste>>;
@@ -214,5 +215,37 @@ describe('/api/documentos', () => {
     expect(
       (await amb.requisitar('/api/documentos/timbrado', { method: 'POST', body: errado })).status,
     ).toBe(422);
+  });
+
+  it('papel timbrado: apaga a imagem trocada e as enviadas sem salvar', async () => {
+    const enviar = async () => {
+      const form = new FormData();
+      form.append('arquivo', new File([new Uint8Array([1])], 't.png', { type: 'image/png' }));
+      const r = await amb.requisitar('/api/documentos/timbrado', { method: 'POST', body: form });
+      return ((await r.json()) as { chave: string }).chave;
+    };
+    const salvar = (timbrado: string | null) =>
+      amb.requisitar('/api/configuracoes/documentos', {
+        method: 'PUT',
+        json: { comunicado: { timbrado } },
+      });
+    const existe = async (chave: string) => (await amb.env.ARQUIVOS.head(chave)) != null;
+
+    const primeira = await enviar();
+    await salvar(primeira);
+    const segunda = await enviar();
+    await salvar(segunda);
+    expect(await existe(primeira)).toBe(false);
+    expect(await existe(segunda)).toBe(true);
+
+    // Enviada e não salva: fica um dia (o Admin pode estar no meio da troca) e depois sai.
+    const esquecida = await enviar();
+    const db = criarDb(amb.db);
+    expect(await apagarTimbradosSemUso(db, amb.env)).toEqual({ apagados: 0 });
+    expect(await apagarTimbradosSemUso(db, amb.env, Date.now() + 2 * 86_400_000)).toEqual({
+      apagados: 1,
+    });
+    expect(await existe(esquecida)).toBe(false);
+    expect(await existe(segunda)).toBe(true);
   });
 });

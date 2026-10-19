@@ -67,3 +67,39 @@ test('sessão: troca o tempo de inatividade', async ({ page }) => {
   await page.reload();
   await expect(page.getByLabel('Desconectar após inatividade')).toHaveValue(novo);
 });
+
+test('visual dos documentos: PDF de teste do comunicado e prévia das etiquetas', async ({
+  page,
+}) => {
+  await entrar(page);
+  // A impressão do navegador não abre nos testes: conta as chamadas e simula o fim dela.
+  await page.addInitScript(() => {
+    const janela = globalThis as unknown as {
+      impressoes: number;
+      print: () => void;
+      dispatchEvent: (evento: Event) => void;
+    };
+    janela.impressoes = 0;
+    janela.print = () => {
+      janela.impressoes++;
+      setTimeout(() => janela.dispatchEvent(new Event('afterprint')), 50);
+    };
+  });
+  await page.goto('/painel-admin/documentos');
+
+  await expect(page.getByLabel('Prévia da etiqueta')).toContainText('NFD 3199447');
+  await page.getByLabel('Largura do rolo (mm)').fill('');
+  await expect(page.getByText('Preencha o tamanho para ver a prévia.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Imprimir etiqueta de teste' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Desfazer' }).click();
+
+  const impressoes = () =>
+    page.evaluate(() => (globalThis as unknown as { impressoes: number }).impressoes);
+  await page.getByRole('button', { name: 'Gerar PDF de teste' }).click();
+  await expect.poll(impressoes).toBe(1);
+  await expect(page.locator('.doc-impressao-teste')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Imprimir etiqueta de teste' }).click();
+  await expect.poll(impressoes).toBe(2);
+  await expect(page.locator('.doc-impressao-teste')).toHaveCount(0);
+});

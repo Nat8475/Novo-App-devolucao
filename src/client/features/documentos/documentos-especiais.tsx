@@ -143,7 +143,7 @@ type Etiqueta =
   | { tipo: 'caixa'; nota: NotaDoDocumento; volume: number; total: number }
   | { tipo: 'nf'; nota: NotaDoDocumento };
 
-function ConteudoEtiqueta({
+export function ConteudoEtiqueta({
   etiqueta,
   config,
   larguraMm,

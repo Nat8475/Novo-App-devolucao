@@ -5,6 +5,7 @@ import {
   configuracoesSchema,
   resolverConfiguracao,
   type ChaveConfiguracao,
+  type Configuracao,
 } from '@/shared/configuracoes';
 import { empresasEmUso, type UsoEmpresas } from '@/shared/empresas-emissoras';
 import { registrarAuditoria } from '../db/auditoria';
@@ -79,6 +80,13 @@ export const rotasConfiguracoes = new Hono<AppEnv>()
           ip: c.req.header('cf-connecting-ip') ?? null,
         }),
       ]);
+      // Papel timbrado trocado ou retirado: a imagem anterior não é mais usada.
+      if (chave === 'documentos') {
+        type Documentos = Configuracao<'documentos'>;
+        const anterior = (antes as Documentos).comunicado.timbrado;
+        const novo = (valor as Documentos).comunicado.timbrado;
+        if (anterior && anterior !== novo) await c.env.ARQUIVOS.delete(anterior);
+      }
       return c.json({ valor });
     },
   );

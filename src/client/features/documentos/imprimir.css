@@ -368,3 +368,16 @@
     border: 0;
   }
 }
+
+/* Impressão de teste do Painel Admin (`impressao-teste.tsx`): só o documento sai no papel. */
+.doc-impressao-teste {
+  display: none;
+}
+@media print {
+  body:has(> .doc-impressao-teste) > :not(.doc-impressao-teste) {
+    display: none !important;
+  }
+  .doc-impressao-teste {
+    display: block;
+  }
+}

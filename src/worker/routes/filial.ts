@@ -15,7 +15,14 @@ import {
 } from '@/shared/transferencias';
 import { criarDb } from '../db/cliente';
 import { lerConfiguracao } from '../db/configuracoes';
+import { registrarErro } from '../erros';
 import { exigirPermissao } from '../middleware/sessao';
+import {
+  criarEmailEntregaDaFilial,
+  receberAnexosDaFilial,
+  type EmailEntregaDaFilial,
+} from '../services/emails-transferencia';
+import { enderecoLocal } from '../services/gmail';
 import {
   abrirLinkFilial,
   conferirLinkParaConfirmar,
@@ -162,13 +169,56 @@ export const rotasFilial = new Hono<AppEnv>()
           await apagarEnviados();
           return c.json({ erro: resultado.erro }, resultado.status);
         }
-        return c.json({ situacao: resultado.situacao, comprovantes: novos.length });
+        // Entrega registrada direto: o e-mail da entrega responde na conversa da transferência,
+        // com os comprovantes que esta página monta e manda em seguida.
+        let email: EmailEntregaDaFilial | null = null;
+        if (resultado.situacao === 'validada') {
+          try {
+            email = await criarEmailEntregaDaFilial(
+              db,
+              c.env,
+              link.transferenciaId,
+              resultado.confirmacaoId,
+              enderecoLocal(c.req.url),
+            );
+          } catch (erro) {
+            // A entrega já foi registrada: o e-mail pode sair depois, pela Matriz.
+            registrarErro(c.env, c.req.url, {
+              origem: 'api',
+              mensagem: erro instanceof Error ? erro.message : String(erro),
+              pilha: erro instanceof Error ? erro.stack : undefined,
+              onde: 'e-mail da entrega confirmada pela filial',
+            });
+          }
+        }
+        return c.json({ situacao: resultado.situacao, comprovantes: novos.length, email });
       } catch (erro) {
         await apagarEnviados();
         throw erro;
       }
     },
-  );
+  )
+
+  /** Anexos do e-mail da entrega: o base64 dos comprovantes, um depois do outro (corpo cru). */
+  .put('/:token/emails/:id/anexos', async (c) => {
+    const token = c.req.param('token');
+    const id = lerId(c.req.param('id'));
+    if (!TOKEN_LINK.test(token) || !id) return c.json(LINK_INVALIDO, 404);
+    const tamanho = Number(c.req.header('content-length'));
+    if (!c.req.header('content-length') || !Number.isFinite(tamanho) || tamanho <= 0) {
+      return c.json({ erro: 'Envio sem tamanho declarado. Tente de novo.' }, 411);
+    }
+    const resultado = await receberAnexosDaFilial(
+      criarDb(c.env.DB),
+      c.env,
+      token,
+      id,
+      c.req.raw.body,
+      tamanho,
+    );
+    if (!resultado.ok) return c.json({ erro: resultado.erro }, resultado.status);
+    return c.json({ situacao: resultado.envio.situacao });
+  });
 
 /** Quem fez, para a auditoria. */
 function autorDe(c: {

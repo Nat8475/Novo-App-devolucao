@@ -2,6 +2,7 @@ import { Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { conferirAssinatura } from '@/shared/arquivos';
 import { Button } from '@/client/components/ui/button';
+import { Interruptor } from '@/client/components/ui/interruptor';
 import { useSessao } from '@/client/features/acesso/usar-sessao';
 import { cn } from '@/client/lib/utils';
 import {
@@ -10,14 +11,20 @@ import {
   useSalvarPreferencias,
 } from './usar-preferencias';
 
+const OPCOES_LEITURA = [
+  { chave: 'leituraSom', rotulo: 'Som' },
+  { chave: 'leituraVibracao', rotulo: 'Vibração' },
+  { chave: 'leituraContinua', rotulo: 'Leitura contínua' },
+] as const;
+
 const OPCOES_MENU = [
   { valor: 'lateral', rotulo: 'Lateral' },
   { valor: 'topo', rotulo: 'Topo' },
 ] as const;
 
 /**
- * Meu perfil (rodada 3c): assinatura dos e-mails e preferências. Por enquanto só a posição do
- * menu; as demais opções entram com a personalização completa (Fase 3).
+ * Meu perfil (rodada 3c): assinatura dos e-mails e preferências. Por enquanto a posição do
+ * menu e a leitura de código; as demais opções entram com a personalização completa (Fase 3).
  */
 export function PaginaPerfil() {
   const { data: usuario } = useSessao();
@@ -66,6 +73,24 @@ export function PaginaPerfil() {
               >
                 {rotulo}
               </button>
+            ))}
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-4 border-t-(length:--border_w) border-line py-4">
+          <div className="w-44">
+            <p className="text-[0.9rem] font-semibold text-ink">Leitura de código</p>
+            <p className="text-[0.8rem] text-ink3">Na conferência por bipagem</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[0.86rem] text-ink2">
+            {OPCOES_LEITURA.map(({ chave, rotulo }) => (
+              <label key={chave} className="flex items-center gap-2">
+                <Interruptor
+                  checked={usuario.preferencias[chave]}
+                  disabled={salvar.isPending}
+                  onCheckedChange={(v) => salvar.mutate({ [chave]: v })}
+                />
+                {rotulo}
+              </label>
             ))}
           </div>
         </div>

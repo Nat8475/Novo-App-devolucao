@@ -10,7 +10,7 @@ import type { EmailMontado } from '@/shared/emails/modelo-nfd';
 import type { Db } from '../db/cliente';
 import { lerConfiguracao } from '../db/configuracoes';
 import { emails, emailsNotas, usuarios } from '../db/schema';
-import { ambienteDeTestes, LOGO, type EnvEmails } from './emails-nfd';
+import { ambienteDeTestes, LOGO, messageIdDaRaiz, type EnvEmails } from './emails-nfd';
 import { MENSAGENS_FALHA_GMAIL, prepararGmail } from './gmail';
 
 /**
@@ -114,6 +114,7 @@ export async function gravarMensagens(
 ) {
   const remetente = contas.gmail.conta ?? 'envio@rms-transben.invalid';
   const dominio = remetente.split('@')[1];
+  const raizConversa = m.conversa ? await messageIdDaRaiz(db, m.conversa.id) : null;
   const criados: { id: number; parte: number; separador: string; messageId: string }[] = [];
   for (const [i, parte] of m.partes.entries()) {
     const numero = i + 1;
@@ -162,6 +163,7 @@ export async function gravarMensagens(
           assunto: parte.montado.assunto,
           messageId,
           emResposta: numero > 1 ? criados[0].messageId : (m.conversa?.messageId ?? null),
+          raiz: raizConversa ?? criados[0].messageId,
         },
         { texto: parte.montado.texto, html: parte.montado.html, imagens },
         separador,

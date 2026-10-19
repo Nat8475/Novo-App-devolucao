@@ -1,58 +1,15 @@
 import { LoaderCircle } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/client/components/ui/button';
-import { abrirCamera, fecharCamera, mensagemErroCamera } from '@/client/features/camera/ler-codigo';
+import {
+  abrirCamera,
+  fecharCamera,
+  FORMATOS_ETIQUETA,
+  lerCodigos,
+  mensagemErroCamera,
+} from '@/client/features/camera/ler-codigo';
 
 type Parar = () => void;
-type DetectorNativo = { detect: (fonte: HTMLVideoElement) => Promise<{ rawValue: string }[]> };
-type ClasseDetector = {
-  new (opcoes: { formats: string[] }): DetectorNativo;
-  getSupportedFormats: () => Promise<string[]>;
-};
-
-/** Formatos da etiqueta sorter: QR (SGTIN-96) e código de barras do GTIN (ITF-14, GS1-128, EAN). */
-const FORMATOS = ['qr_code', 'itf', 'code_128', 'ean_13'];
-
-/** Lê QR e código de barras do vídeo (leitor do navegador ou ZXing) até `parar()`. */
-async function lerEtiquetas(
-  video: HTMLVideoElement,
-  aoLer: (texto: string) => void,
-): Promise<Parar> {
-  const Nativo = (window as unknown as { BarcodeDetector?: ClasseDetector }).BarcodeDetector;
-  const suportados = Nativo ? await Nativo.getSupportedFormats().catch((): string[] => []) : [];
-  if (Nativo && suportados.includes('qr_code')) {
-    const detector = new Nativo({ formats: FORMATOS.filter((f) => suportados.includes(f)) });
-    let ativo = true;
-    const ciclo = async () => {
-      if (!ativo) return;
-      try {
-        for (const codigo of await detector.detect(video)) aoLer(codigo.rawValue);
-      } catch {
-        // Quadro ainda sem imagem: tenta no próximo.
-      }
-      if (ativo) setTimeout(() => void ciclo(), 200);
-    };
-    void ciclo();
-    return () => {
-      ativo = false;
-    };
-  }
-  const [{ BrowserMultiFormatReader }, { BarcodeFormat, DecodeHintType }] = await Promise.all([
-    import('@zxing/browser'),
-    import('@zxing/library'),
-  ]);
-  const dicas = new Map<number, unknown>([
-    [
-      DecodeHintType.POSSIBLE_FORMATS,
-      [BarcodeFormat.QR_CODE, BarcodeFormat.ITF, BarcodeFormat.CODE_128, BarcodeFormat.EAN_13],
-    ],
-  ]);
-  const leitor = new BrowserMultiFormatReader(dicas, { delayBetweenScanAttempts: 150 });
-  const controles = await leitor.decodeFromVideoElement(video, (resultado) => {
-    if (resultado) aoLer(resultado.getText());
-  });
-  return () => controles.stop();
-}
 
 /**
  * Visor da câmera dentro da tela da conferência (rodada 4, celular 3B): mira com a linha
@@ -76,12 +33,16 @@ export function VisorCamera({ aoLer, dica }: { aoLer: (texto: string) => void; d
       try {
         fluxo = await abrirCamera(video.current!);
         if (!ativo) return fecharCamera(fluxo);
-        parar = await lerEtiquetas(video.current!, (texto) => {
-          const agora = Date.now();
-          if (texto === ultimo.texto && agora - ultimo.em < 2000) return;
-          ultimo = { texto, em: agora };
-          aoLerRef.current(texto);
-        });
+        parar = await lerCodigos(
+          video.current!,
+          (texto) => {
+            const agora = Date.now();
+            if (texto === ultimo.texto && agora - ultimo.em < 2000) return;
+            ultimo = { texto, em: agora };
+            aoLerRef.current(texto);
+          },
+          { formatos: FORMATOS_ETIQUETA },
+        );
         if (ativo) setEstado('lendo');
         else parar();
       } catch (erro) {

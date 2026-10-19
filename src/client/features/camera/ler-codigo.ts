@@ -1,5 +1,6 @@
 /**
- * Leitura de código de barras pela câmera (DANFE: Code 128 com a chave de acesso).
+ * Leitura de código de barras pela câmera, nos formatos pedidos (DANFE no lançamento e na busca;
+ * etiqueta sorter na conferência).
  * Usa o leitor do próprio navegador quando existe (Chrome no Android) e, sem ele (Safari no
  * iPhone, Chrome no computador), a biblioteca ZXing, carregada só quando a câmera abre.
  */
@@ -49,17 +50,32 @@ type ClasseDetector = {
   getSupportedFormats: () => Promise<string[]>;
 };
 
-/** Lê os códigos do vídeo até `parar()`; cada leitura chama `aoLer` com o texto do código. */
+/** Formatos de código lidos pela câmera (nomes do leitor do navegador). */
+export type FormatoCodigo = 'code_128' | 'qr_code' | 'itf' | 'ean_13';
+
+/** DANFE: Code 128 com a chave de acesso. */
+export const FORMATOS_DANFE: FormatoCodigo[] = ['code_128'];
+
+/** Etiqueta sorter: QR (SGTIN-96) e código de barras do GTIN (ITF-14, GS1-128, EAN). */
+export const FORMATOS_ETIQUETA: FormatoCodigo[] = ['qr_code', 'itf', 'code_128', 'ean_13'];
+
+/**
+ * Lê os códigos do vídeo até `parar()`; cada leitura chama `aoLer` com o texto do código.
+ * O primeiro formato é o principal: sem ele no leitor do navegador, usa o ZXing. `insistir`
+ * gasta mais processamento por quadro para ler códigos longos e finos (o do DANFE).
+ */
 export async function lerCodigos(
   video: HTMLVideoElement,
   aoLer: (texto: string) => void,
+  {
+    formatos = FORMATOS_DANFE,
+    insistir = false,
+  }: { formatos?: FormatoCodigo[]; insistir?: boolean } = {},
 ): Promise<Parar> {
   const Nativo = (window as unknown as { BarcodeDetector?: ClasseDetector }).BarcodeDetector;
-  if (
-    Nativo &&
-    (await Nativo.getSupportedFormats().catch((): string[] => [])).includes('code_128')
-  ) {
-    const detector = new Nativo({ formats: ['code_128'] });
+  const suportados = Nativo ? await Nativo.getSupportedFormats().catch((): string[] => []) : [];
+  if (Nativo && suportados.includes(formatos[0])) {
+    const detector = new Nativo({ formats: formatos.filter((f) => suportados.includes(f)) });
     let ativo = true;
     const ciclo = async () => {
       if (!ativo) return;
@@ -80,10 +96,16 @@ export async function lerCodigos(
     import('@zxing/browser'),
     import('@zxing/library'),
   ]);
+  const doZxing: Record<FormatoCodigo, number> = {
+    code_128: BarcodeFormat.CODE_128,
+    qr_code: BarcodeFormat.QR_CODE,
+    itf: BarcodeFormat.ITF,
+    ean_13: BarcodeFormat.EAN_13,
+  };
   const dicas = new Map<number, unknown>([
-    [DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.CODE_128]],
-    [DecodeHintType.TRY_HARDER, true],
+    [DecodeHintType.POSSIBLE_FORMATS, formatos.map((f) => doZxing[f])],
   ]);
+  if (insistir) dicas.set(DecodeHintType.TRY_HARDER, true);
   const leitor = new BrowserMultiFormatReader(dicas, { delayBetweenScanAttempts: 150 });
   const controles = await leitor.decodeFromVideoElement(video, (resultado) => {
     if (resultado) aoLer(resultado.getText());

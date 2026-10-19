@@ -97,17 +97,27 @@ export type Anexo = {
   base64: string;
 };
 
-/** Uma parte de anexo, começando pelo separador (`--separador`). */
-export function parteDeAnexo(separador: string, anexo: Anexo): string {
+/** Cabeçalhos de uma parte de anexo, do separador até a linha em branco antes do base64. */
+export function cabecalhoDeAnexo(separador: string, anexo: Omit<Anexo, 'base64'>): string {
   return [
     `--${separador}`,
     `Content-Type: ${anexo.tipo}; ${parametroNome(anexo.nome)}`,
     `Content-Disposition: attachment; ${parametroArquivo(anexo.nome)}`,
     'Content-Transfer-Encoding: base64',
     '',
-    base64EmLinhas(anexo.base64),
     '',
   ].join(CRLF);
+}
+
+/** Uma parte de anexo, começando pelo separador (`--separador`). */
+export function parteDeAnexo(separador: string, anexo: Anexo): string {
+  return cabecalhoDeAnexo(separador, anexo) + base64EmLinhas(anexo.base64) + CRLF;
+}
+
+/** Tamanho de `base64EmLinhas` para um arquivo de `bytes` bytes, sem codificar. */
+export function tamanhoBase64EmLinhas(bytes: number): number {
+  const base64 = 4 * Math.ceil(bytes / 3);
+  return base64 + 2 * Math.max(Math.ceil(base64 / 76) - 1, 0);
 }
 
 /** Fim da mensagem (fecha o separador principal). */
@@ -126,7 +136,19 @@ export type CabecalhosMensagem = {
   messageId: string;
   /** Resposta na mesma conversa (partes 2 em diante). */
   emResposta?: string | null;
+  /** `Message-ID` do primeiro e-mail da conversa (sem ele, a própria mensagem abre a conversa). */
+  raiz?: string | null;
 };
+
+/**
+ * Referência comum a todos os e-mails de uma conversa, derivada do `Message-ID` do primeiro.
+ * O Gmail pode trocar o `Message-ID` que mandamos pelo dele; aí o `In-Reply-To` da resposta
+ * aponta para um e-mail que o destinatário nunca recebeu e a caixa dele não junta os dois.
+ * Como todos levam esta mesma referência em `References`, a conversa se junta de qualquer jeito.
+ */
+export function ancoraDaConversa(messageIdRaiz: string): string {
+  return messageIdRaiz.replace(/^<(.*)>$/, '<conversa.$1>');
+}
 
 /**
  * Começo da mensagem: cabeçalhos, texto puro e HTML (com as imagens embutidas por `cid:`).
@@ -146,9 +168,8 @@ export function inicioDaMensagem(
     ...(cabecalhos.copia.length ? [`Cc: ${cabecalhos.copia.join(', ')}`] : []),
     `Subject: ${codificarCabecalho(cabecalhos.assunto)}`,
     `Message-ID: ${cabecalhos.messageId}`,
-    ...(cabecalhos.emResposta
-      ? [`In-Reply-To: ${cabecalhos.emResposta}`, `References: ${cabecalhos.emResposta}`]
-      : []),
+    ...(cabecalhos.emResposta ? [`In-Reply-To: ${cabecalhos.emResposta}`] : []),
+    `References: ${[ancoraDaConversa(cabecalhos.raiz ?? cabecalhos.messageId), cabecalhos.emResposta].filter(Boolean).join(' ')}`,
     'MIME-Version: 1.0',
     `Content-Type: multipart/mixed; boundary="${separador}"`,
     '',

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { base64EmLinhas, paraBase64 } from '@/shared/emails/mime';
 import { hojeEmBrasilia } from '@/shared/transferencias';
 import { criarDb } from '../db/cliente';
 import { confirmarPelaFilial } from '../services/links-filial';
@@ -271,6 +272,101 @@ describe('link da filial', () => {
       .bind(id)
       .first<{ status: string }>();
     expect(tr!.status).toBe('concluida');
+  });
+
+  it('sem validação, o e-mail da entrega sai na conversa com os comprovantes da filial', async () => {
+    const config = await get<Record<string, unknown>>('/api/configuracoes/confirmacaoFilial');
+    await enviar(
+      '/api/configuracoes/confirmacaoFilial',
+      { ...(config.corpo.valor as object), exigeValidacao: false },
+      'PUT',
+    );
+    const { id, token } = await prepararLink();
+    // O e-mail da transferência abre a conversa.
+    const original = await enviar('/api/emails/transferencia', {
+      transferenciaId: id,
+      evento: 'transferencia',
+      para: ['logistica@transben.com.br'],
+      copia: [],
+      partes: [{ anexos: [] }],
+    });
+    const [primeiro] = original.corpo.emails as { id: number }[];
+    await amb.requisitar(`/api/emails/${primeiro.id}/anexos`, {
+      method: 'PUT',
+      headers: { 'content-length': '0' },
+    });
+
+    const canhoto = foto('canhoto.jpg');
+    const r = await confirmar(token, { canhoto });
+    expect(r.corpo.situacao).toBe('validada');
+    const email = r.corpo.email as { partes: { id: number; anexos: number[] }[] };
+    // A página recebe só a posição de cada arquivo: o separador da mensagem fica no Worker.
+    expect(email.partes).toEqual([{ id: expect.any(Number), anexos: [0] }]);
+    const [parte] = email.partes;
+
+    const base64 = (bytes: Uint8Array) => base64EmLinhas(paraBase64(bytes));
+    const mandar = (corpo: string, tk = token, emailId = parte.id) =>
+      amb.requisitar(`/api/filial/${tk}/emails/${emailId}/anexos`, {
+        method: 'PUT',
+        body: corpo,
+        headers: { 'content-length': String(new TextEncoder().encode(corpo).length) },
+      });
+    const certo = base64(new Uint8Array(await canhoto.arrayBuffer()));
+    // Outro tamanho não passa.
+    expect((await mandar(base64(new Uint8Array(50)))).status).toBe(422);
+    // Link desconhecido e e-mail que não é desta confirmação (o da transferência) não recebem.
+    expect((await mandar(certo, 'A'.repeat(43))).status).toBe(404);
+    expect((await mandar(certo, token, primeiro.id)).status).toBe(404);
+
+    const enviado = await mandar(certo);
+    expect(enviado.status).toBe(200);
+    expect(await enviado.json()).toEqual({ situacao: 'enviado' });
+
+    const linha = await amb.db
+      .prepare('select tipo, principal_id, assunto, situacao from emails where id = ?')
+      .bind(parte.id)
+      .first<{ tipo: string; principal_id: number; assunto: string; situacao: string }>();
+    expect(linha).toMatchObject({
+      tipo: 'entrega',
+      principal_id: primeiro.id,
+      situacao: 'enviado',
+    });
+    expect(linha!.assunto).toMatch(/Re: Transferência TR-/);
+    // Não manda de novo.
+    expect((await mandar(certo)).status).toBe(404);
+  });
+
+  it('e-mail da entrega pela filial: link revogado não manda os anexos', async () => {
+    const config = await get<Record<string, unknown>>('/api/configuracoes/confirmacaoFilial');
+    await enviar(
+      '/api/configuracoes/confirmacaoFilial',
+      { ...(config.corpo.valor as object), exigeValidacao: false },
+      'PUT',
+    );
+    const { id, token } = await prepararLink();
+    const original = await enviar('/api/emails/transferencia', {
+      transferenciaId: id,
+      evento: 'transferencia',
+      para: ['logistica@transben.com.br'],
+      copia: [],
+      partes: [{ anexos: [] }],
+    });
+    const [primeiro] = original.corpo.emails as { id: number }[];
+    await amb.requisitar(`/api/emails/${primeiro.id}/anexos`, {
+      method: 'PUT',
+      headers: { 'content-length': '0' },
+    });
+    const canhoto = foto('canhoto.jpg');
+    const r = await confirmar(token, { canhoto });
+    const [parte] = (r.corpo.email as { partes: { id: number }[] }).partes;
+    await amb.db.prepare('update links_filial set revogado_em = ?').bind(Date.now()).run();
+    const corpo = base64EmLinhas(paraBase64(new Uint8Array(await canhoto.arrayBuffer())));
+    const enviado = await amb.requisitar(`/api/filial/${token}/emails/${parte.id}/anexos`, {
+      method: 'PUT',
+      body: corpo,
+      headers: { 'content-length': String(corpo.length) },
+    });
+    expect(enviado.status).toBe(404);
   });
 
   it('cargos que validam: outro cargo não valida', async () => {

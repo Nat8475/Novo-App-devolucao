@@ -15,7 +15,9 @@ import { cameraDisponivel } from '@/client/features/camera/ler-codigo';
 import { cn } from '@/client/lib/utils';
 import { juntarLeituras, novoIdCliente } from './fila-leituras';
 import { CampoNumero, Folha } from './folha';
-import { gravarAjustes, lerAjustes, sinalizar, type AjustesLeitura } from './sinais';
+import { useSessao } from '@/client/features/acesso/usar-sessao';
+import { useSalvarPreferencias } from '@/client/features/perfil/usar-preferencias';
+import { sinalizar, type AjustesLeitura } from './sinais';
 import {
   useConcluirConferencia,
   useConferencia,
@@ -71,7 +73,14 @@ function Bipagem({
   aoSair: () => void;
 }) {
   const { fila, adicionar, semInternet, erro } = useFilaLeituras(usuarioId, id);
-  const [ajustes, setAjustes] = useState<AjustesLeitura>(lerAjustes);
+  const { data: usuario } = useSessao();
+  const salvarPreferencias = useSalvarPreferencias();
+  // Muda na hora, mesmo sem internet; a conta guarda quando o salvamento passa.
+  const [ajustes, setAjustes] = useState<AjustesLeitura>(() => ({
+    leituraSom: usuario?.preferencias.leituraSom ?? true,
+    leituraVibracao: usuario?.preferencias.leituraVibracao ?? true,
+    leituraContinua: usuario?.preferencias.leituraContinua ?? true,
+  }));
   const [codigo, setCodigo] = useState('');
   const [camera, setCamera] = useState(false);
   const [mensagem, setMensagem] = useState<Mensagem | null>(null);
@@ -103,9 +112,9 @@ function Bipagem({
     if (!algumaFolha) entrada.current?.focus();
   }, [algumaFolha]);
 
-  const mudarAjustes = (novo: AjustesLeitura) => {
-    setAjustes(novo);
-    gravarAjustes(novo);
+  const mudarAjustes = (alteracao: Partial<AjustesLeitura>) => {
+    setAjustes((atual) => ({ ...atual, ...alteracao }));
+    salvarPreferencias.mutate(alteracao);
   };
 
   const bipar = (texto: string) => {
@@ -331,15 +340,22 @@ function Bipagem({
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[0.86rem] text-ink2">
         <label className="flex items-center gap-2">
           <Interruptor
-            checked={ajustes.somEVibracao}
-            onCheckedChange={(v) => mudarAjustes({ ...ajustes, somEVibracao: v })}
+            checked={ajustes.leituraSom}
+            onCheckedChange={(v) => mudarAjustes({ leituraSom: v })}
           />
-          Som e vibração
+          Som
+        </label>
+        <label className="flex items-center gap-2">
+          <Interruptor
+            checked={ajustes.leituraVibracao}
+            onCheckedChange={(v) => mudarAjustes({ leituraVibracao: v })}
+          />
+          Vibração
         </label>
         <label className="flex items-center gap-2">
           <Interruptor
             checked={ajustes.leituraContinua}
-            onCheckedChange={(v) => mudarAjustes({ ...ajustes, leituraContinua: v })}
+            onCheckedChange={(v) => mudarAjustes({ leituraContinua: v })}
           />
           Leitura contínua
         </label>

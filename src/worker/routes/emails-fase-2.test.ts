@@ -24,6 +24,12 @@ async function enviarAnexos(id: number) {
   return { status: r.status, corpo: (await r.json()) as Corpo };
 }
 
+/** Cabeçalhos da mensagem montada (antes do envio, que apaga o começo dela do R2). */
+async function cabecalhos(id: number) {
+  const objeto = await amb.env.ARQUIVOS.get(`emails/${id}/inicio.eml`);
+  return (await objeto!.text()).split('\r\n\r\n')[0] + '\r\n';
+}
+
 /** Lança as duas notas de exemplo no mesmo fornecedor; devolve [falta, avaria]. */
 async function lancarNotas(): Promise<[number, number]> {
   await req('/api/leitura/chave', { chave: CHAVE_FALTA });
@@ -110,6 +116,12 @@ describe('e-mails da transferência (simulado)', () => {
     });
     expect(email.status).toBe(201);
     const [parte] = email.corpo.emails as { id: number }[];
+    const { message_id: idOriginal } = (await amb.db
+      .prepare('select message_id from emails where id = ?')
+      .bind(parte.id)
+      .first<{ message_id: string }>())!;
+    const ancora = idOriginal.replace('<', '<conversa.');
+    expect(await cabecalhos(parte.id)).toContain(`References: ${ancora}\r\n`);
     const envio = await enviarAnexos(parte.id);
     expect(envio.corpo).toMatchObject({ situacao: 'enviado', modo: 'simulado' });
 
@@ -157,6 +169,10 @@ describe('e-mails da transferência (simulado)', () => {
     });
     expect(resposta.status).toBe(201);
     const [parteRe] = resposta.corpo.emails as { id: number }[];
+    // Mesmo que o Gmail troque o Message-ID do original, a âncora junta a conversa.
+    expect(await cabecalhos(parteRe.id)).toContain(
+      `In-Reply-To: ${idOriginal}\r\nReferences: ${ancora} ${idOriginal}\r\n`,
+    );
     expect((await enviarAnexos(parteRe.id)).corpo).toMatchObject({ situacao: 'enviado' });
     const re = await amb.db
       .prepare('select assunto, principal_id from emails where id = ?')
