@@ -1,13 +1,16 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { Preferencias } from '@/shared/preferencias';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { AlteracaoPreferencias, ChavePreferencia } from '@/shared/preferencias';
 import { api, lerResposta } from '@/client/lib/api';
 import { CHAVE_SESSAO, type UsuarioLogado } from '../acesso/usar-sessao';
 
-/** Salva preferências na conta e aplica na hora. */
+/**
+ * Salva preferências na conta e aplica na hora. Só as opções enviadas mudam; `null` volta a
+ * opção ao padrão.
+ */
 export function useSalvarPreferencias() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (alteracao: Partial<Preferencias>) => {
+    mutationFn: async (alteracao: AlteracaoPreferencias) => {
       const resposta = await api.perfil.preferencias.$patch({ json: alteracao });
       const dados = await resposta.json();
       if ('erro' in dados) throw new Error(dados.erro);
@@ -37,4 +40,19 @@ export function useRemoverAssinatura() {
     mutationFn: async () => lerResposta(await api.perfil.assinatura.$delete()),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: CHAVE_SESSAO }),
   });
+}
+
+/**
+ * Padrões do Admin (o que vale ao "Voltar ao padrão") e opções travadas por ele, que aparecem com
+ * o cadeado "definido pelo Admin".
+ */
+export function usePadroesPreferencias(habilitado = true) {
+  const consulta = useQuery({
+    enabled: habilitado,
+    queryKey: ['perfil', 'padroes'],
+    queryFn: async () => lerResposta(await api.perfil.padroes.$get()),
+    staleTime: 5 * 60_000,
+  });
+  const travadas = new Set<ChavePreferencia>(consulta.data?.travadas ?? []);
+  return { ...consulta, travada: (chave: ChavePreferencia) => travadas.has(chave) };
 }
