@@ -11,6 +11,7 @@ import { AvisoSemConexao } from './aviso-sem-conexao';
 import { BarraCompacta } from './barra-compacta';
 import { BarraSuperior } from './barra-superior';
 import { FaixaAmbiente } from './faixa-ambiente';
+import { FaixaAvisoGeral } from './faixa-aviso-geral';
 import { mostraAbas } from './itens-visiveis';
 import { MenuLateral } from './menu-lateral';
 import { MenuTopo } from './menu-topo';
@@ -56,6 +57,7 @@ export function AppShell() {
     <div className="flex h-dvh flex-col">
       <div aria-hidden className="hidden h-1 shrink-0 bg-red md:block" />
       <FaixaAmbiente />
+      <FaixaAvisoGeral />
       <BarraCompacta usuario={usuario} aoBuscar={abrirBusca} className="flex md:hidden" />
       {usuario.preferencias.posicaoMenu === 'topo' ? (
         <>

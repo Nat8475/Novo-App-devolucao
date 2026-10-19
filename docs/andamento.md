@@ -6,11 +6,51 @@
 
 ## Em andamento
 
-| Tarefa | Onde (nuvem / PC) | Branch | Áreas que ocupa | Desde |
-|---|---|---|---|---|
-| — | | | | |
+Rodada de subagentes da nuvem (19/10), cada um na sua cópia do repositório, juntados pela sessão principal na branch `claude/tarefas-pendentes-do400g`. Cada agente só mexe nas áreas listadas.
 
-## Próximos passos
+| Tarefa | Onde | Branch do agente | Áreas que ocupa | Desde |
+|---|---|---|---|---|
+| Admin Geral: aviso geral e manutenção, identidade e formato de dados, organização do menu | Nuvem | `agente/admin-geral` | `painel-admin/pagina-aviso-geral`, `pagina-identidade-e-padroes` (menos `secao-padroes-usuarios`), `pagina-organizacao-do-menu`, `shell/faixa-aviso-geral`, `shell/itens-visiveis`, `shared/aviso-geral`, `identidade`, `organizacao-menu`, `worker/routes/sistema`, tela de entrar | 19/10 |
+| Preferências de cada usuário (§16) e padrões/travas do Admin | Nuvem | `agente/preferencias` | `shared/preferencias`, `padroes-usuarios`, `features/perfil`, `painel-admin/secao-padroes-usuarios`, menus e barras do shell, `app-shell`, `atalhos-globais`, detalhe e lista de notas (modo de abrir, prévia), `routes/perfil` | 19/10 |
+| Auditoria, armazenamento em Integrações e backup | Nuvem | `agente/auditoria` | `painel-admin/pagina-auditoria`, `routes/auditoria`, `pagina-integracoes` (cartão de armazenamento), `.github/workflows/backup.yml`, `docs/deploy.md` | 19/10 |
+| Listas editáveis: nomes e cores dos status | Nuvem | `agente/status` | `shared/status-config`, `pagina-listas-editaveis`, `components/situacao`, onde os nomes dos status aparecem | 19/10 |
+| Base da Fase 3: tabelas e migração (única que mexe no banco) | Nuvem | `agente/base-fase-3` | `db/schema.ts`, `migrations/`, `wrangler.jsonc`, `worker-configuration.d.ts`, `docs/fase-3-contratos.md` | 19/10 |
+
+## O que falta (comparação com os requisitos e os protótipos, 19/10)
+
+> A lista anterior só tinha a configuração das integrações. Esta comparação foi feita tela a tela pelo nome e pelos campos; dentro de cada tela pode haver mais diferenças de visual.
+
+**Painel Admin** (protótipo da rodada 7, `5-painel-admin.html`; e rodadas 3c e 5):
+- [x] Menu na ordem e nos grupos do protótipo — feito na estrutura comum (19/10), com telas provisórias.
+- [ ] Aviso geral e manutenção agendada (faixa no topo, tela "Sistema em manutenção").
+- [ ] Identidade e padrões completa: logo, nome, ícone da aba, formato de dados (casas do peso, data), **padrões dos usuários novos e travas**. Hoje só tem Sessão.
+- [ ] Organização do menu (ordem, grupos e itens ocultos para todos, com prévia).
+- [ ] Listas editáveis: **status (nome e cor)** com verificação de contraste; padrões de texto de classificação.
+- [ ] Campos personalizados (em NFDs, fornecedores e transferências; aparecem nos cadastros, filtros e exportação).
+- [ ] Prazos e alertas (§11).
+- [ ] Metas e conquistas (§13.4).
+- [ ] **Auditoria** (§14, "mantida"; rodada 3c): os registros existem, falta a tela.
+- [ ] Integrações: cartões **Armazenamento** (espaço usado, aviso a partir de 80%) e **Relatórios em PDF** (gerador principal e PDFShift).
+- [ ] Modo TV, Produtividade e consumo, Webhooks (§13.5, §13.6, §17.1).
+- [ ] Usuários: reapresentar o tour (§19.7).
+
+**Preferências de cada usuário** (§16; rodada 3c `2-preferencias.html`, rodada 7):
+- [ ] Tema (claro, escuro, alto contraste, automático), densidade, tamanho da fonte, cor de destaque, animações — os tokens existem, nada aplica.
+- [ ] Modo do menu (expandido, recolhido, oculto), tela inicial, detalhe da nota (painel, janela, página inteira), prévia ao passar o mouse, avisos na tela, tabelas, exportação padrão.
+- [ ] Atalhos globais completos (só há `Ctrl+K` e `Alt+L`), lista de atalhos (`?`) e trocar a combinação em Meu perfil.
+- [ ] Meu perfil com as abas Perfil, Preferências, Notificações e Atalhos.
+
+**Requisitos sem nada feito:**
+- [ ] Alertas e central de notificações (§11): o sininho não faz nada.
+- [ ] Relatórios em PDF e exportação com escolha dos campos (§12).
+- [ ] Dashboard, ficha do fornecedor (painel), metas, Modo TV (§13).
+- [ ] Webhooks de saída (§17.1).
+- [ ] Backup periódico do banco (§14, §18.3).
+- [ ] Ajuda dentro do sistema e tour (§19.7).
+
+**Ordem combinada com o usuário (19/10):** (1) esta lista; (2) Painel Admin e (3) preferências por subagentes em paralelo, sem mexer nos mesmos arquivos; (4) Fase 3 também por subagentes, depois da base de tabelas (a única tarefa que mexe no banco), sem conflitar com os outros.
+
+## Configuração e decisões pendentes
 
 1. **Ligar o login com Google de verdade** (falta só configuração): criar o app OAuth no Google Cloud (tipo Externo, publicado "Em produção"), pôr o `GOOGLE_CLIENT_ID` no `wrangler.jsonc`, o segredo `GOOGLE_CLIENT_SECRET` e o `ADMIN_INICIAL_EMAIL` com `wrangler secret put`, e trocar `LOGIN_MODO` para `google`.
 2. **Ligar o Gmail de verdade** (falta só configuração; passo a passo em `docs/deploy.md`, seção 0, passo 5): escopo `gmail.send` e o URI `/api/integracoes/gmail/retorno` no app OAuth, Gmail API ativa, e "Autorizar conta" em Painel Admin › Integrações em cada ambiente. No ambiente de testes, cadastrar os endereços que recebem. Conferir os e-mails no modo escuro em contas reais (design §11).

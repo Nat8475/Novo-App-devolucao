@@ -1,5 +1,5 @@
-import { Bell, Search } from 'lucide-react';
-import { Button } from '@/client/components/ui/button';
+import { Search } from 'lucide-react';
+import { Sininho } from '@/client/features/notificacoes/sininho';
 import { cn } from '@/client/lib/utils';
 
 /** Barra superior do layout com menu lateral: busca rápida e notificações. */
@@ -34,9 +34,10 @@ export function BarraSuperior({
         </kbd>
       </button>
       <div className="ml-auto flex items-center gap-1.5">
-        <Button variant="ghost" size="icon" aria-label="Notificações">
-          <Bell />
-        </Button>
+        <Sininho
+          className="grid size-ctl place-items-center rounded-m text-ink2 hover:bg-surface2 hover:text-ink"
+          classeIcone="size-4.5"
+        />
       </div>
     </header>
   );

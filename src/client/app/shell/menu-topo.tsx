@@ -1,4 +1,5 @@
-import { Bell, ChevronDown, Search } from 'lucide-react';
+import { ChevronDown, Search } from 'lucide-react';
+import { Sininho } from '@/client/features/notificacoes/sininho';
 import { NavLink, useLocation, useNavigate } from 'react-router';
 import {
   DropdownMenu,
@@ -127,13 +128,10 @@ export function MenuTopo({
         >
           <Search aria-hidden className="size-4" />
         </button>
-        <button
-          type="button"
-          aria-label="Notificações"
+        <Sininho
           className="grid size-ctl place-items-center rounded-m text-sideink hover:bg-sidehover hover:text-white"
-        >
-          <Bell aria-hidden className="size-4" />
-        </button>
+          classeIcone="size-4"
+        />
         <MenuUsuario usuario={usuario} variante="topo" />
       </div>
     </header>

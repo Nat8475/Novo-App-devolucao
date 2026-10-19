@@ -35,6 +35,15 @@ import { rotasLixeira } from './routes/lixeira';
 import { rotasMovimentacoes } from './routes/movimentacoes';
 import { rotasProdutos } from './routes/produtos';
 import { rotasTransferencias } from './routes/transferencias';
+import { rotasAuditoria } from './routes/auditoria';
+import { rotasSistema } from './routes/sistema';
+import { rotasNotificacoes } from './routes/notificacoes';
+import { rotasAlertas } from './routes/alertas';
+import { rotasRelatorios } from './routes/relatorios';
+import { rotasDashboard } from './routes/dashboard';
+import { rotasTv } from './routes/tv';
+import { rotasWebhooks } from './routes/webhooks';
+import { rotasCamposPersonalizados } from './routes/campos-personalizados';
 import type { AppEnv } from './tipos';
 
 /**
@@ -96,6 +105,15 @@ export const app = new Hono<AppEnv>()
   .route('/comentarios', rotasComentarios)
   .route('/filial', rotasFilial)
   .route('/links-filial', rotasLinksFilial)
+  .route('/auditoria', rotasAuditoria)
+  .route('/sistema', rotasSistema)
+  .route('/notificacoes', rotasNotificacoes)
+  .route('/alertas', rotasAlertas)
+  .route('/relatorios', rotasRelatorios)
+  .route('/dashboard', rotasDashboard)
+  .route('/tv', rotasTv)
+  .route('/webhooks', rotasWebhooks)
+  .route('/campos-personalizados', rotasCamposPersonalizados)
   .notFound((c) => c.json({ erro: 'Endereço não encontrado.' }, 404))
   .onError((erro, c) => {
     if (erro instanceof HTTPException) {

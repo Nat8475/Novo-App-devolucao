@@ -1,4 +1,5 @@
-import { Bell, Menu, Search } from 'lucide-react';
+import { Menu, Search } from 'lucide-react';
+import { Sininho } from '@/client/features/notificacoes/sininho';
 import { Dialog } from 'radix-ui';
 import { useState } from 'react';
 import { useLocation } from 'react-router';
@@ -64,9 +65,7 @@ export function BarraCompacta({
       >
         <Search aria-hidden className="size-5" />
       </button>
-      <button type="button" aria-label="Notificações" className={classeBotao}>
-        <Bell aria-hidden className="size-5" />
-      </button>
+      <Sininho className={classeBotao} classeIcone="size-5" />
     </header>
   );
 }

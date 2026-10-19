@@ -4,6 +4,7 @@ import { CarregandoFormulario } from '@/client/components/carregando';
 import { Button } from '@/client/components/ui/button';
 import { Campo, Entrada, Selecao } from '@/client/components/ui/campo';
 import { useConfiguracao, useSalvarConfiguracao } from './usar-admin';
+import { SecaoPadroesUsuarios } from './secao-padroes-usuarios';
 
 type ConfigSessao = Configuracao<'sessao'>;
 
@@ -130,6 +131,7 @@ function SecaoSessao() {
           {salvar.error.message}
         </p>
       )}
+      <SecaoPadroesUsuarios />
     </section>
   );
 }
