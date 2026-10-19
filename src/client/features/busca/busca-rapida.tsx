@@ -6,10 +6,10 @@ import { ROTULOS_TIPO_NOTA } from '@/shared/alertas';
 import { contemPalavras, interpretarBusca } from '@/shared/busca';
 import { formatarCnpj } from '@/shared/cnpj';
 import { formatarNumeroNota } from '@/shared/formatacao';
-import { ROTULOS_STATUS_NOTA } from '@/shared/notas';
 import type { Permissao } from '@/shared/permissoes';
 import { gruposVisiveis } from '@/client/app/shell/itens-visiveis';
 import { Placa } from '@/client/components/placa';
+import { useNomesStatus } from '@/client/features/status/usar-status';
 import { cn } from '@/client/lib/utils';
 import { useBusca, useBuscarAgora } from './usar-busca';
 
@@ -62,6 +62,7 @@ function ConteudoBusca({
 }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  const nomes = useNomesStatus();
   const [texto, setTexto] = useState('');
   const [ativo, setAtivo] = useState(0);
   const { data, isError, atualizando, habilitado } = useBusca(texto);
@@ -99,9 +100,7 @@ function ConteudoBusca({
         </>
       ),
       detalhe:
-        nota.status === 'pendente'
-          ? `${ROTULOS_STATUS_NOTA[nota.status]} · ${nota.dias} d`
-          : ROTULOS_STATUS_NOTA[nota.status],
+        nota.status === 'pendente' ? `${nomes[nota.status]} · ${nota.dias} d` : nomes[nota.status],
       abrir: () => abrirNota(nota.id),
     })),
     ...(resultados?.fornecedores ?? []).map((fornecedor): Item => ({

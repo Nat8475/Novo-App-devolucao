@@ -13,6 +13,7 @@ import { RouterProvider } from 'react-router';
 import { prepararAplicativo } from './app/aplicativo/instalacao';
 import { router } from './app/rotas';
 import { CHAVE_SESSAO } from './features/acesso/usar-sessao';
+import { CoresDosStatus } from './features/status/cores-dos-status';
 import { ErroApi } from './lib/api';
 
 // Sessão que terminou no meio do uso (401): volta para o login.
@@ -30,6 +31,7 @@ prepararAplicativo();
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
+      <CoresDosStatus />
       <RouterProvider router={router} />
     </QueryClientProvider>
   </StrictMode>,
