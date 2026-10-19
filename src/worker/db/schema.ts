@@ -35,6 +35,12 @@ import { ALCANCES_VISAO, LAYOUTS_VISAO, TELAS_VISAO, type FiltrosVisao } from '.
 
 const agora = sql`(unixepoch('subsec') * 1000)`;
 
+/**
+ * Valores dos campos personalizados de um registro, pela chave do id do campo (texto). Lista
+ * guarda a opção escolhida; sim/não, boolean; data, `AAAA-MM-DD`; número, number.
+ */
+export type ValoresCamposPersonalizados = Record<string, string | number | boolean | null>;
+
 const criadoEm = () => integer('criado_em', { mode: 'timestamp_ms' }).notNull().default(agora);
 const atualizadoEm = () =>
   integer('atualizado_em', { mode: 'timestamp_ms' }).notNull().default(agora);
@@ -155,6 +161,11 @@ export const auditoria = sqliteTable(
     index('auditoria_usuario').on(t.usuarioId),
     index('auditoria_entidade').on(t.entidade, t.entidadeId),
     index('auditoria_acao').on(t.acao),
+    /**
+     * Movimento do período no dashboard e nos relatórios (Fase 3): conta ações como
+     * `nota.devolvida`, `nota.vendida`, `nota.arquivada` e `nota.reaberta` num intervalo de datas.
+     */
+    index('auditoria_acao_data').on(t.acao, t.ocorridoEm),
   ],
 );
 
@@ -238,6 +249,11 @@ export const fornecedores = sqliteTable(
       .$type<AlertaFornecedor>()
       .notNull()
       .default({ desligado: false, prazoDias: null, prazoPorTipo: null, frequencia: null }),
+    /** Valores dos campos personalizados (requisitos §17), pelo id do campo. */
+    camposPersonalizados: text('campos_personalizados', { mode: 'json' })
+      .$type<ValoresCamposPersonalizados>()
+      .notNull()
+      .default({}),
     ativo: integer('ativo', { mode: 'boolean' }).notNull().default(true),
     /** `nfd`: criado automaticamente; `manual`: digitado (a 1ª NFD atualiza com o XML). */
     origem: text('origem', { enum: ['nfd', 'manual'] }).notNull(),
@@ -428,6 +444,11 @@ export const notas = sqliteTable(
     ...colunasLixeira(),
     /** Nota manual já conferida com o XML ("Completar com o XML"; rodada 3a, tela 6). */
     xmlConferidoEm: integer('xml_conferido_em', { mode: 'timestamp_ms' }),
+    /** Valores dos campos personalizados (requisitos §17), pelo id do campo. */
+    camposPersonalizados: text('campos_personalizados', { mode: 'json' })
+      .$type<ValoresCamposPersonalizados>()
+      .notNull()
+      .default({}),
     criadoPor: integer('criado_por')
       .notNull()
       .references(() => usuarios.id),
@@ -663,6 +684,11 @@ export const transferencias = sqliteTable(
     recebedor: text('recebedor').notNull().default(''),
     canceladaEm: integer('cancelada_em', { mode: 'timestamp_ms' }),
     motivoCancelamento: text('motivo_cancelamento').notNull().default(''),
+    /** Valores dos campos personalizados (requisitos §17), pelo id do campo. */
+    camposPersonalizados: text('campos_personalizados', { mode: 'json' })
+      .$type<ValoresCamposPersonalizados>()
+      .notNull()
+      .default({}),
     criadoPor: integer('criado_por')
       .notNull()
       .references(() => usuarios.id),
@@ -932,4 +958,334 @@ export const comentarios = sqliteTable(
     ...colunasLixeira(),
   },
   (t) => [index('comentarios_entidade').on(t.entidade, t.entidadeId, t.criadoEm)],
+);
+
+// ---------------------------------------------------------------------------------------------
+// Fase 3 · Gestão (requisitos §11, §12, §13, §17 e §17.1). O contrato de cada tabela (quem
+// grava, quem lê, retenção) está em docs/fase-3-contratos.md. As listas de valores (`enum`)
+// ficam aqui até a tarefa de cada área movê-las para `src/shared`: em SQLite o `enum` do Drizzle
+// não vira restrição no banco, então trocar a lista não gera migração.
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Central de notificações (requisitos §11.3; rodada 5, tela 4): avisos de cada usuário no
+ * sininho. Sobre o que cada um quer ser avisado e por qual canal fica nas preferências
+ * (`usuarios.preferencias`). A limpeza diária apaga as antigas.
+ */
+export const notificacoes = sqliteTable(
+  'notificacoes',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    usuarioId: integer('usuario_id')
+      .notNull()
+      .references(() => usuarios.id, { onDelete: 'cascade' }),
+    tipo: text('tipo', {
+      enum: [
+        'mencao',
+        'nfd-nova',
+        'email-falha',
+        'prazo-vencendo',
+        'entrega-confirmada',
+        'transferencia-vencida',
+      ] as const,
+    }).notNull(),
+    /** Texto pronto para a tela (ex.: "14 NFDs lançadas por Diego Prado."). */
+    texto: text('texto').notNull(),
+    /** Endereço da tela que a notificação abre (ex.: `/transferencias/124`). */
+    link: text('link'),
+    /** Registro de origem (ex.: `nota`, `transferencia`, `comentario`, `lancamento`). */
+    entidade: text('entidade'),
+    entidadeId: integer('entidade_id'),
+    /** Quem causou o aviso (ex.: quem mencionou); null = o sistema. */
+    autorId: integer('autor_id').references(() => usuarios.id, { onDelete: 'set null' }),
+    /** Dados extras para a tela (ex.: trecho do comentário, quantidade de notas). */
+    dados: text('dados', { mode: 'json' }).$type<Record<string, unknown>>().notNull().default({}),
+    lidaEm: integer('lida_em', { mode: 'timestamp_ms' }),
+    /** Já foi por e-mail (na hora ou no resumo diário): não entra de novo no resumo. */
+    enviadaPorEmailEm: integer('enviada_por_email_em', { mode: 'timestamp_ms' }),
+    criadoEm: criadoEm(),
+  },
+  (t) => [
+    index('notificacoes_usuario').on(t.usuarioId, t.criadoEm),
+    index('notificacoes_nao_lidas')
+      .on(t.usuarioId)
+      .where(sql`${t.lidaEm} is null`),
+    index('notificacoes_data').on(t.criadoEm),
+  ],
+);
+
+/**
+ * PDFs de relatório (requisitos §12; rodada 5, tela 1): cada geração, manual ou agendada. O PDF
+ * fica no R2 e baixar de novo não gera outra conversão. Passado o prazo `retencao.relatorios`, a
+ * limpeza apaga o arquivo do R2 e marca `arquivo_apagado_em`; a linha fica (é pequena) para o
+ * consumo do Painel Admin e o histórico.
+ */
+export const relatorios = sqliteTable(
+  'relatorios',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    tipo: text('tipo', {
+      enum: [
+        'diario',
+        'semanal',
+        'mensal',
+        'fornecedor',
+        'tipo-nota',
+        'tipo-frete',
+        'pendentes',
+        'faltas',
+      ] as const,
+    }).notNull(),
+    /** Título exibido na lista (ex.: "Mensal · setembro/2026"). */
+    titulo: text('titulo').notNull(),
+    /** Filtros usados: fornecedor ou raiz do CNPJ, filial, tipo de nota… */
+    filtros: text('filtros', { mode: 'json' })
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
+    /** Período coberto; null nos retratos (ex.: pendentes no momento). */
+    periodoInicio: integer('periodo_inicio', { mode: 'timestamp_ms' }),
+    periodoFim: integer('periodo_fim', { mode: 'timestamp_ms' }),
+    /**
+     * Hash de tipo + filtros + período: acha o PDF já gerado do mesmo relatório ("Já existe um
+     * PDF deste período").
+     */
+    assinatura: text('assinatura').notNull(),
+    situacao: text('situacao', { enum: ['gerando', 'pronto', 'falhou'] as const })
+      .notNull()
+      .default('gerando'),
+    /** `principal` = Browser Rendering da Cloudflare; `reserva` = PDFShift. */
+    gerador: text('gerador', { enum: ['principal', 'reserva'] as const }),
+    origem: text('origem', { enum: ['manual', 'agendado'] as const }).notNull(),
+    chaveR2: text('chave_r2'),
+    /** Tamanho do PDF, em bytes. */
+    tamanho: integer('tamanho'),
+    paginas: integer('paginas'),
+    /** Tempo de navegador gasto (base do consumo do Browser Rendering: 10 min/dia). */
+    duracaoMs: integer('duracao_ms'),
+    /** Motivo da falha, pronto para a tela. */
+    erro: text('erro'),
+    /** null = gerado pela tarefa agendada. */
+    criadoPor: integer('criado_por').references(() => usuarios.id),
+    criadoEm: criadoEm(),
+    concluidoEm: integer('concluido_em', { mode: 'timestamp_ms' }),
+    arquivoApagadoEm: integer('arquivo_apagado_em', { mode: 'timestamp_ms' }),
+  },
+  (t) => [
+    index('relatorios_data').on(t.criadoEm),
+    index('relatorios_assinatura').on(t.assinatura, t.situacao),
+    uniqueIndex('relatorios_chave_r2_unica')
+      .on(t.chaveR2)
+      .where(sql`${t.chaveR2} is not null`),
+  ],
+);
+
+/**
+ * Cada execução de um alerta por tipo (requisitos §11.1 e §11.2): impede enviar o mesmo alerta
+ * duas vezes no mesmo período (o cron roda a cada 5 minutos) e guarda o que saiu. A configuração
+ * dos tipos fica em `alertas`; as regras de nota parada por fornecedor, em `fornecedores.alerta`.
+ */
+export const alertasEnvios = sqliteTable(
+  'alertas_envios',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    tipo: text('tipo', {
+      enum: [
+        'nota-parada',
+        'transferencia-vencida',
+        'relatorio-diario',
+        'relatorio-semanal',
+        'relatorio-mensal',
+        'relatorio-pendentes',
+        'cadastro-incompleto',
+        'falhas-sistema',
+      ] as const,
+    }).notNull(),
+    /**
+     * O que o envio cobre dentro do tipo: vazio no envio geral; nas falhas do sistema, a falha
+     * (ex.: `email:123`, `armazenamento-80`), para avisar cada uma uma vez só.
+     */
+    referencia: text('referencia').notNull().default(''),
+    /** Período do envio: `2026-10-19` (diário), `2026-W43` (semanal), `2026-10` (mensal). */
+    periodo: text('periodo').notNull(),
+    /** `vazio` = nada a avisar, e o tipo não envia nesse caso. */
+    situacao: text('situacao', { enum: ['enviado', 'vazio', 'falhou'] as const }).notNull(),
+    /** Quantos itens o alerta avisou (notas, transferências, fornecedores…). */
+    quantidade: integer('quantidade').notNull().default(0),
+    /** Ex.: ids dos fornecedores incluídos na nota parada (para a frequência de cada um). */
+    detalhes: text('detalhes', { mode: 'json' })
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
+    emailId: integer('email_id').references(() => emails.id, { onDelete: 'set null' }),
+    relatorioId: integer('relatorio_id').references(() => relatorios.id, { onDelete: 'set null' }),
+    erro: text('erro'),
+    executadoEm: integer('executado_em', { mode: 'timestamp_ms' }).notNull().default(agora),
+  },
+  (t) => [
+    uniqueIndex('alertas_envios_periodo_unico').on(t.tipo, t.referencia, t.periodo),
+    index('alertas_envios_data').on(t.executadoEm),
+  ],
+);
+
+/**
+ * Seleções de campos salvas para a exportação (requisitos §12, "Exportação para outros setores";
+ * rodada 4, tela 6). Mesmo modelo de dono e alcance das visões salvas.
+ */
+export const selecoesExportacao = sqliteTable(
+  'selecoes_exportacao',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    nome: text('nome').notNull(),
+    /** Lista de onde se exporta (por enquanto só a de notas). */
+    tela: text('tela', { enum: ['notas'] as const })
+      .notNull()
+      .default('notas'),
+    /** Uma linha por nota ou por item da nota. */
+    linhaPor: text('linha_por', { enum: ['nota', 'item'] as const })
+      .notNull()
+      .default('nota'),
+    /** Campos na ordem das colunas (os personalizados como `campo:<id>`). */
+    campos: text('campos', { mode: 'json' }).$type<string[]>().notNull().default([]),
+    /** null = formato padrão do usuário (preferências). */
+    formato: text('formato', { enum: ['xlsx', 'csv', 'pdf'] as const }),
+    donoId: integer('dono_id')
+      .notNull()
+      .references(() => usuarios.id),
+    alcance: text('alcance', { enum: ALCANCES_VISAO }).notNull().default('eu'),
+    /** Cargo que vê, quando o alcance é "cargo". Se o cargo for excluído, só o dono vê. */
+    cargoId: integer('cargo_id').references(() => cargos.id, { onDelete: 'set null' }),
+    criadoEm: criadoEm(),
+    atualizadoEm: atualizadoEm(),
+  },
+  (t) => [
+    index('selecoes_exportacao_dono').on(t.donoId),
+    index('selecoes_exportacao_alcance').on(t.alcance),
+  ],
+);
+
+/**
+ * Links do Modo TV (requisitos §13.6; rodada 5, `3-modo-tv.html`): mostram só o Modo TV, sem
+ * login. O Admin gera e revoga; gerar outro revoga o atual. O token fica em hash (para conferir
+ * o acesso) e cifrado com `CHAVE_CRIPTOGRAFIA` (para o Admin copiar o link de novo).
+ */
+export const linksTv = sqliteTable(
+  'links_tv',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    tokenHash: text('token_hash').notNull(),
+    tokenCifrado: text('token_cifrado').notNull(),
+    /** Última vez que a TV abriu ou atualizou ("aberto hoje 07:02"). */
+    abertoEm: integer('aberto_em', { mode: 'timestamp_ms' }),
+    revogadoEm: integer('revogado_em', { mode: 'timestamp_ms' }),
+    revogadoPor: integer('revogado_por').references(() => usuarios.id),
+    criadoPor: integer('criado_por')
+      .notNull()
+      .references(() => usuarios.id),
+    criadoEm: criadoEm(),
+  },
+  (t) => [uniqueIndex('links_tv_token_unico').on(t.tokenHash)],
+);
+
+/**
+ * Webhooks de saída (requisitos §17.1; rodada 5, `4-admin-metas-consumo-e-webhooks.html`):
+ * endereços externos avisados dos eventos escolhidos. A chave secreta assina as mensagens; fica
+ * cifrada com `CHAVE_CRIPTOGRAFIA` e a tela mostra só os 4 últimos caracteres.
+ */
+export const webhooks = sqliteTable('webhooks', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  nome: text('nome').notNull(),
+  url: text('url').notNull(),
+  ligado: integer('ligado', { mode: 'boolean' }).notNull().default(true),
+  /** Eventos enviados a este endereço (ex.: `nfd.lancada`, `entrega.registrada`). */
+  eventos: text('eventos', { mode: 'json' }).$type<string[]>().notNull().default([]),
+  segredoCifrado: text('segredo_cifrado').notNull(),
+  segredoUltimos4: text('segredo_ultimos4').notNull(),
+  criadoPor: integer('criado_por').references(() => usuarios.id),
+  criadoEm: criadoEm(),
+  atualizadoEm: atualizadoEm(),
+});
+
+/**
+ * Entregas dos webhooks (requisitos §17.1): uma linha por evento e endereço, gravada junto com a
+ * ação que gerou o evento (`db.batch()`) e enviada pelo cron. É também o histórico da tela: as
+ * novas tentativas automáticas (intervalos crescentes) e o reenvio manual voltam a linha para
+ * `pendente`. A limpeza diária apaga as antigas.
+ */
+export const webhooksEntregas = sqliteTable(
+  'webhooks_entregas',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    webhookId: integer('webhook_id')
+      .notNull()
+      .references(() => webhooks.id, { onDelete: 'cascade' }),
+    /** Nome do evento (ex.: `entrega.registrada`; `teste` no envio de teste). */
+    evento: text('evento').notNull(),
+    /** Identificador único do evento (ex.: `evt_01J9ZQ…`), o mesmo em todos os endereços. */
+    eventoId: text('evento_id').notNull(),
+    /** Mensagem JSON exatamente como é enviada (versão, evento, id, quando, por, dados). */
+    mensagem: text('mensagem').notNull(),
+    situacao: text('situacao', { enum: ['pendente', 'enviando', 'entregue', 'falhou'] as const })
+      .notNull()
+      .default('pendente'),
+    /** Tentativas feitas até agora. */
+    tentativas: integer('tentativas').notNull().default(0),
+    /**
+     * Quando tentar (de novo), enquanto pendente; enquanto `enviando`, até quando a tentativa vale
+     * (passado esse prazo, o cron retoma a linha, caso a execução anterior tenha caído).
+     */
+    proximaTentativaEm: integer('proxima_tentativa_em', { mode: 'timestamp_ms' }).default(agora),
+    ultimaTentativaEm: integer('ultima_tentativa_em', { mode: 'timestamp_ms' }),
+    /** Código HTTP da última resposta (null = sem resposta). */
+    statusHttp: integer('status_http'),
+    /** Começo do corpo da última resposta (até 500 caracteres). */
+    resposta: text('resposta'),
+    /** Motivo da falha, pronto para a tela (ex.: "Sem resposta em 10 s"). */
+    erro: text('erro'),
+    duracaoMs: integer('duracao_ms'),
+    /** Quem pediu o último reenvio manual. */
+    reenviadoPor: integer('reenviado_por').references(() => usuarios.id),
+    criadoEm: criadoEm(),
+  },
+  (t) => [
+    uniqueIndex('webhooks_entregas_evento_unico').on(t.webhookId, t.eventoId),
+    index('webhooks_entregas_historico').on(t.webhookId, t.criadoEm),
+    index('webhooks_entregas_fila')
+      .on(t.proximaTentativaEm)
+      .where(sql`${t.situacao} in ('pendente', 'enviando')`),
+    index('webhooks_entregas_data').on(t.criadoEm),
+  ],
+);
+
+/**
+ * Campos personalizados (requisitos §17; rodada 3c, "Listas e campos"): campos novos em NFDs,
+ * fornecedores e transferências, sem alterar o sistema. Os valores ficam na coluna
+ * `campos_personalizados` de cada registro, pela chave do id do campo. Campo que não se usa mais
+ * é desativado (não excluído), para os valores antigos continuarem legíveis.
+ */
+export const camposPersonalizados = sqliteTable(
+  'campos_personalizados',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    entidade: text('entidade', {
+      enum: ['nota', 'fornecedor', 'transferencia'] as const,
+    }).notNull(),
+    nome: text('nome').notNull(),
+    tipo: text('tipo', {
+      enum: ['texto', 'numero', 'data', 'lista', 'sim-nao'] as const,
+    }).notNull(),
+    /** Opções do tipo `lista`. */
+    opcoes: text('opcoes', { mode: 'json' }).$type<string[]>().notNull().default([]),
+    obrigatorio: integer('obrigatorio', { mode: 'boolean' }).notNull().default(false),
+    /** Texto de ajuda exibido junto do campo. */
+    ajuda: text('ajuda').notNull().default(''),
+    ordem: integer('ordem').notNull().default(0),
+    ativo: integer('ativo', { mode: 'boolean' }).notNull().default(true),
+    criadoEm: criadoEm(),
+    atualizadoEm: atualizadoEm(),
+  },
+  (t) => [
+    uniqueIndex('campos_personalizados_nome_unico').on(t.entidade, sql`lower(${t.nome})`),
+    index('campos_personalizados_entidade').on(t.entidade, t.ativo, t.ordem),
+  ],
 );
