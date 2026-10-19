@@ -205,7 +205,13 @@ describe('preferências', () => {
       json: { posicaoMenu: 'topo' },
     });
     expect(await resposta.json()).toEqual({
-      preferencias: { posicaoMenu: 'topo', visaoNotas: 'tabela' },
+      preferencias: {
+        posicaoMenu: 'topo',
+        visaoNotas: 'tabela',
+        leituraSom: true,
+        leituraVibracao: true,
+        leituraContinua: true,
+      },
     });
 
     const sessao = await amb.requisitar('/api/auth/sessao');

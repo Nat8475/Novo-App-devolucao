@@ -1,41 +1,26 @@
+import type { Preferencias } from '@/shared/preferencias';
+
 /**
  * Som e vibração da leitura (requisitos §16.2): bipe diferente para leitura certa e errada, e a
- * leitura contínua (após ler, já fica pronto para o próximo). Enquanto as preferências do usuário
- * não têm estas opções, ficam guardadas no aparelho.
+ * leitura contínua (após ler, já fica pronto para o próximo). Vêm das preferências do usuário.
  */
-export type AjustesLeitura = { somEVibracao: boolean; leituraContinua: boolean };
-
-const CHAVE = 'rms.conferencia.ajustes';
-const PADRAO: AjustesLeitura = { somEVibracao: true, leituraContinua: true };
-
-export function lerAjustes(): AjustesLeitura {
-  try {
-    const texto = localStorage.getItem(CHAVE);
-    if (texto) return { ...PADRAO, ...(JSON.parse(texto) as Partial<AjustesLeitura>) };
-  } catch {
-    // Sem armazenamento: usa o padrão.
-  }
-  return PADRAO;
-}
-
-export function gravarAjustes(ajustes: AjustesLeitura) {
-  try {
-    localStorage.setItem(CHAVE, JSON.stringify(ajustes));
-  } catch {
-    // Sem armazenamento: vale só nesta página.
-  }
-}
+export type AjustesLeitura = Pick<
+  Preferencias,
+  'leituraSom' | 'leituraVibracao' | 'leituraContinua'
+>;
 
 let audio: AudioContext | null = null;
 
 /** Bipe curto e agudo (certo) ou dois graves (aviso/erro), e vibração correspondente. */
 export function sinalizar(tipo: 'certo' | 'aviso', ajustes: AjustesLeitura) {
-  if (!ajustes.somEVibracao) return;
-  try {
-    navigator.vibrate?.(tipo === 'certo' ? 60 : [120, 80, 120]);
-  } catch {
-    // Aparelho sem vibração.
+  if (ajustes.leituraVibracao) {
+    try {
+      navigator.vibrate?.(tipo === 'certo' ? 60 : [120, 80, 120]);
+    } catch {
+      // Aparelho sem vibração.
+    }
   }
+  if (!ajustes.leituraSom) return;
   try {
     audio ??= new AudioContext();
     const tons =
