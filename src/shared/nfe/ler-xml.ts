@@ -2,6 +2,7 @@ import { XMLParser } from 'fast-xml-parser';
 import type { TipoNota } from '../alertas';
 import type { Configuracao } from '../configuracoes';
 import { normalizarChave, partesDaChave, validarChave } from './chave-acesso';
+import { normalizarTexto } from './padroes-classificacao';
 
 /** Que documento é o XML (requisitos §3.1). */
 export type DocumentoNota = 'nfd' | 'nf-venda' | 'desconhecido';
@@ -70,10 +71,7 @@ const parser = new XMLParser({
   isArray: (nome) => ['det', 'vol', 'NFref'].includes(nome),
 });
 
-/** Sem acentos e em minúsculas, para comparar textos. */
-export function normalizarTexto(texto: string): string {
-  return texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-}
+export { normalizarTexto };
 
 /**
  * Lê o XML da NF-e (com ou sem o `nfeProc` do Meu DANFE), extrai os dados e classifica
