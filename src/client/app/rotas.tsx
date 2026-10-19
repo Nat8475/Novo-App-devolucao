@@ -35,6 +35,19 @@ import { PaginaNotas } from '@/client/features/notas/pagina-notas';
 import { PaginaPerfil } from '@/client/features/perfil/pagina-perfil';
 import { PaginaCargos } from '@/client/features/usuarios/pagina-cargos';
 import { PaginaUsuarios } from '@/client/features/usuarios/pagina-usuarios';
+import { PaginaAvisoGeral } from '@/client/features/painel-admin/pagina-aviso-geral';
+import { PaginaOrganizacaoMenu } from '@/client/features/painel-admin/pagina-organizacao-do-menu';
+import { PaginaCamposPersonalizados } from '@/client/features/painel-admin/pagina-campos-personalizados';
+import { PaginaPrazosEAlertas } from '@/client/features/painel-admin/pagina-prazos-e-alertas';
+import { PaginaMetasEConquistas } from '@/client/features/painel-admin/pagina-metas-e-conquistas';
+import { PaginaAuditoria } from '@/client/features/painel-admin/pagina-auditoria';
+import { PaginaModoTv } from '@/client/features/painel-admin/pagina-modo-tv';
+import { PaginaProdutividadeEConsumo } from '@/client/features/painel-admin/pagina-produtividade-e-consumo';
+import { PaginaWebhooks } from '@/client/features/painel-admin/pagina-webhooks';
+import { PaginaDashboard } from '@/client/features/dashboard/pagina-dashboard';
+import { PaginaAvisos } from '@/client/features/notificacoes/pagina-avisos';
+import { PaginaRelatorios } from '@/client/features/relatorios/pagina-relatorios';
+import { PaginaTv } from '@/client/features/tv/pagina-tv';
 import { ErroInesperado } from './erro-inesperado';
 import { itensMenu } from './navegacao';
 import { PaginaEmConstrucao } from './pagina-em-construcao';
@@ -53,6 +66,8 @@ export const router = createBrowserRouter([
       { path: '/f/:token', element: <PaginaFilial /> },
       // Documentos impressos no navegador, fora do menu (requisitos §12). Exigem login (API).
       { path: '/imprimir/:documento', element: <PaginaImprimir /> },
+      // Modo TV, aberto pelo link na TV, sem login (requisitos §13.6).
+      { path: '/tv/:token', element: <PaginaTv /> },
       {
         element: <AppShell />,
         children: [
@@ -65,6 +80,78 @@ export const router = createBrowserRouter([
                 path: '/painel-admin',
                 element: <LayoutAdmin />,
                 children: [
+                  {
+                    path: 'aviso-geral',
+                    element: (
+                      <RequerPermissao permissao="painelAdmin">
+                        <PaginaAvisoGeral />
+                      </RequerPermissao>
+                    ),
+                  },
+                  {
+                    path: 'organizacao-do-menu',
+                    element: (
+                      <RequerPermissao permissao="painelAdmin">
+                        <PaginaOrganizacaoMenu />
+                      </RequerPermissao>
+                    ),
+                  },
+                  {
+                    path: 'campos-personalizados',
+                    element: (
+                      <RequerPermissao permissao="painelAdmin">
+                        <PaginaCamposPersonalizados />
+                      </RequerPermissao>
+                    ),
+                  },
+                  {
+                    path: 'prazos-e-alertas',
+                    element: (
+                      <RequerPermissao permissao="painelAdmin">
+                        <PaginaPrazosEAlertas />
+                      </RequerPermissao>
+                    ),
+                  },
+                  {
+                    path: 'metas-e-conquistas',
+                    element: (
+                      <RequerPermissao permissao="painelAdmin">
+                        <PaginaMetasEConquistas />
+                      </RequerPermissao>
+                    ),
+                  },
+                  {
+                    path: 'auditoria',
+                    element: (
+                      <RequerPermissao permissao="auditoria">
+                        <PaginaAuditoria />
+                      </RequerPermissao>
+                    ),
+                  },
+                  {
+                    path: 'modo-tv',
+                    element: (
+                      <RequerPermissao permissao="painelAdmin">
+                        <PaginaModoTv />
+                      </RequerPermissao>
+                    ),
+                  },
+                  {
+                    path: 'produtividade-e-consumo',
+                    element: (
+                      <RequerPermissao permissao="painelAdmin">
+                        <PaginaProdutividadeEConsumo />
+                      </RequerPermissao>
+                    ),
+                  },
+                  {
+                    path: 'webhooks',
+                    element: (
+                      <RequerPermissao permissao="painelAdmin">
+                        <PaginaWebhooks />
+                      </RequerPermissao>
+                    ),
+                  },
                   {
                     path: 'identidade-e-padroes',
                     element: (
@@ -308,15 +395,19 @@ export const router = createBrowserRouter([
                       '/conferencia',
                       '/catalogo-de-produtos',
                       '/lixeira',
+                      '/dashboard',
+                      '/relatorios',
                     ].includes(item.caminho),
                 )
                 .map((item) => ({
                   path: item.caminho,
                   element: <PaginaEmConstrucao titulo={item.titulo} fase={item.fase} />,
                 })),
+              { path: '/dashboard', element: <PaginaDashboard /> },
+              { path: '/relatorios', element: <PaginaRelatorios /> },
               { path: '/perfil', element: <PaginaPerfil /> },
               // Avisos do usuário (barra de abas do celular, rodada 7): central de notificações.
-              { path: '/avisos', element: <PaginaEmConstrucao titulo="Avisos" fase={3} /> },
+              { path: '/avisos', element: <PaginaAvisos /> },
               { path: '*', element: <PaginaNaoEncontrada /> },
             ],
           },

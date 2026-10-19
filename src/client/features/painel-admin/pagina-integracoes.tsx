@@ -14,6 +14,7 @@ import { CampoDias } from '@/client/components/ui/campo-dias';
 import { CampoEmails } from '@/client/components/ui/campo-emails';
 import { Confirmacao } from '@/client/components/ui/confirmacao';
 import { cn } from '@/client/lib/utils';
+import { CartaoArmazenamento } from './cartao-armazenamento';
 import {
   useConfiguracao,
   useDesconectarGmail,
@@ -53,8 +54,8 @@ const VOLTA_GMAIL: Record<string, { ok: boolean; mensagem: string }> = {
 };
 
 /**
- * Painel Admin › Integrações (requisitos §2 e §17; rodada 3c): Meu DANFE e a conta do Gmail
- * que envia os e-mails.
+ * Painel Admin › Integrações (requisitos §2 e §17; rodada 3c): Meu DANFE, a conta do Gmail
+ * que envia os e-mails e o espaço usado no armazenamento de arquivos.
  */
 export function PaginaIntegracoes() {
   const { data, isPending, error } = useIntegracoes();
@@ -81,6 +82,7 @@ export function PaginaIntegracoes() {
         <div className="mt-5 grid items-start gap-4 xl:grid-cols-2">
           <CartaoMeuDanfe estado={data.meuDanfe} />
           <CartaoGmail estado={data.gmail} />
+          <CartaoArmazenamento />
         </div>
       )}
 

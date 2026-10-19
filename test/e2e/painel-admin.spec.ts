@@ -5,7 +5,7 @@ test('e-mails fixos: adicionar com os tipos e pausar', async ({ page }) => {
   const email = `devolucao.${sufixoUnico()}@transben.com.br`;
   await entrar(page);
   await page.getByRole('link', { name: 'Painel Admin' }).click();
-  await expect(page).toHaveURL(/\/painel-admin\/identidade-e-padroes$/);
+  await expect(page).toHaveURL(/\/painel-admin\/aviso-geral$/);
   await page.getByRole('link', { name: 'E-mails fixos' }).click();
 
   await page.getByRole('button', { name: 'Adicionar e-mail' }).first().click();

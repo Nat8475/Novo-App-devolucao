@@ -6,11 +6,54 @@
 
 ## Em andamento
 
-| Tarefa | Onde (nuvem / PC) | Branch | Áreas que ocupa | Desde |
-|---|---|---|---|---|
-| — | | | | |
+Nenhuma tarefa rodando agora. A rodada de subagentes da nuvem (19/10) foi **parada pelo usuário** antes de terminar; o trabalho de cada agente foi guardado como **rascunho** numa branch própria no GitHub, **sem juntar** na `claude/tarefas-pendentes-do400g` nem na `Main`. Os agentes não rodaram o `npm run check`. Quem retomar uma delas: traga a branch, rode `npm run check` e os testes de tela, termine o que falta e só então junte.
 
-## Próximos passos
+| Branch (rascunho) | O que tem | Situação | Áreas que ocupa |
+|---|---|---|---|
+| `agente/base-fase-3` | Tabelas da Fase 3 e migração, binding do Browser Rendering nos dois ambientes, `docs/fase-3-contratos.md` | Parece completa (3 commits); conferir a migração antes de juntar. **Única que mexe no banco** | `db/schema.ts`, `migrations/`, `wrangler.jsonc`, `worker-configuration.d.ts` |
+| `agente/status` | Nomes e cores dos status com verificação de contraste, aplicados nas telas e no e-mail de reabertura; validação dos padrões de texto de classificação | Último commit é rascunho (teste de tela pela metade) | `shared/status-config`, `pagina-listas-editaveis`, `components/situacao`, `shared/nfe/` |
+| `agente/admin-geral` | API do aviso geral, manutenção, identidade e organização do menu; formato de peso e data | Telas pela metade (último commit é rascunho) | `pagina-aviso-geral`, `pagina-identidade-e-padroes`, `pagina-organizacao-do-menu`, `shell/faixa-aviso-geral`, `shell/itens-visiveis`, `features/sistema/`, `routes/sistema`, tela de entrar |
+| `agente/preferencias` | API das preferências do §16, padrões e travas do Admin; aparência, modos do menu, atalhos globais e tela inicial | Meu perfil pela metade (último commit é rascunho) | `shared/preferencias`, `padroes-usuarios`, `features/perfil`, menus e barras do shell, `atalhos-globais`, `routes/perfil` |
+
+**Auditoria juntada (19/10):** `agente/auditoria` entrou na `claude/tarefas-pendentes-do400g` (ver "Pronto"); as outras quatro continuam como rascunho.
+
+Cada branch parte do commit `8f6442d` (estrutura comum) e só mexe nas suas áreas; dá para juntar uma por uma.
+
+## O que falta (comparação com os requisitos e os protótipos, 19/10)
+
+> A lista anterior só tinha a configuração das integrações. Esta comparação foi feita tela a tela pelo nome e pelos campos; dentro de cada tela pode haver mais diferenças de visual.
+
+**Painel Admin** (protótipo da rodada 7, `5-painel-admin.html`; e rodadas 3c e 5):
+- [x] Menu na ordem e nos grupos do protótipo — feito na estrutura comum (19/10), com telas provisórias.
+- [ ] Aviso geral e manutenção agendada (faixa no topo, tela "Sistema em manutenção").
+- [ ] Identidade e padrões completa: logo, nome, ícone da aba, formato de dados (casas do peso, data), **padrões dos usuários novos e travas**. Hoje só tem Sessão.
+- [ ] Organização do menu (ordem, grupos e itens ocultos para todos, com prévia).
+- [ ] Listas editáveis: **status (nome e cor)** com verificação de contraste; padrões de texto de classificação.
+- [ ] Campos personalizados (em NFDs, fornecedores e transferências; aparecem nos cadastros, filtros e exportação).
+- [ ] Prazos e alertas (§11).
+- [ ] Metas e conquistas (§13.4).
+- [x] **Auditoria** (§14, "mantida"; rodada 3c) — feita em 19/10.
+- [ ] Integrações: ~~cartão **Armazenamento**~~ (feito em 19/10) e **Relatórios em PDF** (gerador principal e PDFShift).
+- [ ] Modo TV, Produtividade e consumo, Webhooks (§13.5, §13.6, §17.1).
+- [ ] Usuários: reapresentar o tour (§19.7).
+
+**Preferências de cada usuário** (§16; rodada 3c `2-preferencias.html`, rodada 7):
+- [ ] Tema (claro, escuro, alto contraste, automático), densidade, tamanho da fonte, cor de destaque, animações — os tokens existem, nada aplica.
+- [ ] Modo do menu (expandido, recolhido, oculto), tela inicial, detalhe da nota (painel, janela, página inteira), prévia ao passar o mouse, avisos na tela, tabelas, exportação padrão.
+- [ ] Atalhos globais completos (só há `Ctrl+K` e `Alt+L`), lista de atalhos (`?`) e trocar a combinação em Meu perfil.
+- [ ] Meu perfil com as abas Perfil, Preferências, Notificações e Atalhos.
+
+**Requisitos sem nada feito:**
+- [ ] Alertas e central de notificações (§11): o sininho não faz nada.
+- [ ] Relatórios em PDF e exportação com escolha dos campos (§12).
+- [ ] Dashboard, ficha do fornecedor (painel), metas, Modo TV (§13).
+- [ ] Webhooks de saída (§17.1).
+- [x] Backup periódico do banco (§14, §18.3) — feito em 19/10; falta criar o segredo `BACKUP_SENHA` no GitHub.
+- [ ] Ajuda dentro do sistema e tour (§19.7).
+
+**Ordem combinada com o usuário (19/10):** (1) esta lista; (2) Painel Admin e (3) preferências por subagentes em paralelo, sem mexer nos mesmos arquivos; (4) Fase 3 também por subagentes, depois da base de tabelas (a única tarefa que mexe no banco), sem conflitar com os outros.
+
+## Configuração e decisões pendentes
 
 1. **Ligar o login com Google de verdade** (falta só configuração): criar o app OAuth no Google Cloud (tipo Externo, publicado "Em produção"), pôr o `GOOGLE_CLIENT_ID` no `wrangler.jsonc`, o segredo `GOOGLE_CLIENT_SECRET` e o `ADMIN_INICIAL_EMAIL` com `wrangler secret put`, e trocar `LOGIN_MODO` para `google`.
 2. **Ligar o Gmail de verdade** (falta só configuração; passo a passo em `docs/deploy.md`, seção 0, passo 5): escopo `gmail.send` e o URI `/api/integracoes/gmail/retorno` no app OAuth, Gmail API ativa, e "Autorizar conta" em Painel Admin › Integrações em cada ambiente. No ambiente de testes, cadastrar os endereços que recebem. Conferir os e-mails no modo escuro em contas reais (design §11).
@@ -23,6 +66,14 @@
 5. **Ligar o Meu DANFE de verdade:** publicar o segredo `CHAVE_CRIPTOGRAFIA` (`wrangler secret put CHAVE_CRIPTOGRAFIA`, 32 bytes em base64) em cada ambiente e cadastrar a chave da API em Painel Admin › Integrações. Conferir na primeira consulta real se buscar de novo a mesma chave é cobrado.
 
 ## Pronto
+
+- **19/10/2026 · Nuvem** — **Auditoria, armazenamento e backup** (branch `agente/auditoria`, juntada na `claude/tarefas-pendentes-do400g`). Sem migração. `npm run check` (501 testes) e os 68 testes de tela passando.
+  - **Auditoria** (`/painel-admin/auditoria`, permissão "Auditoria"; rodada 3c): lista com filtros (período, usuário, ação, registro, busca), "de → para" de cada alteração, detalhe e exportação CSV (exige "Exportar dados" e fica registrada). Nomes amigáveis das ações em `src/shared/auditoria.ts`; segredos nunca aparecem. API em `src/worker/routes/auditoria.ts`.
+  - **Integrações › Armazenamento:** espaço usado no R2 com aviso a partir de 80% dos 10 GB (`routes/armazenamento.ts`, `cartao-armazenamento.tsx`).
+  - **Backup diário do D1** (`.github/workflows/backup.yml`, `docs/deploy.md` seção 9): exporta, compacta e **criptografa** (LGPD) e guarda como artefato por 30 dias. **Falta configurar:** o segredo `BACKUP_SENHA` no GitHub (sem ele o backup falha de propósito). Também roda à mão (Actions › Backup do banco).
+  - Teste `emails-fase-2` ganhou limite de 20 s: passava de 5 s neste ambiente (já passava antes da auditoria).
+  - Segurança: a busca não procura no "antes e depois" (evita adivinhar um segredo letra por letra).
+  - **A conferir com o usuário:** os filtros são listas de seleção, não os botões com menu do protótipo.
 
 - **19/10/2026 · Nuvem** — **Bug da conversa dos e-mails, confirmação da filial com e-mail e o que faltava da Fase 2** (branch `claude/tarefas-pendentes-do400g`). Sem migração. `npm run check` e os testes de tela das áreas mexidas passando.
   - **Bug: respostas apareciam como e-mails separados na caixa de quem recebe.** O Gmail pode trocar o `Message-ID` que o sistema põe; a resposta apontava só para o nosso, que o destinatário nunca recebeu. Agora todo e-mail leva em `References` uma âncora comum da conversa (`ancoraDaConversa()` em `src/shared/emails/mime.ts`, do `Message-ID` do primeiro; `messageIdDaRaiz()` em `emails-nfd.ts`). Conversas abertas **antes** desta correção continuam sem a âncora no primeiro e-mail; as novas se juntam. Conferir com o Gmail de verdade (Próximos passos 2).

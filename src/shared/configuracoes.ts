@@ -3,6 +3,15 @@ import { FREQUENCIAS_ALERTA } from './alertas';
 import { validarCnpj } from './cnpj';
 import { destaquesSchema } from './destaques';
 import { documentosConfigSchema } from './documentos-config';
+import { avisoGeralSchema } from './aviso-geral';
+import { identidadeSchema } from './identidade';
+import { organizacaoMenuSchema } from './organizacao-menu';
+import { padroesUsuariosSchema } from './padroes-usuarios';
+import { statusConfigSchema } from './status-config';
+import { alertasSchema } from './alertas-config';
+import { metasSchema } from './metas';
+import { modoTvSchema } from './modo-tv';
+import { relatoriosConfigSchema } from './relatorios-config';
 import { listaEmailsSchema } from './emails';
 import {
   VARIAVEIS_EMAIL_NFD,
@@ -399,6 +408,33 @@ export const configuracoesSchema = {
    * e as etiquetas (Zebra ou A4, tamanho, resolução e conteúdo). Ver `documentos-config.ts`.
    */
   documentos: documentosConfigSchema,
+
+  /** Aviso geral e manutenção agendada (requisitos §17; rodada 7). Ver `aviso-geral.ts`. */
+  avisoGeral: avisoGeralSchema,
+
+  /** Identidade do sistema e formato de dados (requisitos §17; rodada 3c). Ver `identidade.ts`. */
+  identidade: identidadeSchema,
+
+  /** Organização do menu para todos (requisitos §17; rodada 7). Ver `organizacao-menu.ts`. */
+  organizacaoMenu: organizacaoMenuSchema,
+
+  /** Padrões das preferências dos usuários novos e travas (requisitos §16 e §17). Ver `padroes-usuarios.ts`. */
+  padroesUsuarios: padroesUsuariosSchema,
+
+  /** Nomes exibidos e cores dos status (requisitos §17, "Listas editáveis"). Ver `status-config.ts`. */
+  status: statusConfigSchema,
+
+  /** Alertas por tipo (requisitos §11.1 e §11.2). Ver `alertas-config.ts`. */
+  alertas: alertasSchema,
+
+  /** Metas e conquistas (requisitos §13.4). Ver `metas.ts`. */
+  metas: metasSchema,
+
+  /** Modo TV: painéis, intervalo e opções (requisitos §13.6). Ver `modo-tv.ts`. */
+  modoTv: modoTvSchema,
+
+  /** Relatórios em PDF: geradores e agendamentos (requisitos §12). Ver `relatorios-config.ts`. */
+  relatorios: relatoriosConfigSchema,
 } as const;
 
 export type ChaveConfiguracao = keyof typeof configuracoesSchema;

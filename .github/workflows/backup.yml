@@ -1,0 +1,79 @@
+# Backup do banco (requisitos §14 e §18.3; docs/deploy.md, seção 9).
+# Todo dia exporta o D1 de produção (wrangler d1 export), compacta, criptografa com a senha
+# BACKUP_SENHA e guarda como artefato do GitHub por 30 dias. O histórico automático do D1 grátis
+# guarda só 7 dias (Time Travel); este backup cobre o resto.
+# Precisa dos segredos CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID e BACKUP_SENHA no GitHub.
+name: Backup do banco
+
+on:
+  schedule:
+    # 05:41 UTC = 02:41 em Brasília: antes da limpeza diária das 3h e fora do horário de uso.
+    - cron: '41 5 * * *'
+  workflow_dispatch:
+    inputs:
+      ambiente:
+        description: Ambiente
+        type: choice
+        options: [producao, testes]
+        default: producao
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: backup-${{ inputs.ambiente || 'producao' }}
+      cancel-in-progress: false
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      BACKUP_SENHA: ${{ secrets.BACKUP_SENHA }}
+      AMBIENTE: ${{ inputs.ambiente || 'producao' }}
+    steps:
+      - name: Conferir segredos
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Faltam os segredos CLOUDFLARE_API_TOKEN e CLOUDFLARE_ACCOUNT_ID no GitHub. Veja docs/deploy.md, seção 8."; exit 1
+          fi
+          # Sem senha, o backup não sai: o banco tem dados pessoais (LGPD) e o artefato não pode
+          # ficar legível para quem acessa o repositório.
+          if [ -z "$BACKUP_SENHA" ]; then
+            echo "::error::Falta o segredo BACKUP_SENHA no GitHub. Veja docs/deploy.md, seção 9."; exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm install -g npm@11
+      - run: npm ci
+      - name: Exportar o banco
+        run: |
+          NOME="rms-transben-$AMBIENTE-$(date -u +%Y-%m-%dT%H%MZ)"
+          echo "NOME=$NOME" >> "$GITHUB_ENV"
+          if [ "$AMBIENTE" = testes ]; then
+            npx wrangler d1 export DB --remote --env testes --output "$NOME.sql"
+          else
+            npx wrangler d1 export DB --remote --output "$NOME.sql"
+          fi
+          test -s "$NOME.sql" || { echo "::error::A exportação veio vazia."; exit 1; }
+          echo "Tamanho do SQL: $(du -h "$NOME.sql" | cut -f1)"
+      - name: Compactar e criptografar
+        run: |
+          gzip -9 "$NOME.sql"
+          printf '%s' "$BACKUP_SENHA" | gpg --batch --yes --pinentry-mode loopback \
+            --passphrase-fd 0 --symmetric --cipher-algo AES256 \
+            --output "$NOME.sql.gz.gpg" "$NOME.sql.gz"
+          rm "$NOME.sql.gz"
+          sha256sum "$NOME.sql.gz.gpg" > "$NOME.sql.gz.gpg.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NOME }}
+          path: |
+            ${{ env.NOME }}.sql.gz.gpg
+            ${{ env.NOME }}.sql.gz.gpg.sha256
+          retention-days: 30
+          if-no-files-found: error
+          compression-level: 0

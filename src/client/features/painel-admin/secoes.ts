@@ -1,19 +1,28 @@
 import {
   Archive,
   AtSign,
+  BellRing,
   Bookmark,
   Building,
   Cloud,
   FileText,
+  Gauge,
   History,
   Link2,
   ListChecks,
   Mail,
+  Megaphone,
+  Menu,
   Palette,
   Plug,
+  ScrollText,
   ShieldCheck,
   SlidersHorizontal,
+  TextCursorInput,
+  Trophy,
+  Tv,
   Users,
+  Webhook,
   type LucideIcon,
 } from 'lucide-react';
 import type { Permissao } from '@/shared/permissoes';
@@ -26,17 +35,29 @@ export type SecaoAdmin = {
 };
 
 /**
- * Seções do Painel Admin (rodada 3c), agrupadas como no protótipo.
- * Cada seção entra aqui quando a tela dela fica pronta.
+ * Seções do Painel Admin, agrupadas e na ordem do protótipo (rodada 7, `5-painel-admin.html`).
+ * Visões publicadas e destaques globais ficam separados (decisão do usuário, 13/10).
  */
 export const GRUPOS_ADMIN: { titulo: string; secoes: SecaoAdmin[] }[] = [
   {
     titulo: 'Geral',
     secoes: [
       {
+        titulo: 'Aviso geral',
+        caminho: '/painel-admin/aviso-geral',
+        icone: Megaphone,
+        permissao: 'painelAdmin',
+      },
+      {
         titulo: 'Identidade e padrões',
         caminho: '/painel-admin/identidade-e-padroes',
         icone: SlidersHorizontal,
+        permissao: 'painelAdmin',
+      },
+      {
+        titulo: 'Organização do menu',
+        caminho: '/painel-admin/organizacao-do-menu',
+        icone: Menu,
         permissao: 'painelAdmin',
       },
       {
@@ -52,9 +73,21 @@ export const GRUPOS_ADMIN: { titulo: string; secoes: SecaoAdmin[] }[] = [
         permissao: 'painelAdmin',
       },
       {
-        titulo: 'Documentos impressos',
+        titulo: 'Visual dos documentos',
         caminho: '/painel-admin/documentos',
         icone: FileText,
+        permissao: 'painelAdmin',
+      },
+      {
+        titulo: 'Listas editáveis',
+        caminho: '/painel-admin/listas-editaveis',
+        icone: ListChecks,
+        permissao: 'painelAdmin',
+      },
+      {
+        titulo: 'Campos personalizados',
+        caminho: '/painel-admin/campos-personalizados',
+        icone: TextCursorInput,
         permissao: 'painelAdmin',
       },
     ],
@@ -92,9 +125,15 @@ export const GRUPOS_ADMIN: { titulo: string; secoes: SecaoAdmin[] }[] = [
     titulo: 'Regras',
     secoes: [
       {
-        titulo: 'Listas editáveis',
-        caminho: '/painel-admin/listas-editaveis',
-        icone: ListChecks,
+        titulo: 'Prazos e alertas',
+        caminho: '/painel-admin/prazos-e-alertas',
+        icone: BellRing,
+        permissao: 'painelAdmin',
+      },
+      {
+        titulo: 'Retenção',
+        caminho: '/painel-admin/retencao',
+        icone: Archive,
         permissao: 'painelAdmin',
       },
       {
@@ -104,9 +143,9 @@ export const GRUPOS_ADMIN: { titulo: string; secoes: SecaoAdmin[] }[] = [
         permissao: 'painelAdmin',
       },
       {
-        titulo: 'Retenção',
-        caminho: '/painel-admin/retencao',
-        icone: Archive,
+        titulo: 'Metas e conquistas',
+        caminho: '/painel-admin/metas-e-conquistas',
+        icone: Trophy,
         permissao: 'painelAdmin',
       },
     ],
@@ -135,6 +174,30 @@ export const GRUPOS_ADMIN: { titulo: string; secoes: SecaoAdmin[] }[] = [
         titulo: 'Integrações',
         caminho: '/painel-admin/integracoes',
         icone: Plug,
+        permissao: 'painelAdmin',
+      },
+      {
+        titulo: 'Auditoria',
+        caminho: '/painel-admin/auditoria',
+        icone: ScrollText,
+        permissao: 'auditoria',
+      },
+      {
+        titulo: 'Modo TV',
+        caminho: '/painel-admin/modo-tv',
+        icone: Tv,
+        permissao: 'painelAdmin',
+      },
+      {
+        titulo: 'Produtividade e consumo',
+        caminho: '/painel-admin/produtividade-e-consumo',
+        icone: Gauge,
+        permissao: 'painelAdmin',
+      },
+      {
+        titulo: 'Webhooks',
+        caminho: '/painel-admin/webhooks',
+        icone: Webhook,
         permissao: 'painelAdmin',
       },
       {
