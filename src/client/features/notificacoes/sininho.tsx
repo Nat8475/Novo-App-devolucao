@@ -50,11 +50,7 @@ export function Sininho({ className, classeIcone }: { className?: string; classe
           )}
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="end"
-        aria-label="Central de notificações"
-        className="w-[min(24rem,calc(100vw-2rem))] p-0"
-      >
+      <DropdownMenuContent align="end" className="w-[min(24rem,calc(100vw-2rem))] p-0">
         <div className="flex items-center justify-between gap-2 px-3 pt-3">
           <h2 className="t-h3 text-title">Notificações</h2>
           <button
