@@ -29,6 +29,7 @@ import { useComerciais, useFiliais } from '@/client/features/filiais/usar-filiai
 import { PaginaNaoEncontrada } from '@/client/app/pagina-nao-encontrada';
 import { cn } from '@/client/lib/utils';
 import { DicaCampo } from '@/client/features/ajuda/dica-campo';
+import { EntradasCampos } from '@/client/features/campos-personalizados/campos-personalizados';
 import { useAlterarFornecedor, useFornecedor, type FichaFornecedor } from './usar-fornecedores';
 
 type Form = z.input<typeof alteracaoFornecedorSchema>;
@@ -73,6 +74,7 @@ function Ficha({ dados }: { dados: FichaFornecedor }) {
       freetimeDias: f.freetimeDias,
       alerta: f.alerta,
       ativo: f.ativo,
+      camposPersonalizados: f.camposPersonalizados,
       ...(dadosEditaveis
         ? {
             dadosNota: {
@@ -543,6 +545,20 @@ function Ficha({ dados }: { dados: FichaFornecedor }) {
               em {formatarData(f.criadoEm)}.
             </p>
           </Cartao>
+
+          <Controller
+            control={form.control}
+            name="camposPersonalizados"
+            render={({ field }) => (
+              <EntradasCampos
+                entidade="fornecedor"
+                valores={field.value ?? {}}
+                aoMudar={field.onChange}
+                desabilitado={!podeEditar}
+                comoCartao
+              />
+            )}
+          />
 
           <Cartao titulo="Outras unidades">
             {outrasUnidades.length === 0 ? (

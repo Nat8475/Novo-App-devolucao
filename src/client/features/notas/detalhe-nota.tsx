@@ -22,6 +22,7 @@ import { useEmailsDaNota } from '@/client/features/emails/usar-emails';
 import { useTelaEstreita } from '@/client/lib/usar-tela';
 import { cn } from '@/client/lib/utils';
 import { Comentarios } from '@/client/features/comentarios/comentarios';
+import { BlocoCampos } from '@/client/features/campos-personalizados/campos-personalizados';
 import { OndeEsta } from '@/client/features/transferencias/onde-esta';
 import { AcoesDaNota } from './acoes-da-nota';
 import { DetalheNotaCelular } from './detalhe-nota-celular';
@@ -287,6 +288,13 @@ function Resumo({ nota, aoVerAnexos }: { nota: DetalheDaNota; aoVerAnexos: () =>
           </p>
         )}
       </section>
+
+      <BlocoCampos
+        entidade="nota"
+        id={nota.id}
+        valores={nota.camposPersonalizados}
+        atualizar={['notas', nota.id]}
+      />
 
       <OndeEsta notaId={nota.id} status={nota.status} />
 

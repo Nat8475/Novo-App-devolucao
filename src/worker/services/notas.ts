@@ -17,6 +17,7 @@ import {
   usuarios,
   xmlsNotas,
 } from '../db/schema';
+import { condicaoCampo } from './campos-personalizados';
 
 const DIA = 86_400_000;
 
@@ -55,6 +56,9 @@ function condicaoDosFiltros(
       ? gte(notas.criadoEm, new Date(agora - Number(filtros.entrada) * DIA))
       : undefined,
     filtros.lancamento === 'todos' ? undefined : eq(notas.manual, filtros.lancamento === 'manual'),
+    filtros.campo && filtros.valorCampo
+      ? condicaoCampo(notas.camposPersonalizados, filtros.campo, filtros.valorCampo)
+      : undefined,
   ];
   if (filtros.busca) {
     const termo = filtros.busca;
@@ -348,6 +352,7 @@ export async function detalharNota(db: Db, id: number, agora = Date.now()) {
     fornecedorConfere: n.fornecedorConfere,
     motivo: n.motivo,
     observacoes: n.observacoes,
+    camposPersonalizados: n.camposPersonalizados,
     percentualDevolvido: n.percentualDevolvido,
     itens: n.itens,
     volumes: n.volumes,

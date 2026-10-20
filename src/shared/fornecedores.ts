@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { FREQUENCIAS_ALERTA } from './alertas';
+import { valoresCamposSchema } from './campos-personalizados';
 import { somenteDigitos, validarCnpj } from './cnpj';
 import { listaEmailsSchema } from './emails';
 import { UFS } from './filiais';
@@ -63,6 +64,8 @@ export const atendimentoFornecedorSchema = z.object({
 /** Edição: atendimento e, só em cadastro manual ainda sem NFD, os dados da nota. */
 export const alteracaoFornecedorSchema = atendimentoFornecedorSchema.extend({
   dadosNota: dadosNotaFornecedorSchema.omit({ cnpj: true }).optional(),
+  /** Ausente = mantém os gravados (conferidos na API contra as definições). */
+  camposPersonalizados: valoresCamposSchema.optional(),
 });
 
 export type DadosNovoFornecedor = z.output<typeof novoFornecedorSchema>;

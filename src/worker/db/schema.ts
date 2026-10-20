@@ -18,6 +18,7 @@ import {
 } from 'drizzle-orm/sqlite-core';
 import { TIPOS_NOTA } from '../../shared/alertas';
 import { CATEGORIAS_ARQUIVO } from '../../shared/arquivos';
+import { ENTIDADES_CAMPO, TIPOS_CAMPO } from '../../shared/campos-personalizados';
 import { ENTIDADES_COMENTARIO } from '../../shared/comentarios';
 import { STATUS_CONFERENCIA } from '../../shared/conferencia';
 import { SITUACOES_EMAIL, TIPOS_EMAIL } from '../../shared/emails/envio';
@@ -1267,13 +1268,9 @@ export const camposPersonalizados = sqliteTable(
   'campos_personalizados',
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
-    entidade: text('entidade', {
-      enum: ['nota', 'fornecedor', 'transferencia'] as const,
-    }).notNull(),
+    entidade: text('entidade', { enum: ENTIDADES_CAMPO }).notNull(),
     nome: text('nome').notNull(),
-    tipo: text('tipo', {
-      enum: ['texto', 'numero', 'data', 'lista', 'sim-nao'] as const,
-    }).notNull(),
+    tipo: text('tipo', { enum: TIPOS_CAMPO }).notNull(),
     /** Opções do tipo `lista`. */
     opcoes: text('opcoes', { mode: 'json' }).$type<string[]>().notNull().default([]),
     obrigatorio: integer('obrigatorio', { mode: 'boolean' }).notNull().default(false),

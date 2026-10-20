@@ -30,6 +30,7 @@ import {
   transferenciasNotas,
   usuarios,
 } from '../db/schema';
+import { validarCampos } from './campos-personalizados';
 
 /** Quem fez a ação (usuário logado; na confirmação da filial pelo link, sem usuário). */
 export type Autor = Pick<RegistroAuditoria, 'usuarioId' | 'usuarioEmail' | 'usuarioNome' | 'ip'>;
@@ -314,6 +315,7 @@ export async function detalharTransferencia(db: Db, id: number, agora = Date.now
     frota: tr.frota,
     pallets: tr.pallets,
     observacoes: tr.observacoes,
+    camposPersonalizados: tr.camposPersonalizados,
     entregueEm: tr.entregueEm ? msParaDia(tr.entregueEm.getTime()) : null,
     recebedor: tr.recebedor,
     canceladaEm: tr.canceladaEm?.getTime() ?? null,
@@ -487,6 +489,8 @@ export async function criarTransferencia(
       .get();
     if (!filial) return falha(400, 'Escolha uma filial ativa, ou "Nenhuma".');
   }
+  const campos = await validarCampos(db, 'transferencia', dados.camposPersonalizados);
+  if (!campos.ok) return falha(400, campos.erro);
 
   const criada = await db
     .insert(transferencias)
@@ -502,6 +506,7 @@ export async function criarTransferencia(
       pallets: dados.pallets,
       filialId: dados.filialId,
       observacoes: dados.observacoes,
+      camposPersonalizados: campos.valores,
       criadoPor: autor.usuarioId,
     })
     .returning({ id: transferencias.id })

@@ -2,6 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowLeft, ArrowRight, Check, Plus, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
+import { EntradasCampos } from '@/client/features/campos-personalizados/campos-personalizados';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { formatarCnpj } from '@/shared/cnpj';
 import { formatarMoeda, formatarNumeroNota, lerNumeroBr } from '@/shared/formatacao';
@@ -578,6 +579,13 @@ function EtapaDados({
                     {...register('observacoes')}
                   />
                 </Campo>
+                <div className="sm:col-span-2">
+                  <EntradasCampos
+                    entidade="transferencia"
+                    valores={watch('camposPersonalizados') ?? {}}
+                    aoMudar={(v) => setValue('camposPersonalizados', v, { shouldDirty: true })}
+                  />
+                </div>
               </div>
             </section>
           </>

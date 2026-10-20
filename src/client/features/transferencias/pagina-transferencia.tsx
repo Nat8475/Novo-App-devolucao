@@ -21,6 +21,7 @@ import { useSessao } from '@/client/features/acesso/usar-sessao';
 import { Comentarios } from '@/client/features/comentarios/comentarios';
 import { CartaoLinkFilial } from '@/client/features/filial/cartao-link-filial';
 import { BotaoExcluir } from '@/client/features/lixeira/botao-excluir';
+import { BlocoCampos } from '@/client/features/campos-personalizados/campos-personalizados';
 import { PainelCancelar, PainelEntrega, PainelReagendar } from './paineis-acoes';
 import { ConferenciaTransferencia, SituacaoTransferencia } from './partes';
 import { enderecoComprovante, useTransferencia } from './usar-transferencias';
@@ -191,6 +192,12 @@ export function PaginaTransferencia() {
               <strong className="text-ink">Observações:</strong> {t.observacoes}
             </p>
           )}
+          <BlocoCampos
+            entidade="transferencia"
+            id={t.id}
+            valores={t.camposPersonalizados}
+            atualizar={['transferencias', t.id]}
+          />
 
           <div className={`${classeCartao} overflow-x-auto`}>
             <table className="w-full min-w-150 border-collapse">
