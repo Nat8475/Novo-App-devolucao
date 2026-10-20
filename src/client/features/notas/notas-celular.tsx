@@ -396,7 +396,12 @@ function GavetaFiltros({
               </Selecao>
             </label>
             <div className="flex flex-col gap-1.5 empty:hidden">
-              <FiltroCampo campo={filtros.campo} valor={filtros.valorCampo} aoMudar={mudar} />
+              <FiltroCampo
+                campo={filtros.campo}
+                valor={filtros.valorCampo}
+                aoMudar={mudar}
+                grande
+              />
             </div>
             {visoes.length > 0 && (
               <label className="flex flex-col gap-1.5">
