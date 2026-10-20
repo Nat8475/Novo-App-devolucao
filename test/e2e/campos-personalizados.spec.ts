@@ -58,3 +58,43 @@ test('cria o campo no Painel Admin, preenche na nota e filtra a lista', async ({
   await expect(page).toHaveURL(/valorCampo=/);
   await expect(page.getByRole('table').getByRole('row')).toHaveCount(2);
 });
+
+test.describe('celular', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('preenche no detalhe do celular e filtra na gaveta', async ({ page }) => {
+    await entrar(page);
+    const origem = new URL(page.url()).origin;
+    const nome = `${NOME} ${sufixoUnico()}`;
+    const criado = await page.request.post(`${origem}/api/campos-personalizados`, {
+      data: { entidade: 'nota', nome, tipo: 'texto' },
+      headers: { origin: origem },
+    });
+    expect(criado.ok(), await criado.text()).toBe(true);
+
+    const { chave, numero } = await prepararNota(page, 'falta');
+    const lancada = await page.request.post(`${origem}/api/lancamentos`, {
+      data: { notas: [{ chave }] },
+      headers: { origin: origem },
+    });
+    expect(lancada.ok(), await lancada.text()).toBe(true);
+    const { notas } = (await (
+      await page.request.get(`${origem}/api/notas?aba=todas&busca=${numero}`)
+    ).json()) as { notas: { id: number }[] };
+
+    await page.goto(`/notas/${notas[0].id}`);
+    const valor = `L-${sufixoUnico()}`;
+    await page.getByLabel(nome).fill(valor);
+    await page.getByRole('button', { name: 'Salvar campos' }).click();
+    await expect(page.getByText('Campos salvos.')).toBeVisible({ timeout: 15_000 });
+
+    await page.goto('/notas?aba=todas');
+    await page.getByRole('button', { name: /^Filtros/ }).click();
+    const gaveta = page.getByRole('dialog', { name: 'Filtros' });
+    await gaveta.getByLabel('Campo personalizado').selectOption({ label: `Campo: ${nome}` });
+    await gaveta.getByLabel(`Valor de ${nome}`).fill(valor);
+    await gaveta.getByLabel(`Valor de ${nome}`).press('Enter');
+    await expect(page).toHaveURL(/valorCampo=/);
+    await expect(gaveta.getByRole('button', { name: 'Ver 1 nota' })).toBeVisible();
+  });
+});
