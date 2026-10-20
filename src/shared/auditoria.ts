@@ -118,6 +118,7 @@ export const ROTULOS_ACAO: Record<string, string> = {
   'transferencia.cancelada': 'Cancelou transferência',
   'transferencia.excluida': 'Excluiu transferência',
   'transferencia.restaurada': 'Restaurou transferência',
+  'pessoa.anonimizada': 'Anonimizou motorista ou recebedor',
   'transferencia.protocolo': 'Emitiu protocolo',
   'transferencia.nota-reaberta': 'Reabriu NFD da transferência',
 
