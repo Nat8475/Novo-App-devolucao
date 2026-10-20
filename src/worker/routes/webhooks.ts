@@ -1,5 +1,6 @@
 import { and, desc, eq, lt } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
+import { validator } from 'hono/validator';
 import { DADOS_TESTE, EVENTO_TESTE, montarMensagem, webhookSchema } from '@/shared/webhooks';
 import { registrarAuditoria } from '../db/auditoria';
 import { criarDb, type Db } from '../db/cliente';
@@ -125,23 +126,30 @@ export const rotasWebhooks = new Hono<AppEnv>()
   })
 
   /** Histórico de entregas, mais recentes primeiro (`?antes=<id>` para a próxima página). */
-  .get('/:id/entregas', async (c) => {
-    const id = lerId(c.req.param('id'));
-    if (!id) return c.json({ erro: NAO_ENCONTRADO }, 404);
-    const antes = lerId(c.req.query('antes') ?? '');
-    const entregas = await criarDb(c.env.DB)
-      .select(camposEntrega)
-      .from(webhooksEntregas)
-      .where(
-        and(eq(webhooksEntregas.webhookId, id), antes ? lt(webhooksEntregas.id, antes) : undefined),
-      )
-      .orderBy(desc(webhooksEntregas.id))
-      .limit(PAGINA_HISTORICO + 1);
-    return c.json({
-      entregas: entregas.slice(0, PAGINA_HISTORICO).map(paraTela),
-      mais: entregas.length > PAGINA_HISTORICO,
-    });
-  })
+  .get(
+    '/:id/entregas',
+    validator('query', (valor: { antes?: string }) => ({ antes: lerId(valor.antes ?? '') })),
+    async (c) => {
+      const id = lerId(c.req.param('id'));
+      if (!id) return c.json({ erro: NAO_ENCONTRADO }, 404);
+      const { antes } = c.req.valid('query');
+      const entregas = await criarDb(c.env.DB)
+        .select(camposEntrega)
+        .from(webhooksEntregas)
+        .where(
+          and(
+            eq(webhooksEntregas.webhookId, id),
+            antes ? lt(webhooksEntregas.id, antes) : undefined,
+          ),
+        )
+        .orderBy(desc(webhooksEntregas.id))
+        .limit(PAGINA_HISTORICO + 1);
+      return c.json({
+        entregas: entregas.slice(0, PAGINA_HISTORICO).map(paraTela),
+        mais: entregas.length > PAGINA_HISTORICO,
+      });
+    },
+  )
 
   /** Reenvio manual de uma entrega que falhou: volta para a fila e envia na hora. */
   .post('/entregas/:id/reenviar', async (c) => {
@@ -184,12 +192,12 @@ async function lerEntrega(db: Db, id: number) {
 /** Datas em milissegundos para a tela. */
 function paraTela<
   T extends { proximaTentativaEm: Date | null; ultimaTentativaEm: Date | null; criadoEm: Date },
->(e: T) {
+>({ proximaTentativaEm, ultimaTentativaEm, criadoEm, ...resto }: T) {
   return {
-    ...e,
-    proximaTentativaEm: e.proximaTentativaEm?.getTime() ?? null,
-    ultimaTentativaEm: e.ultimaTentativaEm?.getTime() ?? null,
-    criadoEm: e.criadoEm.getTime(),
+    ...resto,
+    proximaTentativaEm: proximaTentativaEm?.getTime() ?? null,
+    ultimaTentativaEm: ultimaTentativaEm?.getTime() ?? null,
+    criadoEm: criadoEm.getTime(),
   };
 }
 
