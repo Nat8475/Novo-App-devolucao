@@ -87,11 +87,14 @@ export type ResultadoEmailSistema = {
   erro: string | null;
 };
 
-/** Grava e envia um e-mail sem anexos montado pelo Worker (alertas e notificações). */
+/**
+ * Grava e envia um e-mail sem anexos montado pelo Worker (alertas, notificações e acesso
+ * liberado). `local` = pedido feito no computador local (sem Gmail, o envio é simulado).
+ */
 export async function enviarEmailDoSistema(
   db: Db,
   env: Bindings,
-  tipo: (typeof TIPOS_EMAIL_DO_SISTEMA)[number],
+  tipo: (typeof TIPOS_EMAIL_DO_SISTEMA)[number] | 'acesso',
   autor: Usuario,
   para: string[],
   montar: (comum: {
@@ -100,8 +103,9 @@ export async function enviarEmailDoSistema(
     logo: string;
   }) => EmailMontado,
   fetcher: typeof fetch = fetch,
+  local = false,
 ): Promise<ResultadoEmailSistema> {
-  const contas = await prepararContas(db, env, false, fetcher);
+  const contas = await prepararContas(db, env, local, fetcher);
   const ida = destinos(contas, [...new Set(para)], []);
   const falha = falhaInicial(contas, ida.para, 'Sem destinatários com e-mail.');
   const montado = montar({

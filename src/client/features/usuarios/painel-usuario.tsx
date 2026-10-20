@@ -45,27 +45,35 @@ function NovoUsuarioPainel({ cargos, aberto, aoFechar }: Props) {
     defaultValues: { email: '', cargoId: undefined },
   });
   const { errors } = form.formState;
+  /** Cadastrado, mas o e-mail de acesso liberado não saiu: o painel fica aberto avisando. */
+  const [semEmail, setSemEmail] = useState<string | null>(null);
+  const fechar = () => {
+    setSemEmail(null);
+    aoFechar();
+  };
 
-  const enviar = form.handleSubmit((dados) =>
+  const enviar = form.handleSubmit((dados) => {
+    setSemEmail(null);
     criar.mutate(dados, {
-      onSuccess: () => {
+      onSuccess: (resposta) => {
         form.reset();
-        aoFechar();
+        if (resposta.emailEnviado) fechar();
+        else setSemEmail(dados.email);
       },
-    }),
-  );
+    });
+  });
 
   return (
     <PainelLateral
       aberto={aberto}
-      aoFechar={aoFechar}
+      aoFechar={fechar}
       titulo="Novo usuário"
       rodape={
         <>
           <Button type="submit" form="form-novo-usuario" disabled={criar.isPending}>
             {criar.isPending ? 'Cadastrando…' : 'Cadastrar'}
           </Button>
-          <Button variant="ghost" onClick={aoFechar}>
+          <Button variant="ghost" onClick={fechar}>
             Cancelar
           </Button>
         </>
@@ -105,9 +113,15 @@ function NovoUsuarioPainel({ cargos, aberto, aoFechar }: Props) {
           </Selecao>
         </Campo>
         <Aviso>
-          Nome e foto vêm do Google no primeiro acesso. O e-mail avisando que a pessoa já pode
-          entrar será enviado quando a conta de e-mail do sistema estiver configurada.
+          Nome e foto vêm do Google no primeiro acesso. A pessoa recebe um e-mail avisando que já
+          pode entrar.
         </Aviso>
+        {semEmail && (
+          <Aviso tom="alerta">
+            {semEmail} foi cadastrado, mas o e-mail avisando que já pode entrar não saiu. Avise a
+            pessoa por outro meio; o motivo está em Painel Admin › Histórico de e-mails.
+          </Aviso>
+        )}
         {criar.error && (
           <p role="alert" className="text-[0.9rem] font-medium text-err">
             {criar.error.message}

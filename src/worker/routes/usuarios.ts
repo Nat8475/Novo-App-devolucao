@@ -7,6 +7,7 @@ import { registrarAuditoria } from '../db/auditoria';
 import { criarDb, type Db } from '../db/cliente';
 import { cargos, usuarios } from '../db/schema';
 import { exigirPermissao } from '../middleware/sessao';
+import { enviarEmailAcesso } from '../services/email-acesso';
 import type { AppEnv } from '../tipos';
 import { lerId, validarJson } from '../validacao';
 
@@ -81,7 +82,14 @@ export const rotasUsuarios = new Hono<AppEnv>()
       depois: { email, cargo: cargo.nome },
       ip: c.req.header('cf-connecting-ip') ?? null,
     });
-    return c.json({ id: criado.id }, 201);
+    // Avisa a pessoa que ela já pode entrar (rodada 6, "Acesso liberado").
+    const envio = await enviarEmailAcesso(db, c.env, {
+      email,
+      cargo: cargo.nome,
+      autor: quem,
+      url: c.req.url,
+    });
+    return c.json({ id: criado.id, emailEnviado: envio?.situacao === 'enviado' }, 201);
   })
 
   .patch('/:id', validarJson(alteracaoUsuarioSchema), async (c) => {
