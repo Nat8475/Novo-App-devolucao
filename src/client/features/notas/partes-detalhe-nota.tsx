@@ -196,6 +196,7 @@ const ROTULOS_EVENTO: Record<string, string> = {
   'nota.arquivo-restaurado': 'Arquivo restaurado da lixeira',
   'nota.transferencia-excluida': 'Transferência enviada para a lixeira',
   'nota.transferencia-restaurada': 'Transferência restaurada da lixeira',
+  'nota.campos-alterados': 'Campos personalizados alterados',
 };
 
 export function Eventos({
