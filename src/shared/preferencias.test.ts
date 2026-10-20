@@ -8,6 +8,7 @@ const LEITURA = {
   notificacoes: {},
   resumoHorario: '07:00',
   dashboard: { blocos: null, periodo: null },
+  tour: { concluidoEm: null, dicasFechadas: [] },
 };
 
 describe('preferências', () => {

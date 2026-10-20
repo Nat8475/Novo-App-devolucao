@@ -34,6 +34,16 @@ export const preferenciasSchema = z.object({
       periodo: z.string().max(20).nullable(),
     })
     .default({ blocos: null, periodo: null }),
+  /**
+   * Tour e dicas (§19.7): quando a pessoa concluiu ou pulou o tour (`null` = mostra no próximo
+   * acesso; o Admin reapresenta voltando a `null`) e as dicas que ela já fechou.
+   */
+  tour: z
+    .object({
+      concluidoEm: z.number().int().nullable(),
+      dicasFechadas: z.array(z.string().max(60)).max(200),
+    })
+    .default({ concluidoEm: null, dicasFechadas: [] }),
 });
 
 export type Preferencias = z.infer<typeof preferenciasSchema>;
