@@ -1,9 +1,9 @@
 import { HandCoins, MapPin, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import { podeLocalizar, podeReabrir, podeVender } from '@/shared/movimentacoes';
-import { ROTULOS_STATUS_NOTA } from '@/shared/notas';
 import { Button } from '@/client/components/ui/button';
 import { useSessao } from '@/client/features/acesso/usar-sessao';
+import { useNomesStatus } from '@/client/features/status/usar-status';
 import type { PropsAcoesDaNota } from '@/client/features/notas/acoes-da-nota';
 import { cn } from '@/client/lib/utils';
 import { DialogoLocalizada } from './dialogo-localizada';
@@ -16,6 +16,7 @@ import { DialogoVenda } from './dialogo-venda';
  */
 export function AcoesNotaVenda({ nota, celular }: PropsAcoesDaNota) {
   const { data: usuario } = useSessao();
+  const nomes = useNomesStatus();
   const [aberta, setAberta] = useState<'venda' | 'reabrir' | 'localizada' | null>(null);
   const permissoes = usuario?.permissoes ?? [];
   const tem = (p: (typeof permissoes)[number]) => permissoes.includes(p);
@@ -36,8 +37,7 @@ export function AcoesNotaVenda({ nota, celular }: PropsAcoesDaNota) {
       numero: nota.numero,
       fornecedor: nota.fornecedor.razaoSocial,
       valorCentavos: nota.valorCentavos,
-      complemento:
-        nota.status === 'pendente' ? `${nota.volumes} cxs` : ROTULOS_STATUS_NOTA[nota.status],
+      complemento: nota.status === 'pendente' ? `${nota.volumes} cxs` : nomes[nota.status],
     },
   ];
   const fechar = () => setAberta(null);

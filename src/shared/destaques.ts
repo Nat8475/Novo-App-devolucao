@@ -99,13 +99,15 @@ export function destaqueDaNota(
 /** "Pendente de avaria parada há mais de 30 dias". */
 export function descreverRegra(
   regra: Pick<RegraDestaque, 'status' | 'tipo' | 'diasMaisQue' | 'agendadaHoje'>,
+  /** Nomes exibidos dos status (Painel Admin › Listas editáveis). */
+  nomes: Record<StatusNota, string> = ROTULOS_STATUS_NOTA,
 ) {
   const tipo = regra.tipo ? ` de ${ROTULOS_TIPO_NOTA[regra.tipo].toLowerCase()}` : '';
-  if (regra.agendadaHoje) return `${ROTULOS_STATUS_NOTA[regra.status]}${tipo} agendada para hoje`;
+  if (regra.agendadaHoje) return `${nomes[regra.status]}${tipo} agendada para hoje`;
   const dias =
     regra.diasMaisQue > 0
       ? ` há mais de ${regra.diasMaisQue} ${regra.diasMaisQue === 1 ? 'dia' : 'dias'}`
       : '';
   const verbo = regra.status === 'pendente' ? ' parada' : dias ? ', entrada' : '';
-  return `${ROTULOS_STATUS_NOTA[regra.status]}${tipo}${dias ? `${verbo}${dias}` : ''}`;
+  return `${nomes[regra.status]}${tipo}${dias ? `${verbo}${dias}` : ''}`;
 }

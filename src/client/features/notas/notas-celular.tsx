@@ -10,7 +10,6 @@ import {
   type FiltrosNotas,
 } from '@/shared/lista-notas';
 import { partesDaChave } from '@/shared/nfe/chave-acesso';
-import { ROTULOS_STATUS_NOTA } from '@/shared/notas';
 import { CarregandoCartoes } from '@/client/components/carregando';
 import { Placa } from '@/client/components/placa';
 import { SituacaoNota, TipoDaNota } from '@/client/components/situacao';
@@ -21,6 +20,7 @@ import { useBuscarAgora, type ResultadoBusca } from '@/client/features/busca/usa
 import { cameraDisponivel } from '@/client/features/camera/ler-codigo';
 import type { Visao } from '@/client/features/visoes/usar-visoes';
 import { LeitorCamera } from '@/client/features/camera/leitor-camera';
+import { useNomesStatus } from '@/client/features/status/usar-status';
 import { cn } from '@/client/lib/utils';
 import { destaqueDaLinha, type DestaqueDaNota } from './destaque';
 import { ListaNotasVazia } from './lista-vazia';
@@ -464,6 +464,7 @@ function Opcao({
  * encontrada, com "Abrir a nota".
  */
 function BuscaPelaCamera({ aoAbrir }: { aoAbrir: (id: number) => void }) {
+  const nomes = useNomesStatus();
   const [aberta, setAberta] = useState(false);
   const [lida, setLida] = useState<
     | { chave: string; estado: 'buscando' }
@@ -515,7 +516,7 @@ function BuscaPelaCamera({ aoAbrir }: { aoAbrir: (id: number) => void }) {
                 NFD {formatarNumeroNota(lida.nota.numero)} encontrada
               </p>
               <p className="mt-0.5 pl-7.5 text-[0.84rem] text-ink3">
-                {lida.nota.razaoSocial} · {ROTULOS_STATUS_NOTA[lida.nota.status]}
+                {lida.nota.razaoSocial} · {nomes[lida.nota.status]}
                 {lida.nota.status === 'pendente' && ` · ${lida.nota.dias} d`}
               </p>
               <Button
