@@ -92,6 +92,9 @@ export const filtrosNotasSchema = z.object({
   lancamento: z.enum(['todos', 'manual', 'automatico']).catch('todos'),
   busca: z.string().trim().max(80).optional().catch(undefined),
   ordem: z.enum(ORDENS_NOTAS).catch('parada'),
+  /** Campo personalizado da NFD (id) e o valor procurado (requisitos §17). */
+  campo: idOpcional,
+  valorCampo: z.string().trim().max(80).optional().catch(undefined),
   /** Só muda a tabela na tela; o servidor não usa. */
   colunas: z.unknown().transform(lerColunas).optional(),
   pagina: z.coerce.number().int().min(1).max(10_000).catch(1),

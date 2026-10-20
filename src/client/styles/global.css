@@ -106,6 +106,21 @@
     outline: 3px solid #000;
     box-shadow: 0 0 0 6px #ffd400;
   }
+
+  /* Animações reduzidas (preferência da pessoa, requisitos §16.1): também as das bibliotecas. */
+  [data-animacoes='reduzidas'] *,
+  [data-animacoes='reduzidas'] *::before,
+  [data-animacoes='reduzidas'] *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  /* No tema escuro, os controles nativos (select, barra de rolagem) também ficam escuros. */
+  [data-tema='escuro'] {
+    color-scheme: dark;
+  }
 }
 
 @utility num {

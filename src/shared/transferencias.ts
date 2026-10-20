@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { valoresCamposSchema } from './campos-personalizados';
 
 /**
  * Transferências (requisitos §9; rodada 4): regras puras usadas nas telas, na API e nos
@@ -187,6 +188,8 @@ export const novaTransferenciaSchema = z.object({
   /** null = "Nenhuma" (a Matriz entrega direto). */
   filialId: z.number().int().positive().nullable().default(null),
   observacoes: textoCurto(1000),
+  /** Conferidos na API contra as definições ativas. */
+  camposPersonalizados: valoresCamposSchema.default({}),
 });
 
 export type DadosNovaTransferencia = z.output<typeof novaTransferenciaSchema>;

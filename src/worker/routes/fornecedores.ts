@@ -11,7 +11,9 @@ import { criarDb, type Db } from '../db/cliente';
 import { lerConfiguracao } from '../db/configuracoes';
 import { comerciais, filiais, fornecedores, fornecedoresComerciais } from '../db/schema';
 import { exigirPermissao } from '../middleware/sessao';
+import { emitirWebhook } from '../services/webhooks';
 import type { AppEnv } from '../tipos';
+import { validarCampos } from '../services/campos-personalizados';
 import { lerId, validarJson } from '../validacao';
 
 const camposLista = {
@@ -33,6 +35,7 @@ const camposLista = {
   origem: fornecedores.origem,
   criadoPorNfd: fornecedores.criadoPorNfd,
   dadosDoXml: fornecedores.dadosDoXml,
+  camposPersonalizados: fornecedores.camposPersonalizados,
   criadoEm: fornecedores.criadoEm,
 };
 
@@ -150,6 +153,17 @@ export const rotasFornecedores = new Hono<AppEnv>()
         ...dados,
         origem: 'manual',
       });
+      await emitirWebhook(db, c.get('usuario'), [
+        {
+          evento: 'fornecedor.criado',
+          dados: {
+            id: criado.id,
+            cnpj: dados.cnpj,
+            razaoSocial: dados.razaoSocial,
+            origem: 'manual',
+          },
+        },
+      ]);
       return c.json({ id: criado.id }, 201);
     },
   )
@@ -166,7 +180,7 @@ export const rotasFornecedores = new Hono<AppEnv>()
         : undefined;
       if (!id || !atual) return c.json({ erro: 'Fornecedor não encontrado.' }, 404);
 
-      const { dadosNota, comercialIds, ...atendimento } = c.req.valid('json');
+      const { dadosNota, comercialIds, camposPersonalizados, ...atendimento } = c.req.valid('json');
       if (dadosNota && atual.dadosDoXml) {
         return c.json(
           { erro: 'Os dados da nota fiscal vêm do XML e não podem ser alterados aqui.' },
@@ -182,6 +196,10 @@ export const rotasFornecedores = new Hono<AppEnv>()
         comercialIds,
       );
       if (problema) return c.json({ erro: problema }, 400);
+      const campos = camposPersonalizados
+        ? await validarCampos(db, 'fornecedor', camposPersonalizados, atual.camposPersonalizados)
+        : { ok: true as const, valores: atual.camposPersonalizados };
+      if (!campos.ok) return c.json({ erro: campos.erro }, 400);
 
       const vinculosAntes = await db
         .select({ id: fornecedoresComerciais.comercialId })
@@ -191,7 +209,12 @@ export const rotasFornecedores = new Hono<AppEnv>()
       await db.batch([
         db
           .update(fornecedores)
-          .set({ ...atendimento, ...dadosNota, atualizadoEm: new Date() })
+          .set({
+            ...atendimento,
+            ...dadosNota,
+            camposPersonalizados: campos.valores,
+            atualizadoEm: new Date(),
+          })
           .where(eq(fornecedores.id, id)),
         db.delete(fornecedoresComerciais).where(eq(fornecedoresComerciais.fornecedorId, id)),
         ...comercialIds.map((comercialId) =>
@@ -203,7 +226,13 @@ export const rotasFornecedores = new Hono<AppEnv>()
           'fornecedor.alterado',
           id,
           { ...atual, comercialIds: vinculosAntes.map((v) => v.id) },
-          { ...atual, ...atendimento, ...dadosNota, comercialIds },
+          {
+            ...atual,
+            ...atendimento,
+            ...dadosNota,
+            comercialIds,
+            camposPersonalizados: campos.valores,
+          },
         ),
       ]);
       return c.json({ ok: true });
@@ -282,6 +311,7 @@ function auditar(
     alerta: f.alerta,
     ativo: f.ativo,
     origem: f.origem,
+    camposPersonalizados: f.camposPersonalizados,
   });
   return registrarAuditoria(db, {
     usuarioId: quem.id,

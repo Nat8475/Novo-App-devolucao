@@ -7,7 +7,9 @@ import type { AppEnv } from '../tipos';
 import { processarFilaDeEmails } from './emails-nfd';
 import { enviarLembreteFilial } from './emails-transferencia';
 import { lembrarFiliais } from './tarefas-lembrete-filial';
+import { apagarPdfsVencidos, enviarRelatoriosAgendados } from './relatorios';
 import { apagarArquivosNaoLancados } from './tarefas-arquivos-nao-lancados';
+import { limpezasDeAlertas, tarefasDeAlertas } from './tarefas-alertas';
 import { apagarLixeiraVencida } from './tarefas-lixeira';
 import { apagarAcessosVencidos } from './tarefas-retencao-acessos';
 import { apagarComprovantesVencidos } from './tarefas-retencao-comprovantes';
@@ -16,6 +18,7 @@ import { apagarXmlsNaoLancados, apagarXmlsVencidos } from './tarefas-retencao-xm
 import { apagarImagensIdentidadeSemUso } from './tarefas-identidade';
 import { apagarTimbradosSemUso } from './tarefas-timbrado';
 import { buscarXmlsNotasManuais } from './tarefas-xml-notas-manuais';
+import { apagarEntregasVencidas, processarFilaWebhooks } from './webhooks';
 
 type Bindings = AppEnv['Bindings'];
 
@@ -43,11 +46,38 @@ export function tarefasDoMomento(env: Bindings, momento: number): Tarefa[] {
         return partes.length ? `E-mails da fila: ${partes.join('; ')}.` : null;
       },
     },
+    {
+      nome: 'fila de webhooks',
+      executar: async () => {
+        const { tentadas } = await processarFilaWebhooks(db, env.CHAVE_CRIPTOGRAFIA, momento);
+        return tentadas ? `Webhooks: ${tentadas} entregas tentadas.` : null;
+      },
+    },
+    {
+      nome: 'relatórios agendados',
+      executar: async () => {
+        const { enviados, falhas } = await enviarRelatoriosAgendados(db, env, momento);
+        return enviados || falhas
+          ? `Relatórios agendados: ${enviados} enviados, ${falhas} com falha.`
+          : null;
+      },
+    },
+    ...tarefasDeAlertas(db, env, momento),
   ];
+  if (naHoraDaLimpeza(momento)) {
+    tarefas.push({
+      nome: 'retenção dos webhooks',
+      executar: async () => {
+        const { apagadas } = await apagarEntregasVencidas(db, momento);
+        return apagadas ? `Retenção: ${apagadas} entregas de webhook apagadas.` : null;
+      },
+    });
+  }
   if (!naHoraDaLimpeza(momento)) return tarefas;
   // Lembrete à filial: uma vez por dia, junto das limpezas (a regra conta em dias).
   return [
     ...tarefas,
+    ...limpezasDeAlertas(db, momento),
     {
       nome: 'lembrete à filial',
       executar: async () => {
@@ -103,6 +133,13 @@ export function tarefasDoMomento(env: Bindings, momento: number): Tarefa[] {
       executar: async () => {
         const { apagados } = await apagarComprovantesVencidos(db, env, momento);
         return apagados ? `Retenção: ${apagados} comprovantes de entrega apagados.` : null;
+      },
+    },
+    {
+      nome: 'retenção dos PDFs de relatório',
+      executar: async () => {
+        const { apagados } = await apagarPdfsVencidos(db, env, momento);
+        return apagados ? `Retenção: ${apagados} PDFs de relatório apagados.` : null;
       },
     },
     {

@@ -18,6 +18,7 @@ import {
   registroExiste,
   sugerirUsuarios,
 } from '../services/comentarios';
+import { notificarMencao } from '../services/notificacoes';
 import type { AppEnv } from '../tipos';
 import { lerId, validarJson } from '../validacao';
 
@@ -85,6 +86,7 @@ export const rotasComentarios = new Hono<AppEnv>()
       usuario,
       c.req.header('cf-connecting-ip') ?? null,
     );
+    await notificarMencao(c.env, { ...dados, mencoes: criado.mencoes, autor: usuario });
     return c.json(criado, 201);
   })
 

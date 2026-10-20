@@ -17,14 +17,19 @@ import {
   type AnySQLiteColumn,
 } from 'drizzle-orm/sqlite-core';
 import { TIPOS_NOTA } from '../../shared/alertas';
+import { IDS_TIPOS_ALERTA, SITUACOES_ALERTA } from '../../shared/alertas-config';
 import { CATEGORIAS_ARQUIVO } from '../../shared/arquivos';
+import { ENTIDADES_CAMPO, TIPOS_CAMPO } from '../../shared/campos-personalizados';
 import { ENTIDADES_COMENTARIO } from '../../shared/comentarios';
 import { STATUS_CONFERENCIA } from '../../shared/conferencia';
 import { SITUACOES_EMAIL, TIPOS_EMAIL } from '../../shared/emails/envio';
 import type { TipoEmailFixo } from '@/shared/emails-fixos';
 import type { AlertaFornecedor } from '@/shared/fornecedores';
+import { FORMATOS_EXPORTACAO } from '@/shared/exportacao';
+import { TIPOS_RELATORIO } from '@/shared/relatorios';
 import type { ItemNota } from '@/shared/nfe/ler-xml';
 import { STATUS_NOTA } from '../../shared/notas';
+import { IDS_TIPOS_NOTIFICACAO } from '../../shared/notificacoes';
 import type { Permissao } from '@/shared/permissoes';
 import {
   SITUACOES_CONFIRMACAO,
@@ -32,6 +37,7 @@ import {
   TIPOS_COMPROVANTE,
 } from '../../shared/transferencias';
 import { ALCANCES_VISAO, LAYOUTS_VISAO, TELAS_VISAO, type FiltrosVisao } from '../../shared/visoes';
+import { SITUACOES_ENTREGA } from '../../shared/webhooks';
 
 const agora = sql`(unixepoch('subsec') * 1000)`;
 
@@ -979,16 +985,7 @@ export const notificacoes = sqliteTable(
     usuarioId: integer('usuario_id')
       .notNull()
       .references(() => usuarios.id, { onDelete: 'cascade' }),
-    tipo: text('tipo', {
-      enum: [
-        'mencao',
-        'nfd-nova',
-        'email-falha',
-        'prazo-vencendo',
-        'entrega-confirmada',
-        'transferencia-vencida',
-      ] as const,
-    }).notNull(),
+    tipo: text('tipo', { enum: IDS_TIPOS_NOTIFICACAO }).notNull(),
     /** Texto pronto para a tela (ex.: "14 NFDs lançadas por Diego Prado."). */
     texto: text('texto').notNull(),
     /** Endereço da tela que a notificação abre (ex.: `/transferencias/124`). */
@@ -1024,18 +1021,7 @@ export const relatorios = sqliteTable(
   'relatorios',
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
-    tipo: text('tipo', {
-      enum: [
-        'diario',
-        'semanal',
-        'mensal',
-        'fornecedor',
-        'tipo-nota',
-        'tipo-frete',
-        'pendentes',
-        'faltas',
-      ] as const,
-    }).notNull(),
+    tipo: text('tipo', { enum: TIPOS_RELATORIO }).notNull(),
     /** Título exibido na lista (ex.: "Mensal · setembro/2026"). */
     titulo: text('titulo').notNull(),
     /** Filtros usados: fornecedor ou raiz do CNPJ, filial, tipo de nota… */
@@ -1089,18 +1075,7 @@ export const alertasEnvios = sqliteTable(
   'alertas_envios',
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
-    tipo: text('tipo', {
-      enum: [
-        'nota-parada',
-        'transferencia-vencida',
-        'relatorio-diario',
-        'relatorio-semanal',
-        'relatorio-mensal',
-        'relatorio-pendentes',
-        'cadastro-incompleto',
-        'falhas-sistema',
-      ] as const,
-    }).notNull(),
+    tipo: text('tipo', { enum: IDS_TIPOS_ALERTA }).notNull(),
     /**
      * O que o envio cobre dentro do tipo: vazio no envio geral; nas falhas do sistema, a falha
      * (ex.: `email:123`, `armazenamento-80`), para avisar cada uma uma vez só.
@@ -1109,7 +1084,7 @@ export const alertasEnvios = sqliteTable(
     /** Período do envio: `2026-10-19` (diário), `2026-W43` (semanal), `2026-10` (mensal). */
     periodo: text('periodo').notNull(),
     /** `vazio` = nada a avisar, e o tipo não envia nesse caso. */
-    situacao: text('situacao', { enum: ['enviado', 'vazio', 'falhou'] as const }).notNull(),
+    situacao: text('situacao', { enum: SITUACOES_ALERTA }).notNull(),
     /** Quantos itens o alerta avisou (notas, transferências, fornecedores…). */
     quantidade: integer('quantidade').notNull().default(0),
     /** Ex.: ids dos fornecedores incluídos na nota parada (para a frequência de cada um). */
@@ -1148,7 +1123,7 @@ export const selecoesExportacao = sqliteTable(
     /** Campos na ordem das colunas (os personalizados como `campo:<id>`). */
     campos: text('campos', { mode: 'json' }).$type<string[]>().notNull().default([]),
     /** null = formato padrão do usuário (preferências). */
-    formato: text('formato', { enum: ['xlsx', 'csv', 'pdf'] as const }),
+    formato: text('formato', { enum: FORMATOS_EXPORTACAO }),
     donoId: integer('dono_id')
       .notNull()
       .references(() => usuarios.id),
@@ -1225,9 +1200,7 @@ export const webhooksEntregas = sqliteTable(
     eventoId: text('evento_id').notNull(),
     /** Mensagem JSON exatamente como é enviada (versão, evento, id, quando, por, dados). */
     mensagem: text('mensagem').notNull(),
-    situacao: text('situacao', { enum: ['pendente', 'enviando', 'entregue', 'falhou'] as const })
-      .notNull()
-      .default('pendente'),
+    situacao: text('situacao', { enum: SITUACOES_ENTREGA }).notNull().default('pendente'),
     /** Tentativas feitas até agora. */
     tentativas: integer('tentativas').notNull().default(0),
     /**
@@ -1267,13 +1240,9 @@ export const camposPersonalizados = sqliteTable(
   'campos_personalizados',
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
-    entidade: text('entidade', {
-      enum: ['nota', 'fornecedor', 'transferencia'] as const,
-    }).notNull(),
+    entidade: text('entidade', { enum: ENTIDADES_CAMPO }).notNull(),
     nome: text('nome').notNull(),
-    tipo: text('tipo', {
-      enum: ['texto', 'numero', 'data', 'lista', 'sim-nao'] as const,
-    }).notNull(),
+    tipo: text('tipo', { enum: TIPOS_CAMPO }).notNull(),
     /** Opções do tipo `lista`. */
     opcoes: text('opcoes', { mode: 'json' }).$type<string[]>().notNull().default([]),
     obrigatorio: integer('obrigatorio', { mode: 'boolean' }).notNull().default(false),

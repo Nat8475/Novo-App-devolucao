@@ -1,0 +1,185 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { criarDb } from '../db/cliente';
+import { executarAlertas } from '../services/alertas';
+import {
+  apagarNotificacoesVencidas,
+  enviarNotificacoesPorEmail,
+  notificarEmailsComFalha,
+} from '../services/notificacoes';
+import { criarAmbienteTeste } from '../testes/ambiente';
+
+let amb: Awaited<ReturnType<typeof criarAmbienteTeste>>;
+
+const CHAVE_FALTA = '42260979379491002399550010030000011100000014';
+const DIA = 86_400_000;
+
+type Lista = {
+  notificacoes: { id: number; tipo: string; texto: string; link: string | null; lida: boolean }[];
+  naoLidas: number;
+  temMais: boolean;
+};
+
+async function enviar(caminho: string, json: object = {}, method = 'POST') {
+  const r = await amb.requisitar(caminho, { method, json });
+  return { status: r.status, corpo: (await r.json()) as Record<string, unknown> };
+}
+
+async function get<T>(caminho: string) {
+  return (await (await amb.requisitar(caminho)).json()) as T;
+}
+
+let adminId: number;
+let carlaId: number;
+
+beforeEach(async () => {
+  // Ambiente de testes: os e-mails ficam simulados (sem conta do Gmail).
+  amb = await criarAmbienteTeste({ AMBIENTE: 'testes' });
+  await enviar('/api/auth/simulado', { email: 'admin@exemplo.com.br', nome: 'Ana Souza' });
+  adminId = (await amb.db.prepare('select id from usuarios').first<{ id: number }>())!.id;
+  carlaId = (await amb.db
+    .prepare(
+      "insert into usuarios (email, nome, cargo_id) values ('carla@exemplo.com.br', 'Carla Martins', 1) returning id",
+    )
+    .first<{ id: number }>())!.id;
+});
+
+afterEach(() => amb.encerrar());
+
+/** Entra como Carla (outra sessão). */
+async function entrarComoCarla() {
+  amb.cookies.clear();
+  await enviar('/api/auth/simulado', { email: 'carla@exemplo.com.br', nome: 'Carla Martins' });
+}
+
+describe('central de notificações', { timeout: 60_000 }, () => {
+  it('NFD nova e menção chegam ao sininho; marca lidas', async () => {
+    await enviar('/api/leitura/chave', { chave: CHAVE_FALTA });
+    expect((await enviar('/api/lancamentos', { notas: [{ chave: CHAVE_FALTA }] })).status).toBe(
+      201,
+    );
+    const notaId = (await amb.db.prepare('select id from notas').first<{ id: number }>())!.id;
+    const comentario = await enviar('/api/comentarios', {
+      entidade: 'nota',
+      id: notaId,
+      texto: '@Carla Martins as caixas estão na doca 4?',
+      mencoes: [carlaId],
+    });
+    expect(comentario.status).toBe(201);
+
+    // Quem lançou e quem mencionou não recebem o próprio aviso.
+    expect((await get<Lista>('/api/notificacoes')).notificacoes).toEqual([]);
+
+    await entrarComoCarla();
+    const lista = await get<Lista>('/api/notificacoes');
+    expect(lista.naoLidas).toBe(2);
+    expect(lista.notificacoes.map((n) => [n.tipo, n.texto, n.link])).toEqual([
+      [
+        'mencao',
+        expect.stringMatching(/^Ana Souza mencionou você em NFD .+: “@Carla Martins as caixas/),
+        `/notas/${notaId}`,
+      ],
+      ['nfd-nova', '1 NFD lançada por Ana Souza.', '/notas'],
+    ]);
+    const mencoes = await get<Lista>('/api/notificacoes?filtro=mencoes');
+    expect(mencoes.notificacoes).toHaveLength(1);
+
+    await enviar('/api/notificacoes/lidas', { ids: [mencoes.notificacoes[0].id] });
+    expect(await get('/api/notificacoes/contagem')).toEqual({ naoLidas: 1 });
+    await enviar('/api/notificacoes/lidas', {});
+    expect(await get('/api/notificacoes/contagem')).toEqual({ naoLidas: 0 });
+  });
+
+  it('respeita as preferências: só por e-mail fica fora do sininho e sai no resumo', async () => {
+    await amb.db
+      .prepare('update usuarios set preferencias = ? where id = ?')
+      .bind(
+        JSON.stringify({
+          notificacoes: { 'nfd-nova': { sistema: false, email: 'resumo' } },
+          resumoHorario: '18:00',
+        }),
+        carlaId,
+      )
+      .run();
+    await enviar('/api/leitura/chave', { chave: CHAVE_FALTA });
+    await enviar('/api/lancamentos', { notas: [{ chave: CHAVE_FALTA }] });
+    await entrarComoCarla();
+    expect(await get('/api/notificacoes/contagem')).toEqual({ naoLidas: 0 });
+
+    const db = criarDb(amb.db);
+    // Antes do horário do resumo, nada sai.
+    const hoje18 = Date.parse(
+      `${new Date(Date.now() - 3 * 3_600_000).toISOString().slice(0, 10)}T18:00:00-03:00`,
+    );
+    const amanha = hoje18 + DIA + 60_000;
+    expect(await enviarNotificacoesPorEmail(db, amb.env, Date.now() - DIA)).toBe(0);
+    expect(await enviarNotificacoesPorEmail(db, amb.env, amanha)).toBe(1);
+    expect(await enviarNotificacoesPorEmail(db, amb.env, amanha)).toBe(0);
+    const email = await amb.db
+      .prepare("select tipo, situacao, assunto from emails where tipo = 'notificacao'")
+      .first<{ tipo: string; situacao: string; assunto: string }>();
+    expect(email).toMatchObject({ situacao: 'enviado' });
+    expect(email!.assunto).toMatch(/^\[TESTE\] Resumo diário das notificações · 1 aviso/);
+
+    // E-mail com falha avisa quem enviou, uma vez.
+    await amb.db
+      .prepare(
+        "update emails set situacao = 'falhou', erro = 'anexo acima de 25 MB.', tipo = 'nfd'",
+      )
+      .run();
+    expect(await notificarEmailsComFalha(db, Date.now())).toBe(1);
+    expect(await notificarEmailsComFalha(db, Date.now())).toBe(0);
+
+    // Retenção: 90 dias.
+    expect(await apagarNotificacoesVencidas(db, Date.now() + 91 * DIA)).toEqual({ apagadas: 2 });
+  });
+});
+
+describe('alertas por tipo', { timeout: 60_000 }, () => {
+  it('nota parada sai uma vez por período e falhas do sistema avisam cada falha', async () => {
+    await enviar('/api/leitura/chave', { chave: CHAVE_FALTA });
+    await enviar('/api/lancamentos', { notas: [{ chave: CHAVE_FALTA }] });
+    const config = await enviar(
+      '/api/configuracoes/alertas',
+      {
+        'nota-parada': { destinatarios: [{ tipo: 'usuario', id: adminId }] },
+        'falhas-sistema': { destinatarios: [{ tipo: 'avulso', email: 'TI@Exemplo.com.br' }] },
+      },
+      'PUT',
+    );
+    expect(config.status).toBe(200);
+
+    const db = criarDb(amb.db);
+    // 40 dias depois (prazo padrão 30), às 09:00 de Brasília.
+    const dia = new Date(Date.now() + 40 * DIA - 3 * 3_600_000).toISOString().slice(0, 10);
+    const momento = Date.parse(`${dia}T09:00:00-03:00`);
+    const primeiro = await executarAlertas(db, amb.env, momento);
+    expect(primeiro).toEqual(['Alerta Nota parada: enviado (1 itens).']);
+    expect(await executarAlertas(db, amb.env, momento + 300_000)).toEqual([]);
+
+    const envio = await amb.db
+      .prepare(
+        "select situacao, quantidade, detalhes, periodo from alertas_envios where tipo = 'nota-parada'",
+      )
+      .first<{ situacao: string; quantidade: number; detalhes: string; periodo: string }>();
+    expect(envio).toMatchObject({ situacao: 'enviado', quantidade: 1, periodo: dia });
+
+    // Falha de e-mail vira alerta de falhas do sistema, uma vez.
+    await amb.db
+      .prepare(
+        "update emails set situacao = 'falhou', erro = 'Recusado.', atualizado_em = ? where tipo = 'alerta'",
+      )
+      .bind(momento)
+      .run();
+    await amb.db.prepare("update emails set tipo = 'nfd' where tipo = 'alerta'").run();
+    expect(await executarAlertas(db, amb.env, momento + 600_000)).toEqual([
+      'Alerta Falhas do sistema: enviado (1 falhas).',
+    ]);
+    expect(await executarAlertas(db, amb.env, momento + 900_000)).toEqual([]);
+
+    const tela = await get<{ envios: { tipo: string; situacao: string }[] }>('/api/alertas');
+    expect(tela.envios.map((e) => [e.tipo, e.situacao]).sort()).toEqual([
+      ['falhas-sistema', 'enviado'],
+      ['nota-parada', 'enviado'],
+    ]);
+  });
+});

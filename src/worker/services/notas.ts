@@ -17,11 +17,12 @@ import {
   usuarios,
   xmlsNotas,
 } from '../db/schema';
+import { condicaoCampo } from './campos-personalizados';
 
 const DIA = 86_400_000;
 
 /** Expressões da nota parada: dias desde a entrada e o prazo do fornecedor (requisitos §11.2). */
-function expressoesParada(agora: number, prazoPadrao: number) {
+export function expressoesParada(agora: number, prazoPadrao: number) {
   const dias = sql<number>`cast((${agora} - ${notas.criadoEm}) / ${DIA} as integer)`;
   const prazo = sql<number>`coalesce(
     json_extract(${fornecedores.alerta}, '$.prazoPorTipo.' || ${notas.tipo}),
@@ -55,6 +56,9 @@ function condicaoDosFiltros(
       ? gte(notas.criadoEm, new Date(agora - Number(filtros.entrada) * DIA))
       : undefined,
     filtros.lancamento === 'todos' ? undefined : eq(notas.manual, filtros.lancamento === 'manual'),
+    filtros.campo && filtros.valorCampo
+      ? condicaoCampo(notas.camposPersonalizados, filtros.campo, filtros.valorCampo)
+      : undefined,
   ];
   if (filtros.busca) {
     const termo = filtros.busca;
@@ -348,6 +352,7 @@ export async function detalharNota(db: Db, id: number, agora = Date.now()) {
     fornecedorConfere: n.fornecedorConfere,
     motivo: n.motivo,
     observacoes: n.observacoes,
+    camposPersonalizados: n.camposPersonalizados,
     percentualDevolvido: n.percentualDevolvido,
     itens: n.itens,
     volumes: n.volumes,
@@ -373,3 +378,17 @@ export async function detalharNota(db: Db, id: number, agora = Date.now()) {
 }
 
 export type DetalheNota = NonNullable<Awaited<ReturnType<typeof detalharNota>>>;
+
+/**
+ * Condição dos filtros da lista e os dias em armazenagem, para a exportação (requisitos §12): as
+ * mesmas notas que a lista mostra, sem paginar. Junte `fornecedores` na consulta.
+ */
+export async function condicaoDaListaDeNotas(
+  db: Db,
+  filtros: Omit<FiltrosNotas, 'pagina' | 'colunas' | 'ordem'>,
+  agora = Date.now(),
+) {
+  const { prazoDias } = await lerConfiguracao(db, 'alertaNotaParada');
+  const { dias, parada } = expressoesParada(agora, prazoDias);
+  return { onde: condicaoDosFiltros(filtros, agora, parada), dias };
+}

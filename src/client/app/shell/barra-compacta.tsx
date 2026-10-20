@@ -1,4 +1,5 @@
 import { Menu, Search } from 'lucide-react';
+import { BotaoAjuda } from '@/client/features/ajuda/botao-ajuda';
 import { Sininho } from '@/client/features/notificacoes/sininho';
 import { Dialog } from 'radix-ui';
 import { useState } from 'react';
@@ -65,6 +66,7 @@ export function BarraCompacta({
       >
         <Search aria-hidden className="size-5" />
       </button>
+      <BotaoAjuda className={classeBotao} classeIcone="size-5" />
       <Sininho className={classeBotao} classeIcone="size-5" />
     </header>
   );

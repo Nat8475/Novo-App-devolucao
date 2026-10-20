@@ -1,104 +1,126 @@
 import { Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
+import type { AlteracaoPreferencias } from '@/shared/preferencias';
 import { conferirAssinatura } from '@/shared/arquivos';
+import { Abas } from '@/client/components/ui/abas';
 import { Button } from '@/client/components/ui/button';
-import { Interruptor } from '@/client/components/ui/interruptor';
 import { useSessao } from '@/client/features/acesso/usar-sessao';
-import { cn } from '@/client/lib/utils';
+import { AbaAtalhos } from './aba-atalhos';
+import { AbaNotificacoes } from './aba-notificacoes';
+import { AbaPreferencias } from './aba-preferencias';
+import { CHAVES_ABA_PREFERENCIAS } from './opcoes-preferencias';
 import {
+  usePadroesPreferencias,
   useRemoverAssinatura,
   useSalvarAssinatura,
   useSalvarPreferencias,
 } from './usar-preferencias';
 
-const OPCOES_LEITURA = [
-  { chave: 'leituraSom', rotulo: 'Som' },
-  { chave: 'leituraVibracao', rotulo: 'Vibração' },
-  { chave: 'leituraContinua', rotulo: 'Leitura contínua' },
+const ABAS = [
+  { valor: 'perfil', titulo: 'Perfil' },
+  { valor: 'preferencias', titulo: 'Preferências' },
+  { valor: 'notificacoes', titulo: 'Notificações' },
+  { valor: 'atalhos', titulo: 'Atalhos' },
 ] as const;
 
-const OPCOES_MENU = [
-  { valor: 'lateral', rotulo: 'Lateral' },
-  { valor: 'topo', rotulo: 'Topo' },
-] as const;
+type Aba = (typeof ABAS)[number]['valor'];
 
 /**
- * Meu perfil (rodada 3c): assinatura dos e-mails e preferências. Por enquanto a posição do
- * menu e a leitura de código; as demais opções entram com a personalização completa (Fase 3).
+ * Meu perfil (rodada 3c, "Preferências"; rodada 7, "Meu perfil · atalhos"): assinatura dos
+ * e-mails, preferências (requisitos §16), notificações (§11.3) e atalhos (§16.3). Tudo fica na
+ * conta e vale na hora; o que o Admin travou aparece com o cadeado. A aba fica na URL (`?aba=`).
  */
 export function PaginaPerfil() {
   const { data: usuario } = useSessao();
-  const salvar = useSalvarPreferencias();
+  const salvarPreferencias = useSalvarPreferencias();
+  const { travada } = usePadroesPreferencias(Boolean(usuario));
+  const [parametros, setParametros] = useSearchParams();
   if (!usuario) return null;
 
-  const atual = usuario.preferencias.posicaoMenu;
+  const pedida = parametros.get('aba');
+  const aba: Aba = ABAS.some((a) => a.valor === pedida) ? (pedida as Aba) : 'perfil';
+  const salvar = (alteracao: AlteracaoPreferencias, aoSalvar?: () => void) =>
+    salvarPreferencias.mutate(alteracao, { onSuccess: aoSalvar });
+  const salvando = salvarPreferencias.isPending;
+
+  const voltarAoPadrao =
+    aba === 'preferencias'
+      ? () =>
+          salvar(
+            Object.fromEntries(
+              CHAVES_ABA_PREFERENCIAS.filter((c) => !travada(c)).map((c) => [c, null]),
+            ),
+          )
+      : aba === 'atalhos'
+        ? () => salvar({ atalhos: null })
+        : null;
 
   return (
-    <section className="max-w-3xl">
-      <h1 className="t-display text-title">Meu perfil</h1>
-      <p className="mt-2 text-ink2">
-        Sua assinatura de e-mail e suas preferências. Ficam na sua conta e valem em qualquer
-        computador.
-      </p>
-
-      <Assinatura usuarioId={usuario.id} temAssinatura={usuario.temAssinatura} />
-
-      <div className="mt-6 rounded-l border-(length:--border_w) border-line bg-surface px-5">
-        <div className="flex flex-wrap items-center gap-4 py-4">
-          <div className="w-44">
-            <p id="rotulo-posicao-menu" className="text-[0.9rem] font-semibold text-ink">
-              Posição do menu
-            </p>
-            <p className="text-[0.8rem] text-ink3">Lateral ou no topo</p>
-          </div>
-          <div
-            role="radiogroup"
-            aria-labelledby="rotulo-posicao-menu"
-            className="inline-flex rounded-m border-(length:--border_w) border-line bg-surface p-0.75"
-          >
-            {OPCOES_MENU.map(({ valor, rotulo }) => (
-              <button
-                key={valor}
-                type="button"
-                role="radio"
-                aria-checked={atual === valor}
-                disabled={salvar.isPending}
-                onClick={() => salvar.mutate({ posicaoMenu: valor })}
-                className={cn(
-                  'h-[calc(var(--ctl)-10px)] rounded-s px-3 text-[0.84rem] font-semibold',
-                  atual === valor
-                    ? 'bg-surface2 text-ink shadow-[inset_0_0_0_1px_var(--line)]'
-                    : 'text-ink2 hover:text-ink',
-                )}
-              >
-                {rotulo}
-              </button>
-            ))}
-          </div>
+    <section className="max-w-4xl">
+      <div className="flex flex-wrap items-start gap-3">
+        <div className="flex-1">
+          <h1 className="t-display text-title">Meu perfil</h1>
+          <p className="mt-2 text-ink2">
+            {aba === 'atalhos'
+              ? 'Os atalhos ficam na sua conta.'
+              : 'As preferências ficam na sua conta e valem em qualquer computador.'}
+          </p>
         </div>
-        <div className="flex flex-wrap items-center gap-4 border-t-(length:--border_w) border-line py-4">
-          <div className="w-44">
-            <p className="text-[0.9rem] font-semibold text-ink">Leitura de código</p>
-            <p className="text-[0.8rem] text-ink3">Na conferência por bipagem</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[0.86rem] text-ink2">
-            {OPCOES_LEITURA.map(({ chave, rotulo }) => (
-              <label key={chave} className="flex items-center gap-2">
-                <Interruptor
-                  checked={usuario.preferencias[chave]}
-                  disabled={salvar.isPending}
-                  onCheckedChange={(v) => salvar.mutate({ [chave]: v })}
-                />
-                {rotulo}
-              </label>
-            ))}
-          </div>
-        </div>
+        {voltarAoPadrao && (
+          <Button variant="secondary" disabled={salvando} onClick={voltarAoPadrao}>
+            {aba === 'atalhos' ? 'Voltar todos ao padrão' : 'Voltar ao padrão'}
+          </Button>
+        )}
       </div>
 
-      {salvar.error && (
+      <div className="mt-5">
+        <Abas
+          rotulo="Partes do perfil"
+          abas={[...ABAS]}
+          ativa={aba}
+          aoTrocar={(valor) => setParametros({ aba: valor }, { replace: true })}
+        />
+      </div>
+
+      <div role="tabpanel" aria-label={ABAS.find((a) => a.valor === aba)!.titulo} className="mt-5">
+        {aba === 'perfil' && (
+          <>
+            <div className="rounded-l border-(length:--border_w) border-line bg-surface p-5">
+              <p className="text-[1.05rem] font-semibold text-ink">{usuario.nome}</p>
+              <p className="text-[0.9rem] text-ink2">{usuario.email}</p>
+            </div>
+            <Assinatura usuarioId={usuario.id} temAssinatura={usuario.temAssinatura} />
+          </>
+        )}
+        {aba === 'preferencias' && (
+          <>
+            <AbaPreferencias
+              usuario={usuario}
+              travada={travada}
+              salvar={salvar}
+              salvando={salvando}
+            />
+            <p className="mt-3 text-[0.84rem] text-ink3">
+              As mudanças aparecem na hora. O que tem cadeado foi travado pelo administrador.
+            </p>
+          </>
+        )}
+        {aba === 'notificacoes' && (
+          <AbaNotificacoes
+            preferencias={usuario.preferencias}
+            salvar={salvar}
+            salvando={salvando}
+          />
+        )}
+        {aba === 'atalhos' && (
+          <AbaAtalhos preferencias={usuario.preferencias} salvar={salvar} salvando={salvando} />
+        )}
+      </div>
+
+      {salvarPreferencias.error && (
         <p role="alert" className="mt-3 text-[0.9rem] font-medium text-err">
-          Não foi possível salvar a preferência. Tente de novo.
+          {salvarPreferencias.error.message || 'Não foi possível salvar. Tente de novo.'}
         </p>
       )}
     </section>

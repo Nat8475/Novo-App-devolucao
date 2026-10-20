@@ -9,6 +9,7 @@ import type { Db } from '../db/cliente';
 import { lerConfiguracao } from '../db/configuracoes';
 import { arquivos, fornecedores, lancamentos, notas, usuarios } from '../db/schema';
 import { conferirArquivosEnviados, type ResultadoLancamento } from './lancamento';
+import { emitirWebhook, eventosPorNota } from './webhooks';
 
 type Usuario = { id: number; email: string; nome: string };
 
@@ -182,6 +183,11 @@ export async function lancarManual(
     }
     throw erro;
   }
+  await emitirWebhook(
+    db,
+    usuario,
+    await eventosPorNota(db, 'nfd.lancada', [notaId], { lancamento: codigo, manual: true }),
+  );
 
   return {
     ok: true,

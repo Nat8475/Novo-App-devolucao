@@ -1,0 +1,137 @@
+import { describe, expect, it } from 'vitest';
+import {
+  agendamentoDevido,
+  chaveDaAssinatura,
+  descreverPeriodo,
+  mesDe,
+  pedidoRelatorioSchema,
+  semanaDe,
+  semanaIso,
+  tituloRelatorio,
+} from './relatorios';
+import { relatoriosConfigSchema } from './relatorios-config';
+import { escaparHtml, montarHtmlRelatorio } from './relatorios-html';
+import { crc32, gerarXlsx, nomeColuna } from './xlsx';
+
+/** 20/10/2026 (terça) às `hora` de Brasília. */
+const brasilia = (dia: string, hora: string) => Date.parse(`${dia}T${hora}:00-03:00`);
+
+describe('períodos', () => {
+  it('semana de segunda a domingo, mês e semana ISO', () => {
+    expect(semanaDe('2026-10-20')).toEqual({ inicio: '2026-10-19', fim: '2026-10-25' });
+    expect(semanaDe('2026-10-25')).toEqual({ inicio: '2026-10-19', fim: '2026-10-25' });
+    expect(mesDe('2026-02-10')).toEqual({ inicio: '2026-02-01', fim: '2026-02-28' });
+    expect(semanaIso('2026-10-19')).toBe('2026-W43');
+    expect(semanaIso('2027-01-01')).toBe('2026-W53');
+  });
+
+  it('descreve o período e monta o título', () => {
+    expect(descreverPeriodo('mensal', '2026-09-01', '2026-09-30')).toBe('setembro/2026');
+    expect(descreverPeriodo('semanal', '2026-09-29', '2026-10-05')).toBe('29/09 a 05/10');
+    expect(descreverPeriodo('diario', '2026-10-18', '2026-10-18')).toBe('18/10/2026');
+    const agora = brasilia('2026-10-02', '09:40');
+    expect(tituloRelatorio({ tipo: 'pendentes' }, null, agora)).toBe('Pendentes · 02/10');
+    expect(
+      tituloRelatorio({ tipo: 'fornecedor', inicio: '2026-07-01', fim: '2026-07-31' }, 'Gallo'),
+    ).toBe('Por fornecedor · Gallo · julho/2026');
+  });
+
+  it('valida o pedido', () => {
+    expect(pedidoRelatorioSchema.safeParse({ tipo: 'mensal' }).success).toBe(false);
+    expect(
+      pedidoRelatorioSchema.safeParse({ tipo: 'mensal', inicio: '2026-10-02', fim: '2026-10-01' })
+        .success,
+    ).toBe(false);
+    expect(pedidoRelatorioSchema.safeParse({ tipo: 'pendentes' }).success).toBe(true);
+  });
+
+  it('o retrato vale para o dia na assinatura', () => {
+    const p = pedidoRelatorioSchema.parse({ tipo: 'pendentes' });
+    const manha = chaveDaAssinatura(p, brasilia('2026-10-20', '08:00'));
+    expect(chaveDaAssinatura(p, brasilia('2026-10-20', '18:00'))).toBe(manha);
+    expect(chaveDaAssinatura(p, brasilia('2026-10-21', '08:00'))).not.toBe(manha);
+  });
+});
+
+describe('agendados', () => {
+  const { agendamentos } = relatoriosConfigSchema.parse({
+    agendamentos: {
+      diario: { ligado: true, destinatarios: ['a@b.com'] },
+      semanal: { ligado: true, destinatarios: ['a@b.com'], diaSemana: 2 },
+      mensal: { ligado: true, destinatarios: ['a@b.com'], diaMes: 20 },
+    },
+  });
+
+  it('saem depois do horário, no dia certo, com o período anterior', () => {
+    expect(agendamentoDevido('diario', agendamentos.diario, brasilia('2026-10-20', '18:00'))).toBe(
+      null,
+    );
+    expect(
+      agendamentoDevido('diario', agendamentos.diario, brasilia('2026-10-20', '18:35')),
+    ).toEqual({ periodo: '2026-10-20', inicio: '2026-10-20', fim: '2026-10-20' });
+    expect(
+      agendamentoDevido('semanal', agendamentos.semanal, brasilia('2026-10-20', '08:00')),
+    ).toEqual({ periodo: '2026-W42', inicio: '2026-10-12', fim: '2026-10-18' });
+    expect(
+      agendamentoDevido('mensal', agendamentos.mensal, brasilia('2026-10-20', '08:00')),
+    ).toEqual({ periodo: '2026-09', inicio: '2026-09-01', fim: '2026-09-30' });
+    // Desligado (padrão) não sai.
+    expect(
+      agendamentoDevido('pendentes', agendamentos.pendentes, brasilia('2026-10-23', '17:00')),
+    ).toBe(null);
+  });
+
+  it('ligado exige destinatário', () => {
+    const r = relatoriosConfigSchema.safeParse({ agendamentos: { diario: { ligado: true } } });
+    expect(r.success).toBe(false);
+  });
+});
+
+describe('HTML do relatório', () => {
+  it('escapa os textos e põe o rodapé no CSS sem fechar o estilo', () => {
+    const html = montarHtmlRelatorio(
+      {
+        titulo: 'Mensal <b>',
+        alcance: 'Todos',
+        indicadores: [{ rotulo: 'Valor', valor: { centavos: 123456 } }],
+        secoes: [{ titulo: 'Tipos', colunas: [{ rotulo: 'Tipo' }], linhas: [] }],
+      },
+      {
+        cor: '#17215a',
+        cabecalho: '',
+        rodape: 'Transben "x" </style>',
+        logo: null,
+        fontes: '',
+        geradoEm: '01/10/2026 07:30',
+      },
+    );
+    expect(html).toContain('Mensal &lt;b&gt;');
+    expect(html).toContain('R$');
+    expect(html.match(/<\/style>/g)).toHaveLength(1);
+    expect(escaparHtml(`<a href="x">'`)).toBe('&lt;a href=&quot;x&quot;&gt;&#39;');
+  });
+});
+
+describe('xlsx', () => {
+  it('crc32 e nomes de coluna', () => {
+    expect(crc32(new TextEncoder().encode('123456789'))).toBe(0xcbf43926);
+    expect([0, 25, 26, 701, 702].map(nomeColuna)).toEqual(['A', 'Z', 'AA', 'ZZ', 'AAA']);
+  });
+
+  it('gera um ZIP com as abas', () => {
+    const bytes = gerarXlsx([
+      {
+        nome: 'Notas',
+        linhas: [
+          ['NFD', 'Valor'],
+          ['=1+1', 12.5],
+        ],
+      },
+    ]);
+    const texto = new TextDecoder().decode(bytes);
+    expect(texto.startsWith('PK')).toBe(true);
+    expect(texto).toContain('name="Notas"');
+    expect(texto).toContain('t="inlineStr"><is><t xml:space="preserve">=1+1');
+    expect(texto).toContain('<v>12.5</v>');
+  });
+});

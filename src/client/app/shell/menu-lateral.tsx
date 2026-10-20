@@ -1,3 +1,4 @@
+import type { ComponentProps, ReactNode } from 'react';
 import { NavLink } from 'react-router';
 import type { UsuarioLogado } from '@/client/features/acesso/usar-sessao';
 import { VisoesFavoritas } from '@/client/features/visoes/visoes-favoritas';
@@ -8,20 +9,25 @@ import { MenuUsuario } from './menu-usuario';
 /**
  * Menu lateral expandido, com o usuário no fim (rodada 2). No tablet vira o trilho de ícones e
  * no coletor a gaveta do ☰ (rodada 8), que usa o mesmo conteúdo.
- * Os modos recolhido e oculto entram com a personalização completa (Fase 3).
+ * No modo recolhido usa o trilho só com ícones; no oculto, o mesmo menu abre por cima do
+ * conteúdo (`app-shell.tsx`), com o alfinete em `acao`.
  */
 export function MenuLateral({
   usuario,
+  acao,
   className,
+  ...props
 }: {
   usuario: UsuarioLogado;
+  acao?: ReactNode;
   className?: string;
-}) {
+} & Omit<ComponentProps<'aside'>, 'children'>) {
   return (
     <aside
       className={cn('w-63 shrink-0 flex-col bg-side px-3 pt-4.5 pb-3.5 text-sideink', className)}
+      {...props}
     >
-      <ConteudoMenuLateral usuario={usuario} />
+      <ConteudoMenuLateral usuario={usuario} acao={acao} />
     </aside>
   );
 }
@@ -33,9 +39,12 @@ export function MenuLateral({
 export function ConteudoMenuLateral({
   usuario,
   aoNavegar,
+  acao,
 }: {
   usuario: UsuarioLogado;
   aoNavegar?: () => void;
+  /** Botão no alto, ao lado da logo (o alfinete do menu oculto). */
+  acao?: ReactNode;
 }) {
   return (
     <>
@@ -47,6 +56,7 @@ export function ConteudoMenuLateral({
           width={150}
           height={26}
         />
+        {acao && <span className="ml-auto">{acao}</span>}
       </div>
       <p className="px-1.5 pt-3 font-display text-[0.84rem] font-bold tracking-[0.08em] whitespace-nowrap text-white uppercase">
         Controle de devoluções

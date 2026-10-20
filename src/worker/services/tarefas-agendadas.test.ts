@@ -461,9 +461,22 @@ describe('XMLs de notas não lançadas', () => {
 describe('tarefas agendadas', () => {
   it('limpezas só às 3h de Brasília', () => {
     const nomes = (momento: number) => tarefasDoMomento(amb.env, momento).map((t) => t.nome);
-    expect(nomes(Date.UTC(2026, 9, 13, 14, 5))).toEqual(['fila de e-mails']);
+    expect(nomes(Date.UTC(2026, 9, 13, 14, 5))).toEqual([
+      'fila de e-mails',
+      'fila de webhooks',
+      'relatórios agendados',
+      'alertas por tipo',
+      'notificações',
+    ]);
     expect(nomes(Date.UTC(2026, 9, 13, 6, 5))).toEqual([
       'fila de e-mails',
+      'fila de webhooks',
+      'relatórios agendados',
+      'alertas por tipo',
+      'notificações',
+      'retenção dos webhooks',
+      'retenção das notificações',
+      'retenção dos envios de alertas',
       'lembrete à filial',
       'retenção das fotos',
       'retenção dos XMLs',
@@ -471,6 +484,7 @@ describe('tarefas agendadas', () => {
       'arquivos não lançados',
       'XMLs não lançados',
       'retenção dos comprovantes',
+      'retenção dos PDFs de relatório',
       'lixeira',
       'papel timbrado sem uso',
       'imagens da identidade sem uso',
@@ -496,8 +510,9 @@ describe('tarefas agendadas', () => {
   });
 
   it('roda as tarefas da hora da limpeza sem erro', async () => {
-    const resultado = await executarTarefasAgendadas(amb.env, Date.UTC(2026, 9, 13, 6, 0));
+    const momento = Date.UTC(2026, 9, 13, 6, 0);
+    const resultado = await executarTarefasAgendadas(amb.env, momento);
     expect(Object.values(resultado).every((r) => r === 'ok')).toBe(true);
-    expect(Object.keys(resultado)).toHaveLength(12);
+    expect(Object.keys(resultado)).toHaveLength(tarefasDoMomento(amb.env, momento).length);
   });
 });

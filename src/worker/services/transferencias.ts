@@ -20,6 +20,7 @@ import {
 import { registrarAuditoria, type RegistroAuditoria } from '../db/auditoria';
 import type { Db } from '../db/cliente';
 import { lerConfiguracao } from '../db/configuracoes';
+import { dadosTransferencia, entregasWebhook } from './webhooks';
 import {
   auditoria,
   comprovantes,
@@ -30,6 +31,7 @@ import {
   transferenciasNotas,
   usuarios,
 } from '../db/schema';
+import { validarCampos } from './campos-personalizados';
 
 /** Quem fez a ação (usuário logado; na confirmação da filial pelo link, sem usuário). */
 export type Autor = Pick<RegistroAuditoria, 'usuarioId' | 'usuarioEmail' | 'usuarioNome' | 'ip'>;
@@ -314,6 +316,7 @@ export async function detalharTransferencia(db: Db, id: number, agora = Date.now
     frota: tr.frota,
     pallets: tr.pallets,
     observacoes: tr.observacoes,
+    camposPersonalizados: tr.camposPersonalizados,
     entregueEm: tr.entregueEm ? msParaDia(tr.entregueEm.getTime()) : null,
     recebedor: tr.recebedor,
     canceladaEm: tr.canceladaEm?.getTime() ?? null,
@@ -487,6 +490,8 @@ export async function criarTransferencia(
       .get();
     if (!filial) return falha(400, 'Escolha uma filial ativa, ou "Nenhuma".');
   }
+  const campos = await validarCampos(db, 'transferencia', dados.camposPersonalizados);
+  if (!campos.ok) return falha(400, campos.erro);
 
   const criada = await db
     .insert(transferencias)
@@ -502,6 +507,7 @@ export async function criarTransferencia(
       pallets: dados.pallets,
       filialId: dados.filialId,
       observacoes: dados.observacoes,
+      camposPersonalizados: campos.valores,
       criadoPor: autor.usuarioId,
     })
     .returning({ id: transferencias.id })
@@ -544,6 +550,15 @@ export async function criarTransferencia(
           },
         }),
       ),
+      ...(await entregasWebhook(db, autor, [
+        {
+          evento: 'transferencia.criada',
+          dados: await dadosTransferencia(db, criada.id, ids, {
+            agendadaPara: dados.agendadaPara,
+            tipoFrete: dados.tipoFrete,
+          }),
+        },
+      ])),
     ]);
   } catch (erro) {
     await db.delete(transferencias).where(eq(transferencias.id, criada.id));
@@ -641,6 +656,16 @@ export async function reagendarTransferencia(
         depois: { transferenciaId: id, detalhe: `${codigo} ${detalhe}` },
       }),
     ),
+    ...(await entregasWebhook(db, autor, [
+      {
+        evento: 'transferencia.reagendada',
+        dados: await dadosTransferencia(db, id, ids, {
+          agendadaPara: dados.agendadaPara,
+          antes,
+          motivo: dados.motivo,
+        }),
+      },
+    ])),
   ]);
   return { ok: true };
 }
@@ -702,6 +727,12 @@ export async function cancelarTransferencia(
         },
       }),
     ),
+    ...(await entregasWebhook(db, autor, [
+      {
+        evento: 'transferencia.cancelada',
+        dados: await dadosTransferencia(db, id, ids, { motivo }),
+      },
+    ])),
   ]);
   return { ok: true, notas: ids.length };
 }
@@ -811,6 +842,16 @@ export async function registrarEntrega(
         },
       }),
     ),
+    ...(await entregasWebhook(db, autor, [
+      {
+        evento: 'entrega.registrada',
+        dados: await dadosTransferencia(db, id, ids, {
+          entregueEm: pedido.entregueEm,
+          pelaFilial: pedido.confirmacaoId != null,
+          comprovantes: arquivos,
+        }),
+      },
+    ])),
   ]);
   return { ok: true, notas: ids.length };
 }

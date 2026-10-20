@@ -14,6 +14,7 @@ import type { Db } from '../db/cliente';
 import { registrarAuditoria } from '../db/auditoria';
 import { lerConfiguracao } from '../db/configuracoes';
 import { arquivos, fornecedores, lancamentos, notas, usuarios, xmlsNotas } from '../db/schema';
+import { emitirWebhook, eventosPorNota } from './webhooks';
 
 type Usuario = { id: number; email: string; nome: string };
 
@@ -225,6 +226,16 @@ export async function lancarNotas(
     }
     throw erro;
   }
+  await emitirWebhook(
+    db,
+    usuario,
+    await eventosPorNota(
+      db,
+      'nfd.lancada',
+      gravadas.map((g) => g.id),
+      { lancamento: codigo },
+    ),
+  );
 
   const idPorChave = new Map(gravadas.map((g) => [g.chave, g.id]));
   return {
@@ -307,6 +318,18 @@ export async function lancarNotas(
           entidadeId: String(criado.id),
           depois: { cnpj: dadosXml.cnpj, ...fiscais, origem: 'nfd', nfd: lida.numero },
         });
+        await emitirWebhook(db, usuario, [
+          {
+            evento: 'fornecedor.criado',
+            dados: {
+              id: criado.id,
+              cnpj: dadosXml.cnpj,
+              razaoSocial: fiscais.razaoSocial,
+              origem: 'nfd',
+              nfd: lida.numero,
+            },
+          },
+        ]);
         resultado.set(dadosXml.cnpj, {
           id: criado.id,
           razaoSocial: fiscais.razaoSocial,

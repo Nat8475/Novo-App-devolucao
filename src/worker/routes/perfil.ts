@@ -2,26 +2,72 @@ import { eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { validator } from 'hono/validator';
 import { conferirAssinatura, EXTENSOES } from '@/shared/arquivos';
-import { alteracaoPreferenciasSchema, resolverPreferencias } from '@/shared/preferencias';
+import { problemaNosAtalhos } from '@/shared/atalhos';
+import { valoresDoAdmin } from '@/shared/padroes-usuarios';
+import {
+  alteracaoPreferenciasSchema,
+  juntarPreferencias,
+  resolverPreferencias,
+  type ChavePreferencia,
+} from '@/shared/preferencias';
 import { registrarAuditoria } from '../db/auditoria';
 import { criarDb } from '../db/cliente';
+import { lerConfiguracao } from '../db/configuracoes';
 import { usuarios } from '../db/schema';
 import type { AppEnv } from '../tipos';
 import { validarJson } from '../validacao';
 
 /** Dados e preferências do próprio usuário logado (requisitos §16) e a assinatura (§6.5). */
 export const perfil = new Hono<AppEnv>()
+  /**
+   * Padrões do Admin e opções travadas (a tela mostra o cadeado e o "Voltar ao padrão" usa os
+   * valores daqui).
+   */
+  .get('/padroes', async (c) => {
+    const padroes = await lerConfiguracao(criarDb(c.env.DB), 'padroesUsuarios');
+    return c.json({
+      padroes: resolverPreferencias({}, { valores: valoresDoAdmin(padroes), travadas: [] }),
+      travadas: padroes.travadas as ChavePreferencia[],
+    });
+  })
+
+  /**
+   * Muda as preferências da pessoa. Grava só o que ela escolheu (o resto segue o padrão do
+   * Admin); `null` volta a opção ao padrão. Opção travada pelo Admin não muda.
+   */
   .patch('/preferencias', validarJson(alteracaoPreferenciasSchema), async (c) => {
     const usuario = c.get('usuario')!;
-    const preferencias = resolverPreferencias({
-      ...usuario.preferencias,
-      ...c.req.valid('json'),
-    });
-    await criarDb(c.env.DB)
+    const alteracao = c.req.valid('json');
+    const db = criarDb(c.env.DB);
+    const [padroes, linha] = await Promise.all([
+      lerConfiguracao(db, 'padroesUsuarios'),
+      db
+        .select({ preferencias: usuarios.preferencias })
+        .from(usuarios)
+        .where(eq(usuarios.id, usuario.id))
+        .get(),
+    ]);
+    const travadas = padroes.travadas as ChavePreferencia[];
+    if (travadas.some((chave) => chave in alteracao)) {
+      return c.json(
+        { erro: 'Esta opção foi definida pelo administrador e não pode ser mudada.' },
+        403,
+      );
+    }
+    const gravar = juntarPreferencias(linha?.preferencias, alteracao);
+    const problema = problemaNosAtalhos(gravar.atalhos ?? {});
+    if (problema) return c.json({ erro: problema }, 422);
+
+    await db
       .update(usuarios)
-      .set({ preferencias, atualizadoEm: new Date() })
+      .set({ preferencias: gravar, atualizadoEm: new Date() })
       .where(eq(usuarios.id, usuario.id));
-    return c.json({ preferencias });
+    return c.json({
+      preferencias: resolverPreferencias(gravar, {
+        valores: valoresDoAdmin(padroes),
+        travadas,
+      }),
+    });
   })
 
   /** Envia ou troca a imagem da assinatura dos e-mails (PNG ou JPG até 300 KB). */

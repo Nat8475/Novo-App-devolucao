@@ -1,4 +1,4 @@
-import { createBrowserRouter, Navigate } from 'react-router';
+import { createBrowserRouter } from 'react-router';
 import { PaginaAcessoNegado } from '@/client/features/acesso/pagina-acesso-negado';
 import { PaginaEntrar } from '@/client/features/acesso/pagina-entrar';
 import { PaginaEntrarSimulado } from '@/client/features/acesso/pagina-entrar-simulado';
@@ -45,6 +45,7 @@ import { PaginaModoTv } from '@/client/features/painel-admin/pagina-modo-tv';
 import { PaginaProdutividadeEConsumo } from '@/client/features/painel-admin/pagina-produtividade-e-consumo';
 import { PaginaWebhooks } from '@/client/features/painel-admin/pagina-webhooks';
 import { PaginaDashboard } from '@/client/features/dashboard/pagina-dashboard';
+import { PaginaPainelFornecedor } from '@/client/features/dashboard/painel-fornecedor';
 import { PaginaAvisos } from '@/client/features/notificacoes/pagina-avisos';
 import { PaginaRelatorios } from '@/client/features/relatorios/pagina-relatorios';
 import { PaginaTv } from '@/client/features/tv/pagina-tv';
@@ -52,6 +53,7 @@ import { ErroInesperado } from './erro-inesperado';
 import { itensMenu } from './navegacao';
 import { PaginaEmConstrucao } from './pagina-em-construcao';
 import { PaginaNaoEncontrada } from './pagina-nao-encontrada';
+import { TelaInicial } from './tela-inicial';
 import { AppShell } from './shell/app-shell';
 
 export const router = createBrowserRouter([
@@ -75,7 +77,7 @@ export const router = createBrowserRouter([
             // Erro inesperado numa tela: aparece no lugar dela, com o menu (rodada 7).
             errorElement: <ErroInesperado />,
             children: [
-              { index: true, element: <Navigate to="/notas" replace /> },
+              { index: true, element: <TelaInicial /> },
               {
                 path: '/painel-admin',
                 element: <LayoutAdmin />,
@@ -329,6 +331,10 @@ export const router = createBrowserRouter([
                     <PaginaFichaFornecedor />
                   </RequerPermissao>
                 ),
+              },
+              {
+                path: '/fornecedores/:id/painel',
+                element: <PaginaPainelFornecedor />,
               },
               {
                 path: '/transferencias',
