@@ -10,8 +10,10 @@ import {
   type IdBloco,
   type PeriodoDashboard,
 } from '@/shared/dashboard';
+import { moverItem } from '@/shared/ordem';
 import { Button } from '@/client/components/ui/button';
 import { Campo, Selecao } from '@/client/components/ui/campo';
+import { AlcaArrastar, useListaOrdenavel } from '@/client/components/ui/lista-ordenavel';
 import { PainelLateral } from '@/client/components/ui/painel-lateral';
 import { useSalvarPreferencias } from '@/client/features/perfil/usar-preferencias';
 
@@ -19,8 +21,8 @@ type Preferencia = { blocos: string[] | null; periodo: string | null };
 
 /**
  * Editar painel (rodada 5, tela 3; requisitos §16.2): cada usuário escolhe os blocos, a ordem e o
- * período padrão. Fica na preferência `dashboard`. A ordem muda pelas setas (funciona no teclado
- * e no toque).
+ * período padrão. Fica na preferência `dashboard`. A ordem muda arrastando ou pelas setas (estas
+ * funcionam no teclado e no toque).
  */
 export function EditarPainel({
   aberto,
@@ -37,13 +39,8 @@ export function EditarPainel({
     periodoDoUsuario(preferencia?.periodo),
   );
 
-  function mover(i: number, passo: -1 | 1) {
-    const j = i + passo;
-    if (j < 0 || j >= blocos.length) return;
-    const nova = [...blocos];
-    [nova[i], nova[j]] = [nova[j], nova[i]];
-    setBlocos(nova);
-  }
+  const arrastar = useListaOrdenavel();
+  const mover = (de: number, para: number) => setBlocos(moverItem(blocos, de, para));
 
   function alternar(id: IdBloco) {
     setBlocos(blocos.map((b) => (b.id === id ? { ...b, ligado: !b.ligado } : b)));
@@ -80,7 +77,7 @@ export function EditarPainel({
       }
     >
       <p className="t-caption -mt-2 mb-4 text-ink3">
-        Só para você. Use as setas para mudar a ordem.
+        Só para você. Arraste ou use as setas para mudar a ordem.
       </p>
       <Campo id="dashboard-periodo" rotulo="Período padrão">
         <Selecao
@@ -102,12 +99,15 @@ export function EditarPainel({
           return (
             <li
               key={b.id}
-              className={
+              {...arrastar.item(
+                i,
+                mover,
                 b.ligado
                   ? 'flex items-center gap-2 rounded-m border-(length:--border_w) border-line bg-surface px-2.5 py-1.5 text-[0.875rem]'
-                  : 'flex items-center gap-2 rounded-m border-(length:--border_w) border-line bg-surface2 px-2.5 py-1.5 text-[0.875rem] text-ink3'
-              }
+                  : 'flex items-center gap-2 rounded-m border-(length:--border_w) border-line bg-surface2 px-2.5 py-1.5 text-[0.875rem] text-ink3',
+              )}
             >
+              <AlcaArrastar rotulo={bloco.titulo} />
               <input
                 id={`bloco-${b.id}`}
                 type="checkbox"
@@ -124,7 +124,7 @@ export function EditarPainel({
                 type="button"
                 aria-label={`Subir ${bloco.titulo}`}
                 disabled={i === 0}
-                onClick={() => mover(i, -1)}
+                onClick={() => mover(i, i - 1)}
                 className="grid size-7 place-items-center rounded-s text-ink2 hover:bg-surface2 disabled:opacity-30"
               >
                 <ArrowUp aria-hidden className="size-4" />
@@ -133,7 +133,7 @@ export function EditarPainel({
                 type="button"
                 aria-label={`Descer ${bloco.titulo}`}
                 disabled={i === blocos.length - 1}
-                onClick={() => mover(i, 1)}
+                onClick={() => mover(i, i + 1)}
                 className="grid size-7 place-items-center rounded-s text-ink2 hover:bg-surface2 disabled:opacity-30"
               >
                 <ArrowDown aria-hidden className="size-4" />

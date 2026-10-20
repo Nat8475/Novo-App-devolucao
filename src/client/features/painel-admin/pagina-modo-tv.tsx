@@ -3,12 +3,14 @@ import { useState, type ReactNode } from 'react';
 import { configuracoesSchema, type Configuracao } from '@/shared/configuracoes';
 import { formatarDiaHora, formatarHora } from '@/shared/formatacao';
 import { PAINEIS_TV, ROTULOS_PAINEL_TV, ROTULOS_TEMA_TV, TEMAS_TV } from '@/shared/modo-tv';
+import { moverItem } from '@/shared/ordem';
 import { CarregandoFormulario } from '@/client/components/carregando';
 import { Button } from '@/client/components/ui/button';
 import { Entrada, Selecao } from '@/client/components/ui/campo';
 import { Confirmacao } from '@/client/components/ui/confirmacao';
 import { Etiqueta } from '@/client/components/ui/etiqueta';
 import { Interruptor } from '@/client/components/ui/interruptor';
+import { AlcaArrastar, useListaOrdenavel } from '@/client/components/ui/lista-ordenavel';
 import { useGerarLinkTv, useLinkTv, useRevogarLinkTv } from '@/client/features/tv/usar-tv';
 import { useConfiguracao, useSalvarConfiguracao } from './usar-admin';
 
@@ -24,6 +26,7 @@ export function PaginaModoTv() {
   const { data: salvo, error } = useConfiguracao('modoTv');
   const salvar = useSalvarConfiguracao('modoTv');
   const [rascunho, setRascunho] = useState<Config | null>(null);
+  const arrastar = useListaOrdenavel();
 
   if (error) {
     return (
@@ -41,11 +44,7 @@ export function PaginaModoTv() {
   // Os ligados na ordem em que alternam; depois os desligados.
   const ordem = [...v.paineis, ...PAINEIS_TV.filter((p) => !v.paineis.includes(p))];
 
-  function mover(i: number, passo: -1 | 1) {
-    const paineis = [...v.paineis];
-    [paineis[i], paineis[i + passo]] = [paineis[i + passo], paineis[i]];
-    mudar({ paineis });
-  }
+  const mover = (de: number, para: number) => mudar({ paineis: moverItem(v.paineis, de, para) });
 
   return (
     <section className="flex flex-col gap-4">
@@ -77,17 +76,19 @@ export function PaginaModoTv() {
       <CartaoLink />
 
       <div className={classeSecao}>
-        <h3 className="t-h3 text-title">Painéis</h3>
+        <div className="flex items-baseline justify-between gap-3">
+          <h3 className="t-h3 text-title">Painéis</h3>
+          <span className="text-[0.82rem] text-ink3">Arraste ou use as setas para ordenar</span>
+        </div>
         <ul className="mt-3 flex flex-col gap-2" aria-label="Painéis">
           {ordem.map((p) => {
             const i = v.paineis.indexOf(p);
             const ligado = i >= 0;
             const { nome, descricao } = ROTULOS_PAINEL_TV[p];
+            const classe = `flex items-center gap-3 rounded-m border-(length:--border_w) px-3 py-2 ${ligado ? 'border-primary bg-surface' : 'border-line bg-surface2'}`;
             return (
-              <li
-                key={p}
-                className={`flex items-center gap-3 rounded-m border-(length:--border_w) px-3 py-2 ${ligado ? 'border-primary bg-surface' : 'border-line bg-surface2'}`}
-              >
+              <li key={p} {...(ligado ? arrastar.item(i, mover, classe) : { className: classe })}>
+                {ligado && <AlcaArrastar rotulo={nome} />}
                 <input
                   type="checkbox"
                   id={`tv-${p}`}
@@ -112,7 +113,7 @@ export function PaginaModoTv() {
                       size="icon"
                       aria-label={`Subir ${nome}`}
                       disabled={i === 0}
-                      onClick={() => mover(i, -1)}
+                      onClick={() => mover(i, i - 1)}
                     >
                       <ArrowUp />
                     </Button>
@@ -121,7 +122,7 @@ export function PaginaModoTv() {
                       size="icon"
                       aria-label={`Descer ${nome}`}
                       disabled={i === v.paineis.length - 1}
-                      onClick={() => mover(i, 1)}
+                      onClick={() => mover(i, i + 1)}
                     >
                       <ArrowDown />
                     </Button>
