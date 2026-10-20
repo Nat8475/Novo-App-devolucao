@@ -25,7 +25,7 @@ test('dashboard: situação, análise, editar painel e ficha do fornecedor', asy
   const ranking = page.getByRole('region', { name: 'Por fornecedor' });
   await ranking.getByRole('link').first().click();
   await expect(page).toHaveURL(/\/fornecedores\/\d+\/painel$/);
-  await expect(page.getByRole('region', { name: 'Em aberto' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Em aberto', exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Devoluções por mês' })).toBeVisible();
 
   // Editar painel: desliga "Pendentes", salva, e depois restaura o padrão.
@@ -45,11 +45,13 @@ test('Painel Admin: metas e conquistas, produtividade e consumo', async ({ page 
   await expect(page.getByRole('heading', { name: 'Metas e conquistas' })).toBeVisible();
   const salvar = page.getByRole('button', { name: 'Salvar', exact: true });
   await expect(salvar).toBeDisabled();
-  await page.getByLabel('Valor · Notas pendentes').fill('150');
+  // O banco local fica entre as execuções: usa um valor novo a cada vez.
+  const valor = String(100 + Math.floor(Math.random() * 900));
+  await page.getByLabel('Valor · Notas pendentes').fill(valor);
   await salvar.click();
   await expect(salvar).toBeDisabled();
   await page.reload();
-  await expect(page.getByLabel('Valor · Notas pendentes')).toHaveValue('150');
+  await expect(page.getByLabel('Valor · Notas pendentes')).toHaveValue(valor);
 
   await page.goto('/painel-admin/produtividade-e-consumo');
   await expect(page.getByRole('heading', { name: 'Produtividade e consumo' })).toBeVisible();
