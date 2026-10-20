@@ -23,16 +23,19 @@ export function EntradasCampos({
   valores,
   aoMudar,
   desabilitado,
+  comoCartao,
 }: {
   entidade: EntidadeCampo;
   valores: ValoresCampos;
   aoMudar: (valores: ValoresCampos) => void;
   desabilitado?: boolean;
+  /** Num cartão com título, como na ficha do fornecedor (rodada 3b). */
+  comoCartao?: boolean;
 }) {
   const { data } = useCamposPersonalizados(entidade);
   const campos = (data ?? []).filter((c) => c.ativo || !vazio(valores[c.id]));
   if (!campos.length) return null;
-  return (
+  const entradas = (
     <div className="flex flex-col gap-3">
       {campos.map((c) => (
         <EntradaCampo
@@ -44,6 +47,14 @@ export function EntradasCampos({
         />
       ))}
     </div>
+  );
+  if (!comoCartao) return entradas;
+  return (
+    <section className="rounded-l border-(length:--border_w) border-line bg-surface p-4.5">
+      <h2 className="t-h3 mb-4 text-title">Campos personalizados</h2>
+      {entradas}
+      <p className="mt-3 text-[0.8rem] text-ink3">Campos criados pelo Admin.</p>
+    </section>
   );
 }
 
@@ -61,7 +72,7 @@ function EntradaCampo({
   const id = `campo-personalizado-${campo.id}`;
   const rotulo = campo.obrigatorio ? `${campo.nome} (obrigatório)` : campo.nome;
   const dica = campo.ativo ? campo.ajuda : 'Campo desativado pelo Admin.';
-  const comum = { id, disabled: desabilitado, 'aria-describedby': undefined };
+  const comum = { id, disabled: desabilitado };
 
   let controle;
   switch (campo.tipo) {

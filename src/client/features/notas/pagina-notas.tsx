@@ -37,6 +37,7 @@ import { Abas } from '@/client/components/ui/abas';
 import { Aviso } from '@/client/components/ui/aviso';
 import { Button } from '@/client/components/ui/button';
 import { useSessao } from '@/client/features/acesso/usar-sessao';
+import { FiltroCampo } from '@/client/features/campos-personalizados/filtro-campo';
 import { DialogoEnviarEmail } from '@/client/features/emails/dialogo-enviar-email';
 import { useSalvarPreferencias } from '@/client/features/perfil/usar-preferencias';
 import { DialogoSalvarVisao } from '@/client/features/visoes/dialogo-salvar-visao';
@@ -194,6 +195,8 @@ export function PaginaNotas() {
       busca: undefined,
       entrada: 'todas',
       lancamento: 'todos',
+      campo: undefined,
+      valorCampo: undefined,
       ...mudanca,
     });
   }
@@ -205,7 +208,8 @@ export function PaginaNotas() {
     filtros.filialId ||
     filtros.busca ||
     filtros.entrada !== 'todas' ||
-    filtros.lancamento !== 'todos',
+    filtros.lancamento !== 'todos' ||
+    Boolean(filtros.campo),
   );
 
   // Detalhe da nota num painel (no celular, ocupa a tela).
@@ -441,6 +445,7 @@ export function PaginaNotas() {
           <option value="automatico">Lançamento: automático</option>
           <option value="manual">Lançamento: manual</option>
         </Filtro>
+        <FiltroCampo campo={filtros.campo} valor={filtros.valorCampo} aoMudar={mudar} />
         {temFiltro && (
           <Button variant="ghost" size="sm" onClick={() => limparFiltros()}>
             Limpar filtros
