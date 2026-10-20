@@ -1,19 +1,18 @@
-import { CalendarClock, FileDown, FileSpreadsheet, FileText } from 'lucide-react';
+import { FileDown, FileSpreadsheet, FileText, Mail } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router';
+import { resumoAgenda } from '@/shared/alertas-config';
 import { formatarCnpj } from '@/shared/cnpj';
 import { formatarDiaHora, formatarTamanho } from '@/shared/formatacao';
 import {
-  descreverAgendamento,
   descreverPeriodo,
   mesDe,
   RELATORIOS,
-  RELATORIOS_AGENDADOS,
   ROTULOS_GERADOR,
   semanaDe,
   somarDias,
   TIPOS_RELATORIO,
   type PedidoRelatorio,
-  type RelatorioAgendado,
   type TipoRelatorio,
 } from '@/shared/relatorios';
 import { CarregandoCartoes } from '@/client/components/carregando';
@@ -23,7 +22,7 @@ import { Button } from '@/client/components/ui/button';
 import { Campo, Entrada, Selecao } from '@/client/components/ui/campo';
 import { RequerPermissao } from '@/client/features/acesso/requer-permissao';
 import { cn } from '@/client/lib/utils';
-import { PainelAgendamento } from './painel-agendamento';
+import { PainelEnvio } from './painel-envio';
 import {
   enderecoPdf,
   useExcelRelatorio,
@@ -41,9 +40,6 @@ export function PaginaRelatorios() {
     </RequerPermissao>
   );
 }
-
-const ehAgendado = (t: TipoRelatorio): t is RelatorioAgendado =>
-  (RELATORIOS_AGENDADOS as readonly string[]).includes(t);
 
 function Relatorios() {
   const { data, isPending, error } = useRelatorios();
@@ -113,7 +109,7 @@ function FormularioRelatorio({ tipo, dados }: { tipo: TipoRelatorio; dados: Dado
   const [periodo, setPeriodo] = useState(() => periodoInicial(tipo, dados.hoje));
   const [alvo, setAlvo] = useState('');
   const [filialId, setFilialId] = useState('');
-  const [agendando, setAgendando] = useState(false);
+  const [enviando, setEnviando] = useState(false);
   const gerar = useGerarRelatorio();
   const excel = useExcelRelatorio();
 
@@ -137,7 +133,7 @@ function FormularioRelatorio({ tipo, dados }: { tipo: TipoRelatorio; dados: Dado
   }
   const empresas = [...raizes].filter(([, r]) => r.total > 1);
   const pronto = gerar.data?.relatorio;
-  const agendamento = ehAgendado(tipo) ? dados.agendamentos[tipo] : null;
+  const agendamento = dados.agendamentos[tipo];
   const erro = gerar.error ?? excel.error;
 
   return (
@@ -255,20 +251,28 @@ function FormularioRelatorio({ tipo, dados }: { tipo: TipoRelatorio; dados: Dado
             Excel
           </Button>
         )}
-        {ehAgendado(tipo) && dados.podeAgendar && (
-          <Button variant="ghost" onClick={() => setAgendando(true)}>
-            <CalendarClock aria-hidden />
-            Agendar envio
-          </Button>
-        )}
+        <Button variant="ghost" disabled={!periodoValido} onClick={() => setEnviando(true)}>
+          <Mail aria-hidden />
+          Enviar por e-mail
+        </Button>
       </div>
 
-      {agendamento?.ligado && ehAgendado(tipo) && (
-        <p className="text-[0.84rem] text-ink2">
-          Envio agendado: {descreverAgendamento(tipo, agendamento)} para{' '}
-          {agendamento.destinatarios.join(', ')}.
-        </p>
-      )}
+      <p className="text-[0.84rem] text-ink2">
+        {agendamento.ligado
+          ? `Envio recorrente: ${resumoAgenda(`relatorio-${tipo}`, agendamento)}.`
+          : 'Sem envio recorrente.'}
+        {dados.podeAgendar && (
+          <>
+            {' '}
+            <Link
+              to="/painel-admin/prazos-e-alertas"
+              className="font-semibold text-primary hover:underline"
+            >
+              Configurar em Prazos e alertas
+            </Link>
+          </>
+        )}
+      </p>
       {pronto ? (
         <Aviso>
           {gerar.data?.reaproveitado ? 'PDF já guardado' : 'PDF gerado'}: {pronto.titulo}.{' '}
@@ -298,8 +302,13 @@ function FormularioRelatorio({ tipo, dados }: { tipo: TipoRelatorio; dados: Dado
       )}
       {erro && <Aviso tom="alerta">{erro.message}</Aviso>}
 
-      {agendando && ehAgendado(tipo) && (
-        <PainelAgendamento tipo={tipo} aoFechar={() => setAgendando(false)} />
+      {enviando && (
+        <PainelEnvio
+          titulo={`Relatório ${info.nome}`}
+          pedido={pedido}
+          opcoes={dados.destinatarios}
+          aoFechar={() => setEnviando(false)}
+        />
       )}
     </div>
   );
