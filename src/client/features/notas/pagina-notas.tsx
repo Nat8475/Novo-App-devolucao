@@ -40,6 +40,7 @@ import { useSessao } from '@/client/features/acesso/usar-sessao';
 import { FiltroCampo } from '@/client/features/campos-personalizados/filtro-campo';
 import { DialogoEnviarEmail } from '@/client/features/emails/dialogo-enviar-email';
 import { useSalvarPreferencias } from '@/client/features/perfil/usar-preferencias';
+import { BotaoExportar } from '@/client/features/relatorios/dialogo-exportar';
 import { DialogoSalvarVisao } from '@/client/features/visoes/dialogo-salvar-visao';
 import { EscolherColunas } from '@/client/features/visoes/escolher-colunas';
 import { GerenciarAbas } from '@/client/features/visoes/gerenciar-abas';
@@ -291,6 +292,12 @@ export function PaginaNotas() {
             </p>
           )}
         </div>
+        <BotaoExportar
+          className="ml-auto"
+          filtros={Object.fromEntries(parametros)}
+          total={data?.totais.notas}
+          visao={visaoAtiva?.nome ?? null}
+        />
         {podeLancar && (
           <Button asChild>
             <Link to="/lancamento">

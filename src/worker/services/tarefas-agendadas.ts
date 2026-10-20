@@ -7,6 +7,7 @@ import type { AppEnv } from '../tipos';
 import { processarFilaDeEmails } from './emails-nfd';
 import { enviarLembreteFilial } from './emails-transferencia';
 import { lembrarFiliais } from './tarefas-lembrete-filial';
+import { apagarPdfsVencidos, enviarRelatoriosAgendados } from './relatorios';
 import { apagarArquivosNaoLancados } from './tarefas-arquivos-nao-lancados';
 import { apagarLixeiraVencida } from './tarefas-lixeira';
 import { apagarAcessosVencidos } from './tarefas-retencao-acessos';
@@ -49,6 +50,15 @@ export function tarefasDoMomento(env: Bindings, momento: number): Tarefa[] {
       executar: async () => {
         const { tentadas } = await processarFilaWebhooks(db, env.CHAVE_CRIPTOGRAFIA, momento);
         return tentadas ? `Webhooks: ${tentadas} entregas tentadas.` : null;
+      },
+    },
+    {
+      nome: 'relatórios agendados',
+      executar: async () => {
+        const { enviados, falhas } = await enviarRelatoriosAgendados(db, env, momento);
+        return enviados || falhas
+          ? `Relatórios agendados: ${enviados} enviados, ${falhas} com falha.`
+          : null;
       },
     },
   ];
@@ -120,6 +130,13 @@ export function tarefasDoMomento(env: Bindings, momento: number): Tarefa[] {
       executar: async () => {
         const { apagados } = await apagarComprovantesVencidos(db, env, momento);
         return apagados ? `Retenção: ${apagados} comprovantes de entrega apagados.` : null;
+      },
+    },
+    {
+      nome: 'retenção dos PDFs de relatório',
+      executar: async () => {
+        const { apagados } = await apagarPdfsVencidos(db, env, momento);
+        return apagados ? `Retenção: ${apagados} PDFs de relatório apagados.` : null;
       },
     },
     {
