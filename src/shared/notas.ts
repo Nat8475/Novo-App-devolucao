@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { TIPOS_NOTA, type TipoNota } from './alertas';
 import { LIMITES_ARQUIVO } from './arquivos';
+import { valoresCamposSchema } from './campos-personalizados';
 import { conferirChave, MENSAGENS_CHAVE, normalizarChave, partesDaChave } from './nfe/chave-acesso';
 
 /** Situação da nota de retorno (requisitos §8). Os nomes exibidos serão editáveis no Admin. */
@@ -146,6 +147,8 @@ export const lancamentoManualSchema = notaDoLancamentoSchema
     pesoBruto: numeroPositivo('o peso bruto', 1_000_000).default(0),
     valorTotal: numeroPositivo('o valor total', 100_000_000),
     itens: z.array(itemManualSchema).max(500, 'Itens demais.').default([]),
+    /** Conferidos no servidor contra as definições (`validarCampos`), como na edição. */
+    camposPersonalizados: valoresCamposSchema.default({}),
   })
   .superRefine((dados, ctx) => {
     if (dados.tipo === 'rejeicao' && !dados.motivo) {
