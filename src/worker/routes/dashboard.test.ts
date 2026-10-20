@@ -96,6 +96,29 @@ describe('dashboard', () => {
     }
   });
 
+  it('conquista "100% conferidas" mostra as semanas seguidas', async () => {
+    for (const semanas of [0, 1, 2]) {
+      const criado = Date.now() - semanas * 7 * DIA;
+      const t = await amb.db
+        .prepare(
+          "insert into transferencias (fornecedor_id, tipo_frete, agendada_para, criado_por, criado_em) values ((select fornecedor_id from notas limit 1), 'Cortesia', ?, 1, ?) returning id",
+        )
+        .bind(criado, criado)
+        .first<{ id: number }>();
+      await amb.db
+        .prepare(
+          'insert into conferencias (transferencia_id, iniciada_por, concluida_em) values (?, 1, ?)',
+        )
+        .bind(t!.id, criado)
+        .run();
+    }
+    const { corpo } = await get('/api/dashboard?visao=analise&periodo=mes-atual&blocos=conquistas');
+    const conferidas = corpo.blocos.conquistas.conquistas.find(
+      (c: { id: string }) => c.id === 'conferidas-100',
+    );
+    expect(conferidas).toMatchObject({ conquistada: true, detalhe: '3 semanas seguidas' });
+  });
+
   it('ficha do fornecedor, opções, produtividade e consumo', async () => {
     const opcoes = await get('/api/dashboard/opcoes');
     expect(opcoes.status).toBe(200);
