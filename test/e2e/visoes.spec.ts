@@ -33,7 +33,7 @@ test('salvar, abrir, gerenciar e publicar visões da lista de notas', async ({ p
   // Filtros e colunas da lista.
   await page.getByLabel('Tipo').selectOption({ label: 'Tipo: Avaria' });
   await page.getByRole('button', { name: 'Colunas' }).click();
-  await page.getByRole('menuitemcheckbox', { name: 'NF origem' }).click();
+  await page.getByRole('checkbox', { name: 'NF origem' }).click();
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL(/colunas=/);
 
