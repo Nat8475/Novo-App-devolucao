@@ -8,6 +8,10 @@ const INICIAR_TOUR = 'rms:iniciar-tour';
 export const abrirAjuda = () => window.dispatchEvent(new Event(ABRIR_AJUDA));
 export const iniciarTour = () => window.dispatchEvent(new Event(INICIAR_TOUR));
 
+/** Lista de atalhos (a mesma da tecla `?`), aberta pelo painel de ajuda. */
+export const ABRIR_ATALHOS = 'rms:abrir-atalhos';
+export const abrirAtalhos = () => window.dispatchEvent(new Event(ABRIR_ATALHOS));
+
 export function ouvirAjuda(aoAbrir: () => void, aoIniciarTour: () => void) {
   window.addEventListener(ABRIR_AJUDA, aoAbrir);
   window.addEventListener(INICIAR_TOUR, aoIniciarTour);

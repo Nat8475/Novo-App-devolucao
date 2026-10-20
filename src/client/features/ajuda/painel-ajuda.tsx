@@ -1,10 +1,11 @@
-import { ChevronLeft, Compass, Lightbulb, Mail } from 'lucide-react';
+import { ChevronLeft, Compass, Keyboard, Lightbulb, Mail } from 'lucide-react';
 import { useState } from 'react';
 import { TELAS_AJUDA, type TelaAjuda } from '@/shared/ajuda/conteudo';
 import { NOVIDADES, novidadeNaoVista } from '@/shared/ajuda/novidades';
 import { formatarData } from '@/shared/formatacao';
 import { Button } from '@/client/components/ui/button';
 import { PainelLateral } from '@/client/components/ui/painel-lateral';
+import { abrirAtalhos } from './eventos';
 import { FalarComAdmin } from './falar-com-admin';
 
 const GRUPOS = ['Operação', 'Gestão', 'Cadastros', 'Sistema', 'Painel Admin', 'Conta'] as const;
@@ -116,6 +117,17 @@ export function PainelAjuda({
           >
             <Mail aria-hidden />
             Falar com o administrador
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              fechar();
+              abrirAtalhos();
+            }}
+          >
+            <Keyboard aria-hidden />
+            Atalhos de teclado
           </Button>
         </div>
         {escrevendo && <FalarComAdmin aoConcluir={() => setEscrevendo(false)} />}
