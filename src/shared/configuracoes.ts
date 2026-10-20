@@ -328,6 +328,7 @@ export const configuracoesSchema = {
       MINIMOS_RETENCAO.acessos,
     ),
     lixeira: prazoSchema('Lixeira', { quantidade: 30, unidade: 'dias' }),
+    webhooksEntregas: prazoSchema('Histórico dos webhooks', { quantidade: 90, unidade: 'dias' }),
     /**
      * Fotos e comunicados enviados num lançamento que não foi concluído (ficam sem nota): a
      * limpeza diária apaga depois destes dias.
