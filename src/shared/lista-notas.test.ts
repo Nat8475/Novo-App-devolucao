@@ -19,22 +19,29 @@ describe('lista de notas', () => {
       lancamento: 'todos',
       ordem: 'parada',
       pagina: 1,
+      porPagina: 50,
     });
     expect(
       filtrosNotasSchema.parse({ aba: 'x', tipo: 'avaria', fornecedorId: '7', pagina: '-3' }),
     ).toMatchObject({ aba: 'pendentes', tipo: 'avaria', fornecedorId: 7, pagina: 1 });
   });
 
-  it('colunas visíveis: ignora as desconhecidas; nenhuma ou todas = todas', () => {
-    expect(lerColunas('valor,tipo,xyz')).toEqual(['tipo', 'valor']);
+  it('colunas visíveis: na ordem escolhida, sem desconhecidas nem repetidas; nenhuma = preferência', () => {
+    expect(lerColunas('valor,tipo,xyz,valor')).toEqual(['valor', 'tipo']);
     expect(lerColunas(['status'])).toEqual(['status']);
     expect(lerColunas('')).toBeUndefined();
-    expect(lerColunas(COLUNAS_NOTAS.join(','))).toBeUndefined();
+    expect(lerColunas(COLUNAS_NOTAS.join(','))).toEqual([...COLUNAS_NOTAS]);
     expect(lerColunas(42)).toBeUndefined();
     expect(filtrosNotasSchema.parse({ colunas: 'fornecedor,valor' }).colunas).toEqual([
       'fornecedor',
       'valor',
     ]);
+  });
+
+  it('notas por página: só as opções da preferência', () => {
+    expect(filtrosNotasSchema.parse({}).porPagina).toBe(50);
+    expect(filtrosNotasSchema.parse({ porPagina: '100' }).porPagina).toBe(100);
+    expect(filtrosNotasSchema.parse({ porPagina: '7' }).porPagina).toBe(50);
   });
 
   it('dias corridos desde a entrada', () => {

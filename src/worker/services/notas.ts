@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, gte, isNull, like, ne, notLike, or, sql, type SQL } from 'drizzle-orm';
 import { TIPOS_NOTA } from '@/shared/alertas';
 import { somenteDigitos } from '@/shared/cnpj';
-import { NOTAS_POR_PAGINA, type FiltrosNotas } from '@/shared/lista-notas';
+import type { FiltrosNotas } from '@/shared/lista-notas';
 import { codigoLancamento } from '@/shared/notas';
 import { diaParaMs, hojeEmBrasilia } from '@/shared/transferencias';
 import type { Db } from '../db/cliente';
@@ -35,7 +35,7 @@ export function expressoesParada(agora: number, prazoPadrao: number) {
 
 /** Condição SQL dos filtros da lista (aba, tipo, fornecedor, filial, entrada, lançamento, busca). */
 function condicaoDosFiltros(
-  filtros: Omit<FiltrosNotas, 'pagina' | 'colunas' | 'ordem'>,
+  filtros: Omit<FiltrosNotas, 'pagina' | 'porPagina' | 'colunas' | 'ordem'>,
   agora: number,
   parada: SQL<boolean>,
 ) {
@@ -81,7 +81,10 @@ function condicaoDosFiltros(
  */
 export async function contarNotasPorFiltros(
   db: Db,
-  lista: { id: number; filtros: Omit<FiltrosNotas, 'pagina' | 'colunas' | 'ordem'> }[],
+  lista: {
+    id: number;
+    filtros: Omit<FiltrosNotas, 'pagina' | 'porPagina' | 'colunas' | 'ordem'>;
+  }[],
   agora = Date.now(),
 ): Promise<Record<number, number>> {
   if (!lista.length) return {};
@@ -181,8 +184,8 @@ export async function listarNotas(db: Db, filtros: FiltrosNotas, agora = Date.no
       .leftJoin(filiais, eq(filiais.id, fornecedores.filialId))
       .where(onde)
       .orderBy(...ordem)
-      .limit(NOTAS_POR_PAGINA)
-      .offset((filtros.pagina - 1) * NOTAS_POR_PAGINA),
+      .limit(filtros.porPagina)
+      .offset((filtros.pagina - 1) * filtros.porPagina),
     db
       .select({
         notas: sql<number>`count(*)`,
@@ -244,7 +247,7 @@ export async function listarNotas(db: Db, filtros: FiltrosNotas, agora = Date.no
     contadores,
     opcoes: { filiais: opcoesFiliais, fornecedores: opcoesFornecedores },
     prazoPadrao,
-    porPagina: NOTAS_POR_PAGINA,
+    porPagina: filtros.porPagina,
   };
 }
 
@@ -385,7 +388,7 @@ export type DetalheNota = NonNullable<Awaited<ReturnType<typeof detalharNota>>>;
  */
 export async function condicaoDaListaDeNotas(
   db: Db,
-  filtros: Omit<FiltrosNotas, 'pagina' | 'colunas' | 'ordem'>,
+  filtros: Omit<FiltrosNotas, 'pagina' | 'porPagina' | 'colunas' | 'ordem'>,
   agora = Date.now(),
 ) {
   const { prazoDias } = await lerConfiguracao(db, 'alertaNotaParada');

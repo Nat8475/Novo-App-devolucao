@@ -17,6 +17,11 @@ export const OPCOES_PADRAO_USUARIOS = [
   { chave: 'telaInicial', rotulo: 'Tela inicial' },
   { chave: 'detalheNota', rotulo: 'Detalhe da nota' },
   { chave: 'previaNota', rotulo: 'Prévia ao passar o mouse' },
+  { chave: 'tabelaPorPagina', rotulo: 'Itens por página' },
+  { chave: 'tabelaCabecalhoFixo', rotulo: 'Cabeçalho fixo nas tabelas' },
+  { chave: 'tabelaZebrada', rotulo: 'Linhas zebradas' },
+  { chave: 'tabelaQuebraTexto', rotulo: 'Quebra de texto' },
+  { chave: 'tabelaPrimeiraColunaFixa', rotulo: 'Primeira coluna fixa' },
 ] as const satisfies readonly { chave: ChavePreferencia; rotulo: string }[];
 
 export type ChaveTravavel = (typeof OPCOES_PADRAO_USUARIOS)[number]['chave'];

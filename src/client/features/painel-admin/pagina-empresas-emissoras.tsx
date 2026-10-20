@@ -287,7 +287,7 @@ function UsoEmCadaDocumento({ empresas }: { empresas: EmpresaDaLista[] }) {
     <section className="mt-5 rounded-l border-(length:--border_w) border-line bg-surface p-4.5">
       <h3 className="t-h3 text-title">Uso em cada documento</h3>
       <div className="mt-3 overflow-x-auto">
-        <table className="w-full min-w-170 border-collapse">
+        <table data-tabela className="w-full min-w-170 border-collapse">
           <thead>
             <tr className="border-b-(length:--border_w) border-line">
               <th scope="col" className="t-label px-2.5 py-2.5 text-left font-semibold">

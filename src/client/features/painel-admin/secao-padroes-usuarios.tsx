@@ -15,7 +15,8 @@ import { useConfiguracao, useSalvarConfiguracao } from './usar-admin';
 
 /** Valor em texto para o `<select>` ('' = padrão do sistema). */
 const paraTexto = (v: unknown) => (v === undefined || v === null ? '' : String(v));
-const deTexto = (t: string) => (t === '' ? null : t === 'true' ? true : t === 'false' ? false : t);
+const deTexto = (t: string) =>
+  t === '' ? null : t === 'true' ? true : t === 'false' ? false : /^\d+$/.test(t) ? Number(t) : t;
 
 /**
  * Padrões dos usuários novos e travas das preferências (requisitos §16 e §17; rodada 3c,

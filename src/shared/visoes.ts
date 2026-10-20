@@ -24,7 +24,7 @@ export type LayoutVisao = (typeof LAYOUTS_VISAO)[number];
 export const LIMITE_VISOES_POR_USUARIO = 50;
 
 /** Filtros guardados na visão: os da lista (com colunas e ordem), sem a página. */
-export const filtrosVisaoSchema = filtrosNotasSchema.omit({ pagina: true });
+export const filtrosVisaoSchema = filtrosNotasSchema.omit({ pagina: true, porPagina: true });
 export type FiltrosVisao = z.output<typeof filtrosVisaoSchema>;
 
 const nomeSchema = z
@@ -100,7 +100,8 @@ export function queryDaVisao(id: number, filtros: Partial<FiltrosNotas>): Record
   const padrao = filtrosNotasSchema.parse({});
   const query: Record<string, string> = {};
   for (const [chave, valor] of Object.entries(completos)) {
-    if (chave === 'pagina' || valor === undefined || valor === '') continue;
+    if (chave === 'pagina' || chave === 'porPagina' || valor === undefined || valor === '')
+      continue;
     if (String(valor) === String(padrao[chave as keyof typeof padrao])) continue;
     query[chave] = String(valor);
   }

@@ -98,7 +98,7 @@ export function PaginaUsuarios() {
       </div>
 
       <div className="mt-4 overflow-x-auto rounded-l border-(length:--border_w) border-line bg-surface">
-        <table className="w-full min-w-160 border-collapse text-left">
+        <table data-tabela className="w-full min-w-160 border-collapse text-left">
           <thead>
             <tr className="border-b-(length:--border_w) border-line">
               {['Usuário', 'Cargo', 'Último acesso', 'Situação'].map((titulo) => (

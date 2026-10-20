@@ -127,7 +127,7 @@ export function PaginaLixeira() {
         </EstadoVazio>
       ) : (
         <div className="mt-4 overflow-x-auto rounded-l border-(length:--border_w) border-line bg-surface">
-          <table className="w-full border-collapse text-[0.875rem]">
+          <table data-tabela className="w-full border-collapse text-[0.875rem]">
             <thead>
               <tr className="border-b border-line">
                 <th className="w-10 px-3 py-2.5">

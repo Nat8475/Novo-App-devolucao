@@ -25,6 +25,48 @@ test('preferências de aparência valem na hora e voltam ao padrão', async ({ p
   await expect(html).toHaveAttribute('data-densidade', 'confortavel');
 });
 
+test('preferências das tabelas valem nas listas e voltam ao padrão', async ({ page }) => {
+  await entrar(page);
+  await page.goto('/perfil?aba=preferencias');
+  const html = page.locator('html');
+
+  await page.getByRole('switch', { name: 'Linhas zebradas' }).click();
+  await expect(html).toHaveAttribute('data-tabela-zebrada', '');
+  const porPagina = page.getByRole('radiogroup', { name: 'Itens por página' });
+  await porPagina.getByRole('radio', { name: '25' }).click();
+  await expect(porPagina.getByRole('radio', { name: '25' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  // Status vai para antes do Valor; Volumes some.
+  await page.getByRole('button', { name: 'Subir Status' }).click();
+  await expect(page.getByRole('button', { name: 'Descer Status' })).toBeEnabled();
+  await page.getByRole('checkbox', { name: 'Volumes' }).click();
+  await expect(page.getByRole('checkbox', { name: 'Volumes' })).not.toBeChecked();
+
+  // A lista de notas abre com as colunas da preferência.
+  await page.goto('/notas');
+  await page.getByRole('button', { name: 'Colunas' }).click();
+  const colunas = page.getByRole('dialog', { name: 'Colunas visíveis' }).getByRole('listitem');
+  await expect(colunas).toHaveText([
+    'Tipo',
+    'Fornecedor',
+    'NF origem',
+    'Entrada',
+    'Parada há',
+    'Pallets',
+    'Status',
+    'Valor',
+    'Volumes',
+  ]);
+  await page.keyboard.press('Escape');
+
+  await page.goto('/perfil?aba=preferencias');
+  await page.getByRole('button', { name: 'Voltar ao padrão' }).click();
+  await expect(html).not.toHaveAttribute('data-tabela-zebrada');
+  await expect(page.getByRole('checkbox', { name: 'Volumes' })).toBeChecked();
+});
+
 test('troca a combinação de um atalho, avisa o conflito e volta ao padrão', async ({ page }) => {
   await entrar(page);
   await page.goto('/perfil?aba=atalhos');
@@ -44,6 +86,11 @@ test('troca a combinação de um atalho, avisa o conflito e volta ao padrão', a
   await page.keyboard.press('Shift+Slash');
   const lista = page.getByRole('dialog', { name: 'Atalhos de teclado' });
   await expect(lista).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // F1 abre a ajuda.
+  await page.keyboard.press('F1');
+  await expect(page.getByRole('dialog', { name: 'Ajuda' })).toBeVisible();
   await page.keyboard.press('Escape');
 
   await page.getByRole('button', { name: 'Voltar todos ao padrão' }).click();

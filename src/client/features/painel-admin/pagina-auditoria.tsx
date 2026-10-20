@@ -177,7 +177,7 @@ export function PaginaAuditoria() {
       )}
 
       <div className="mt-3 overflow-x-auto rounded-l border-(length:--border_w) border-line bg-surface">
-        <table className="w-full min-w-200 border-collapse text-left">
+        <table data-tabela className="w-full min-w-200 border-collapse text-left">
           <thead>
             <tr className="border-b-(length:--border_w) border-line">
               {['Quando', 'Quem', 'Ação', 'Registro', 'Campo', 'De → para'].map((titulo) => (

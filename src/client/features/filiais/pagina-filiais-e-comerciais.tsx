@@ -82,7 +82,7 @@ export function PaginaFiliaisEComerciais() {
 
       <div className="mt-4 overflow-x-auto rounded-l border-(length:--border_w) border-line bg-surface">
         {aba === 'filiais' ? (
-          <table className="w-full min-w-150 border-collapse">
+          <table data-tabela className="w-full min-w-150 border-collapse">
             <thead>
               <tr className="border-b-(length:--border_w) border-line">
                 <th scope="col" className={classeTh}>
@@ -171,7 +171,7 @@ export function PaginaFiliaisEComerciais() {
             </tbody>
           </table>
         ) : (
-          <table className="w-full min-w-150 border-collapse">
+          <table data-tabela className="w-full min-w-150 border-collapse">
             <thead>
               <tr className="border-b-(length:--border_w) border-line">
                 <th scope="col" className={classeTh}>
