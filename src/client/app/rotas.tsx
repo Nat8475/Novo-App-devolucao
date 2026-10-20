@@ -45,6 +45,7 @@ import { PaginaModoTv } from '@/client/features/painel-admin/pagina-modo-tv';
 import { PaginaProdutividadeEConsumo } from '@/client/features/painel-admin/pagina-produtividade-e-consumo';
 import { PaginaWebhooks } from '@/client/features/painel-admin/pagina-webhooks';
 import { PaginaDashboard } from '@/client/features/dashboard/pagina-dashboard';
+import { PaginaPainelFornecedor } from '@/client/features/dashboard/painel-fornecedor';
 import { PaginaAvisos } from '@/client/features/notificacoes/pagina-avisos';
 import { PaginaRelatorios } from '@/client/features/relatorios/pagina-relatorios';
 import { PaginaTv } from '@/client/features/tv/pagina-tv';
@@ -329,6 +330,10 @@ export const router = createBrowserRouter([
                     <PaginaFichaFornecedor />
                   </RequerPermissao>
                 ),
+              },
+              {
+                path: '/fornecedores/:id/painel',
+                element: <PaginaPainelFornecedor />,
               },
               {
                 path: '/transferencias',
