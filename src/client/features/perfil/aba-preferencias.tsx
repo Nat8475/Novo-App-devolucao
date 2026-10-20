@@ -15,83 +15,21 @@ import { itensMenu } from '@/client/app/navegacao';
 import type { UsuarioLogado } from '@/client/features/acesso/usar-sessao';
 import { cn } from '@/client/lib/utils';
 import { LinhaPreferencia, Segmentado } from './controles';
-
-/** Segundos que os avisos ficam na tela (o valor salvo entra na lista se for outro). */
-const SEGUNDOS_AVISOS = [3, 5, 8, 10, 15];
-
-type Opcoes<T extends string> = readonly { valor: T; rotulo: string }[];
-
-const opcoesDe = <T extends string>(mapa: Record<T, string>): Opcoes<T> =>
-  (Object.entries(mapa) as [T, string][]).map(([valor, rotulo]) => ({ valor, rotulo }));
-
-const POSICAO_MENU: Opcoes<Preferencias['posicaoMenu']> = [
-  { valor: 'lateral', rotulo: 'Lateral' },
-  { valor: 'topo', rotulo: 'Topo' },
-];
-const MODO_MENU: Opcoes<Preferencias['modoMenu']> = [
-  { valor: 'expandido', rotulo: 'Expandido' },
-  { valor: 'recolhido', rotulo: 'Recolhido' },
-  { valor: 'oculto', rotulo: 'Oculto' },
-];
-const DICA_MODO: Record<Preferencias['modoMenu'], string> = {
-  expandido: 'ícones e nomes',
-  recolhido: 'só os ícones',
-  oculto: 'abre ao encostar o mouse na borda',
-};
-const TEMA: Opcoes<Preferencias['tema']> = [
-  { valor: 'claro', rotulo: 'Claro' },
-  { valor: 'escuro', rotulo: 'Escuro' },
-  { valor: 'automatico', rotulo: 'Automático' },
-];
-const DENSIDADE: Opcoes<Preferencias['densidade']> = [
-  { valor: 'confortavel', rotulo: 'Confortável' },
-  { valor: 'compacta', rotulo: 'Compacta' },
-];
-const FONTE: Opcoes<Preferencias['fonte']> = [
-  { valor: 'pequena', rotulo: 'Pequena' },
-  { valor: 'normal', rotulo: 'Normal' },
-  { valor: 'grande', rotulo: 'Grande' },
-];
-const ANIMACOES: Opcoes<Preferencias['animacoes']> = [
-  { valor: 'ligadas', rotulo: 'Ligadas' },
-  { valor: 'reduzidas', rotulo: 'Reduzidas' },
-];
-const DETALHE: Opcoes<Preferencias['detalheNota']> = [
-  { valor: 'painel', rotulo: 'Painel lateral' },
-  { valor: 'janela', rotulo: 'Janela' },
-  { valor: 'pagina', rotulo: 'Página inteira' },
-];
-const VISAO: Opcoes<Preferencias['visaoNotas']> = [
-  { valor: 'tabela', rotulo: 'Tabela' },
-  { valor: 'quadro', rotulo: 'Quadro por status' },
-];
-const LEITURA = [
-  { chave: 'leituraSom', rotulo: 'Som' },
-  { chave: 'leituraVibracao', rotulo: 'Vibração' },
-  { chave: 'leituraContinua', rotulo: 'Leitura contínua' },
-] as const;
-
-/** Opções que "Voltar ao padrão" devolve ao padrão (as desta aba). */
-export const CHAVES_ABA_PREFERENCIAS: ChavePreferencia[] = [
-  'posicaoMenu',
-  'modoMenu',
-  'tema',
-  'corDestaque',
-  'densidade',
-  'fonte',
-  'altoContraste',
-  'animacoes',
-  'telaInicial',
-  'detalheNota',
-  'visaoNotas',
-  'leituraSom',
-  'leituraVibracao',
-  'leituraContinua',
-  'previaNota',
-  'avisosPosicao',
-  'avisosSegundos',
-  'exportacaoFormato',
-];
+import {
+  ANIMACOES,
+  DENSIDADE,
+  DETALHE,
+  DICA_MODO,
+  FONTE,
+  LEITURA,
+  MODO_MENU,
+  opcoesDe,
+  POSICAO_MENU,
+  SEGUNDOS_AVISOS,
+  TEMA,
+  VISAO,
+  type Opcoes,
+} from './opcoes-preferencias';
 
 /** Telas que a pessoa pode abrir (sem permissão, não aparece como tela inicial). */
 function telasPermitidas(permissoes: readonly string[]) {

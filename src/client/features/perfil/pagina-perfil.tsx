@@ -8,7 +8,8 @@ import { Button } from '@/client/components/ui/button';
 import { useSessao } from '@/client/features/acesso/usar-sessao';
 import { AbaAtalhos } from './aba-atalhos';
 import { AbaNotificacoes } from './aba-notificacoes';
-import { AbaPreferencias, CHAVES_ABA_PREFERENCIAS } from './aba-preferencias';
+import { AbaPreferencias } from './aba-preferencias';
+import { CHAVES_ABA_PREFERENCIAS } from './opcoes-preferencias';
 import {
   usePadroesPreferencias,
   useRemoverAssinatura,
