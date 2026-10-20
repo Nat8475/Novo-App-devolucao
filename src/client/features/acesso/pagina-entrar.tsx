@@ -1,6 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router';
+import { formatarDiaHora, formatarHora } from '@/shared/formatacao';
+import { FaixaAviso } from '@/client/features/sistema/faixa-aviso';
+import { useSistemaPublico, useSituacaoManutencao } from '@/client/features/sistema/usar-sistema';
 import { api } from '@/client/lib/api';
 import { BotaoGoogle, LayoutAcesso } from './layout-acesso';
 import { useSessao } from './usar-sessao';
@@ -21,6 +24,9 @@ export function PaginaEntrar() {
     queryKey: ['auth-config'],
     queryFn: async () => (await api.auth.config.$get()).json(),
   });
+  const { data: sistema } = useSistemaPublico();
+  const manutencao = sistema?.manutencao;
+  const situacao = useSituacaoManutencao(manutencao);
 
   if (sessao.data) return <Navigate to="/" replace />;
 
@@ -43,6 +49,26 @@ export function PaginaEntrar() {
           >
             {erro}
           </p>
+        )}
+
+        {sistema?.avisoLogin && (
+          <FaixaAviso
+            tipo={sistema.avisoLogin.tipo}
+            texto={sistema.avisoLogin.texto}
+            className="w-full rounded-m text-left"
+          />
+        )}
+
+        {situacao !== 'nenhuma' && manutencao?.inicio != null && manutencao.fim != null && (
+          <FaixaAviso
+            tipo="manutencao"
+            texto={
+              situacao === 'em-andamento'
+                ? `Sistema em manutenção até ${formatarHora(manutencao.fim)}: só o administrador consegue usar agora.`
+                : `Manutenção programada: o sistema fica fora do ar de ${formatarDiaHora(manutencao.inicio)} até ${formatarHora(manutencao.fim)}.`
+            }
+            className="w-full rounded-m text-left"
+          />
         )}
 
         {config?.modo === 'simulado' && (

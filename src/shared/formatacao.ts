@@ -1,3 +1,5 @@
+import type { FormatoData, FormatoDados } from './identidade';
+
 const MINUTO = 60_000;
 const HORA = 60 * MINUTO;
 
@@ -45,9 +47,46 @@ export function formatarNumeroNota(numero: number): string {
   return numero.toLocaleString('pt-BR');
 }
 
-/** Peso em kg com uma casa: "234,0 kg". */
-export function formatarPeso(kg: number): string {
-  return `${kg.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kg`;
+/**
+ * Formato de dados do Painel Admin (requisitos §17, "Formato de dados"; configuração
+ * `identidade.formato`). As telas e o Worker definem o formato ao ler a configuração
+ * (`definirFormatoDados`); até lá vale o padrão.
+ */
+let formatoAtual: FormatoDados = { casasPeso: 1, formatoData: 'dd/mm/aaaa' };
+
+export function definirFormatoDados(formato: FormatoDados) {
+  formatoAtual = { ...formato };
+}
+
+export function formatoDados(): FormatoDados {
+  return formatoAtual;
+}
+
+/** Peso em kg com as casas do Painel Admin (padrão uma): "234,0 kg". */
+export function formatarPeso(kg: number, casas = formatoAtual.casasPeso): string {
+  return `${kg.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas })} kg`;
+}
+
+/**
+ * Data completa no formato do Painel Admin: "12/10/2026", "12/10/26" ou "2026-10-12".
+ * `timeZone` opcional (ex.: documentos e e-mails no horário de Brasília).
+ */
+export function formatarData(
+  data: Date | number,
+  opcoes: { formato?: FormatoData; timeZone?: string } = {},
+): string {
+  const formato = opcoes.formato ?? formatoAtual.formatoData;
+  const partes = new Intl.DateTimeFormat('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    timeZone: opcoes.timeZone,
+  }).formatToParts(new Date(data));
+  const parte = (tipo: string) => partes.find((p) => p.type === tipo)?.value ?? '';
+  const [dia, mes, ano] = [parte('day'), parte('month'), parte('year')];
+  if (formato === 'aaaa-mm-dd') return `${ano}-${mes}-${dia}`;
+  if (formato === 'dd/mm/aa') return `${dia}/${mes}/${ano.slice(-2)}`;
+  return `${dia}/${mes}/${ano}`;
 }
 
 /** Percentual curto: "100%", "2,78%". */

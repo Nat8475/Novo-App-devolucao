@@ -12,14 +12,13 @@ import {
   ErroCloudflare,
   usoCloudflareSimulado,
 } from '../services/cloudflare';
+import { medirArquivos } from '../services/armazenamento';
 import { repositorioGithubValido } from '../services/github';
 import { inicioDoMes } from '../services/lancamento';
 import type { AppEnv } from '../tipos';
 import { validarJson } from '../validacao';
 
 const SERVICO = 'cloudflare';
-/** Páginas de 1.000 objetos lidas do bucket por consulta; acima disso, o total é parcial. */
-const PAGINAS_DO_BUCKET = 10;
 
 /** Estado do banco D1 deste ambiente: tabelas, migrações aplicadas e tamanho. */
 async function lerBanco(banco: D1Database) {
@@ -42,17 +41,8 @@ async function lerBanco(banco: D1Database) {
 
 /** Quantidade e tamanho dos arquivos do bucket R2 deste ambiente. */
 async function lerArquivos(bucket: R2Bucket) {
-  let objetos = 0;
-  let bytes = 0;
-  let cursor: string | undefined;
-  for (let pagina = 0; pagina < PAGINAS_DO_BUCKET; pagina++) {
-    const lote = await bucket.list({ limit: 1000, cursor });
-    objetos += lote.objects.length;
-    bytes += lote.objects.reduce((soma, o) => soma + o.size, 0);
-    if (!lote.truncated) return { objetos, bytes, parcial: false };
-    cursor = lote.cursor;
-  }
-  return { objetos, bytes, parcial: true };
+  const { objetos, bytes, parcial } = await medirArquivos(bucket);
+  return { objetos, bytes, parcial };
 }
 
 type Credencial = { credencial: CredencialCloudflare; ultimos4: string };

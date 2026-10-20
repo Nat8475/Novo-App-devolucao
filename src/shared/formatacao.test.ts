@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  definirFormatoDados,
+  formatarData,
   formatarMoeda,
   formatarMomento,
   formatarNumeroNota,
@@ -56,5 +58,30 @@ describe('números digitados', () => {
 
   it('data de hoje no formato do campo', () => {
     expect(hojeIso(new Date(2026, 9, 2))).toBe('2026-10-02');
+  });
+});
+
+describe('formato de dados do Painel Admin', () => {
+  const dia = new Date(2026, 9, 7, 12, 0);
+
+  it('peso com as casas pedidas', () => {
+    expect(formatarPeso(234.567, 0)).toBe('235 kg');
+    expect(formatarPeso(234.567, 2)).toBe('234,57 kg');
+  });
+
+  it('data nos três formatos', () => {
+    expect(formatarData(dia)).toBe('07/10/2026');
+    expect(formatarData(dia, { formato: 'dd/mm/aa' })).toBe('07/10/26');
+    expect(formatarData(dia, { formato: 'aaaa-mm-dd' })).toBe('2026-10-07');
+  });
+
+  it('definirFormatoDados vale para as chamadas seguintes', () => {
+    definirFormatoDados({ casasPeso: 2, formatoData: 'aaaa-mm-dd' });
+    try {
+      expect(formatarPeso(1)).toBe('1,00 kg');
+      expect(formatarData(dia)).toBe('2026-10-07');
+    } finally {
+      definirFormatoDados({ casasPeso: 1, formatoData: 'dd/mm/aaaa' });
+    }
   });
 });

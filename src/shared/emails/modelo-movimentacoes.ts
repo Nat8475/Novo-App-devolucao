@@ -3,6 +3,7 @@ import { ROTULOS_TIPO_NOTA } from '../alertas';
 import { formatarCnpj } from '../cnpj';
 import type { Configuracao } from '../configuracoes';
 import { formatarMoeda, formatarNumeroNota } from '../formatacao';
+import { ROTULOS_STATUS_NOTA, type StatusNota } from '../notas';
 import { diaCompleto, diaCurto } from '../transferencias';
 import { aplicarVariaveis, selo, type EmailMontado } from './modelo-nfd';
 import {
@@ -81,6 +82,8 @@ export type DadosEmailReabertura = Comum & {
   fornecedores: FornecedorMovimentacao[];
   notas: NotaReabertaEmail[];
   motivo: string;
+  /** Nomes exibidos dos status (Painel Admin › Listas editáveis). Sem eles, os padrões. */
+  nomesStatus?: Record<StatusNota, string>;
 };
 
 /** `VEN-000031`. */
@@ -209,8 +212,11 @@ export function variaveisReabertura(d: DadosEmailReabertura): Record<string, str
   };
 }
 
-function situacaoAnterior(n: NotaReabertaEmail): string {
-  const base = n.anterior === 'venda' ? 'Venda' : 'Devolvido';
+function situacaoAnterior(
+  n: NotaReabertaEmail,
+  nomes: Record<StatusNota, string> = ROTULOS_STATUS_NOTA,
+): string {
+  const base = nomes[n.anterior];
   return [
     n.saidaEm ? `${base} em ${diaCurto(n.saidaEm)}` : base,
     n.transferencia ? `(${n.transferencia})` : '',
@@ -225,8 +231,9 @@ export function montarEmailReabertura(d: DadosEmailReabertura): EmailMontado {
   const variaveis = variaveisReabertura(d);
   const assunto = comTeste(limpar(aplicarVariaveis(d.modelo.assunto, variaveis)), d.ambienteTestes);
   const uma = d.notas.length === 1;
+  const nomes = d.nomesStatus ?? ROTULOS_STATUS_NOTA;
   const previa = semNbsp(
-    `${uma ? rotuloNota(d.notas[0]) : plural(d.notas.length, 'nota', 'notas')} ${uma ? 'voltou' : 'voltaram'} para Pendente · ${d.motivo}`,
+    `${uma ? rotuloNota(d.notas[0]) : plural(d.notas.length, 'nota', 'notas')} ${uma ? 'voltou' : 'voltaram'} para ${nomes.pendente} · ${d.motivo}`,
   );
   const abre = aplicarVariaveis(d.modelo.abertura, variaveis);
   const transferencias = [...new Set(d.notas.map((n) => n.transferencia).filter(Boolean))];
@@ -251,7 +258,7 @@ export function montarEmailReabertura(d: DadosEmailReabertura): EmailMontado {
               `${formatarNumeroNota(d.notas[0].numero)} · ${ROTULOS_TIPO_NOTA[d.notas[0].tipo]} · ${formatarMoeda(d.notas[0].valorCentavos)}`,
             ),
           ],
-          ['Situação anterior', escaparHtml(situacaoAnterior(d.notas[0]))],
+          ['Situação anterior', escaparHtml(situacaoAnterior(d.notas[0], nomes))],
           ['Motivo', textoHtml(d.motivo)],
           ['Reaberta por', escaparHtml(d.usuario)],
         ])
@@ -270,7 +277,7 @@ export function montarEmailReabertura(d: DadosEmailReabertura): EmailMontado {
             d.notas.map((n) => [
               `<b>${formatarNumeroNota(n.numero)}</b>${d.fornecedores.length > 1 ? `<div style="font-size:12px;color:#4B5563">${escaparHtml(n.fornecedor)}</div>` : ''}`,
               selo(n.tipo),
-              escaparHtml(situacaoAnterior(n)),
+              escaparHtml(situacaoAnterior(n, nomes)),
               `<span style="white-space:nowrap">${formatarMoeda(n.valorCentavos)}</span>`,
             ]),
           ),
@@ -289,7 +296,7 @@ export function montarEmailReabertura(d: DadosEmailReabertura): EmailMontado {
     '',
     previa,
     '',
-    ...d.notas.map((n) => `${rotuloNota(n)} · antes: ${situacaoAnterior(n)}`),
+    ...d.notas.map((n) => `${rotuloNota(n)} · antes: ${situacaoAnterior(n, nomes)}`),
     '',
     d.usuario,
     '',

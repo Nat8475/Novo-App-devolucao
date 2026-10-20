@@ -136,11 +136,15 @@ export const auth = new Hono<AppEnv>()
     return c.json({ destino: resultado.destino });
   })
 
-  /** Quem está logado (ou 401). */
-  .get('/sessao', (c) => {
+  /**
+   * Quem está logado (ou 401). Leva também os nomes e as cores dos status (Painel Admin ›
+   * Listas editáveis), que todas as telas usam e não dependem de permissão.
+   */
+  .get('/sessao', async (c) => {
     const usuario = c.get('usuario');
     if (!usuario) return c.json({ erro: 'Não há sessão aberta.' }, 401);
-    return c.json({ usuario });
+    const status = await lerConfiguracao(criarDb(c.env.DB), 'status');
+    return c.json({ usuario, status });
   })
 
   /** Dados da última tentativa negada, para a tela "Acesso não autorizado". */

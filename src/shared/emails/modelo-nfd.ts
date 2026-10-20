@@ -1,7 +1,13 @@
 import { ROTULOS_TIPO_NOTA, type TipoNota } from '../alertas';
 import { formatarCnpj } from '../cnpj';
 import type { Configuracao } from '../configuracoes';
-import { formatarMoeda, formatarNumeroNota, formatarPercentual, formatarPeso } from '../formatacao';
+import {
+  formatarData,
+  formatarMoeda,
+  formatarNumeroNota,
+  formatarPercentual,
+  formatarPeso,
+} from '../formatacao';
 
 /**
  * Modelo do e-mail de NFD (requisitos §10.3; protótipos `docs/prototipos/email-nfd-*.html` e
@@ -111,9 +117,9 @@ export function escaparHtml(texto: string): string {
 const plural = (n: number, um: string, varios: string) =>
   `${n.toLocaleString('pt-BR')} ${n === 1 ? um : varios}`;
 
-/** "18/09/2026" no fuso de Brasília. */
+/** "18/09/2026" no fuso de Brasília, no formato de data do Painel Admin. */
 export function dataBrasilia(ms: number): string {
-  return new Date(ms).toLocaleDateString('pt-BR', { timeZone: FUSO });
+  return formatarData(ms, { timeZone: FUSO });
 }
 
 /** "14:32" no fuso de Brasília. */

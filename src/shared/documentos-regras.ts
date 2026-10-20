@@ -3,6 +3,7 @@
  * linhas do protocolo, etiquetas e tamanho das barras nos pontos da impressora.
  */
 import { DOCUMENTOS, type Documento, type PedidoDocumento } from './documentos';
+import { formatarData as formatarDataNoFormato } from './formatacao';
 import { formatarFrota } from './transferencias';
 
 const FUSO = 'America/Sao_Paulo';
@@ -55,9 +56,14 @@ export function lerPedidoDocumento(
   }
 }
 
-/** "10/10/2026" no fuso de Brasília. */
+/** "10/10/2026" no fuso de Brasília, no formato de data do Painel Admin. */
 export function formatarData(momento: number | Date): string {
-  return new Date(momento).toLocaleDateString('pt-BR', { timeZone: FUSO });
+  return formatarDataNoFormato(momento, { timeZone: FUSO });
+}
+
+/** "10/10" (dia e mês) no fuso de Brasília, para colunas estreitas. */
+export function formatarDiaMes(momento: number | Date): string {
+  return formatarDataNoFormato(momento, { timeZone: FUSO, formato: 'dd/mm/aaaa' }).slice(0, 5);
 }
 
 /** "10/10/2026 07:12" no fuso de Brasília. */

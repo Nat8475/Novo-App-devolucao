@@ -81,4 +81,13 @@ describe('preferências', () => {
       atalhos: { busca: 'Alt+B' },
     });
   });
+
+  it('guarda as notificações e ignora tipo desconhecido inteiro', () => {
+    const avisos = { 'nfd-nova': { sistema: false, email: 'resumo' } };
+    expect(resolverPreferencias({ notificacoes: avisos }).notificacoes).toEqual(avisos);
+    expect(
+      resolverPreferencias({ notificacoes: { inventado: { sistema: true, email: 'nao' } } })
+        .notificacoes,
+    ).toEqual({});
+  });
 });

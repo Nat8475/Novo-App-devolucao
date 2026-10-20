@@ -13,6 +13,8 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${porta}`,
     locale: 'pt-BR',
+    // Os usuários estão no Brasil; sem isso o CI (UTC) erra o "hoje" entre 21h e 0h.
+    timezoneId: 'America/Sao_Paulo',
     trace: 'retain-on-failure',
     launchOptions: {
       // Permite usar um Chromium já instalado (ex.: PLAYWRIGHT_CHROMIUM=/opt/pw-browsers/chromium)

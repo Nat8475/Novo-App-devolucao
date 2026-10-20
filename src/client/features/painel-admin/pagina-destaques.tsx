@@ -14,7 +14,8 @@ import {
   ROTULOS_CORES_DESTAQUE,
   type RegraDestaque,
 } from '@/shared/destaques';
-import { ROTULOS_STATUS_NOTA, STATUS_NOTA, type StatusNota } from '@/shared/notas';
+import { STATUS_NOTA, type StatusNota } from '@/shared/notas';
+import { useNomesStatus } from '@/client/features/status/usar-status';
 import { Placa } from '@/client/components/placa';
 import { SituacaoNota } from '@/client/components/situacao';
 import { Button } from '@/client/components/ui/button';
@@ -71,6 +72,7 @@ const EXEMPLOS: {
  * muda pelas setas. Salvar grava todas de uma vez.
  */
 export function PaginaDestaques() {
+  const nomes = useNomesStatus();
   const config = useConfiguracao('destaques');
   const salvar = useSalvarConfiguracao('destaques');
   const queryClient = useQueryClient();
@@ -171,7 +173,7 @@ export function PaginaDestaques() {
           ) : (
             <ol aria-label="Regras de destaque" className="mt-1 flex flex-col">
               {regras.map((regra, i) => {
-                const descricao = descreverRegra(regra);
+                const descricao = descreverRegra(regra, nomes);
                 return (
                   <li
                     key={`${i}-${descricao}-${regra.cor}`}
@@ -312,6 +314,7 @@ function PainelRegra({
   aoFechar: () => void;
   aoSalvar: (regra: RegraDestaque) => void;
 }) {
+  const nomes = useNomesStatus();
   const form = useForm<FormRegra, unknown, RegraDestaque>({
     resolver: zodResolver(regraDestaqueSchema),
     defaultValues: regra ?? {
@@ -346,7 +349,7 @@ function PainelRegra({
           <Selecao id="regra-status" {...form.register('status')}>
             {STATUS_NOTA.map((s) => (
               <option key={s} value={s}>
-                {ROTULOS_STATUS_NOTA[s]}
+                {nomes[s]}
               </option>
             ))}
           </Selecao>

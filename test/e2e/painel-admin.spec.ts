@@ -103,3 +103,26 @@ test('visual dos documentos: PDF de teste do comunicado e prévia das etiquetas'
   await expect.poll(impressoes).toBe(2);
   await expect(page.locator('.doc-impressao-teste')).toHaveCount(0);
 });
+
+test('aviso geral: publicado aparece no topo de todas as telas', async ({ page }) => {
+  const texto = `Inventário na sexta ${sufixoUnico()}`;
+  await entrar(page);
+  await page.goto('/painel-admin/aviso-geral');
+
+  await page.getByLabel('Texto').fill(texto);
+  await page.getByLabel('Topo do sistema').check();
+  await page.getByLabel('Não publicado').click();
+  await page.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Salvar', exact: true })).toBeDisabled();
+
+  await page.goto('/notas');
+  await expect(page.getByText(texto)).toBeVisible();
+
+  // Tira o aviso para não aparecer nos outros testes.
+  await page.goto('/painel-admin/aviso-geral');
+  await page.getByLabel('Publicado', { exact: true }).click();
+  await page.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Salvar', exact: true })).toBeDisabled();
+  await page.goto('/notas');
+  await expect(page.getByText(texto)).toHaveCount(0);
+});

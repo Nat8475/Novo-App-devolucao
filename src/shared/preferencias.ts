@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { combinacaoValida, IDS_ATALHOS, type IdAtalho } from './atalhos';
 import { COR_HEX } from './cor-destaque';
+import { preferenciasNotificacoesSchema } from './notificacoes';
 
 /** Telas que podem abrir ao entrar (requisitos §16.1, "Tela inicial"). */
 export const TELAS_INICIAIS = {
@@ -83,6 +84,26 @@ const campos = {
   ),
   /** Atalhos trocados pela pessoa (só os diferentes do padrão; §16.3). */
   atalhos: atalhosSchema,
+  /** Avisos de cada tipo no sininho e/ou por e-mail (§11.3; tipos em `notificacoes.ts`). */
+  notificacoes: preferenciasNotificacoesSchema,
+  /** Horário do resumo diário das notificações por e-mail (HH:MM, hora de Brasília). */
+  resumoHorario: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+  /**
+   * Dashboard personalizável (§16.2): blocos na ordem escolhida e período padrão. `null` = o
+   * padrão do dashboard. Os ids e os períodos válidos ficam com o dashboard.
+   */
+  dashboard: z.object({
+    blocos: z.array(z.string().max(40)).max(30).nullable(),
+    periodo: z.string().max(20).nullable(),
+  }),
+  /**
+   * Tour e dicas (§19.7): quando a pessoa concluiu ou pulou o tour (`null` = mostra no próximo
+   * acesso; o Admin reapresenta voltando a `null`) e as dicas que ela já fechou.
+   */
+  tour: z.object({
+    concluidoEm: z.number().int().nullable(),
+    dicasFechadas: z.array(z.string().max(60)).max(200),
+  }),
 };
 
 export const preferenciasSchema = z.object(campos);
@@ -113,6 +134,10 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   avisosSegundos: 5,
   exportacaoFormato: 'csv',
   atalhos: {},
+  notificacoes: {},
+  resumoHorario: '07:00',
+  dashboard: { blocos: null, periodo: null },
+  tour: { concluidoEm: null, dicasFechadas: [] },
 };
 
 /**

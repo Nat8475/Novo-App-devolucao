@@ -8,6 +8,7 @@ import {
   type NotaReabertaEmail,
 } from '@/shared/emails/modelo-movimentacoes';
 import { codigoTransferencia, msParaDia } from '@/shared/transferencias';
+import { nomesDosStatus } from '@/shared/status-config';
 import type { Db } from '../db/cliente';
 import { lerConfiguracao } from '../db/configuracoes';
 import {
@@ -300,8 +301,9 @@ export async function enviarEmailReabertura(
   if (ja.some((e) => e.criadoEm.getTime() >= reaberturas.get(e.notaId)!.ocorridoEm.getTime())) {
     return { ok: false, status: 409, erro: 'O e-mail desta reabertura já foi enviado.' };
   }
-  const [config, listaFornecedores] = await Promise.all([
+  const [config, configStatus, listaFornecedores] = await Promise.all([
     lerConfiguracao(db, 'emailReabertura'),
+    lerConfiguracao(db, 'status'),
     fornecedoresDe(
       db,
       lista.map((n) => n.fornecedorId),
@@ -331,6 +333,7 @@ export async function enviarEmailReabertura(
       fornecedores: listaFornecedores,
       notas: notasEmail,
       motivo,
+      nomesStatus: nomesDosStatus(configStatus),
     }),
   );
 }

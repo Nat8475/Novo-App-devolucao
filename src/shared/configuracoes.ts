@@ -8,6 +8,11 @@ import { identidadeSchema } from './identidade';
 import { organizacaoMenuSchema } from './organizacao-menu';
 import { padroesUsuariosSchema } from './padroes-usuarios';
 import { statusConfigSchema } from './status-config';
+import {
+  MENSAGEM_PADRAO_CURTO as padraoCurto,
+  MENSAGEM_PADRAO_LONGO as padraoLongo,
+  repetidoNosPadroes,
+} from './nfe/padroes-classificacao';
 import { alertasSchema } from './alertas-config';
 import { metasSchema } from './metas';
 import { modoTvSchema } from './modo-tv';
@@ -115,28 +120,36 @@ export const configuracoesSchema = {
    * Classificação das notas lidas (requisitos §3.1): a NFD é da Havan (raiz do CNPJ) e o tipo
    * sai do texto das informações complementares. Padrões sem diferenciar maiúsculas e acentos.
    */
-  classificacaoNotas: z.object({
-    raizCnpjHavan: z
-      .string()
-      .regex(/^\d{8}$/, 'A raiz do CNPJ tem 8 números.')
-      .default('79379491'),
-    /**
-     * CNPJ que emite as NFDs (decidido: a Havan emite sempre pelo mesmo). Emitente das NFDs
-     * lançadas à mão sem a chave e base do bloqueio de repetição por nº + série.
-     */
-    cnpjEmissorNfd: z
-      .string()
-      .refine(validarCnpj, 'CNPJ inválido. Confira os números.')
-      .default('79379491002399'),
-    padroesFalta: z
-      .array(z.string().trim().min(3))
-      .min(1, 'Informe pelo menos um texto para falta.')
-      .default(['acerto de faltas']),
-    padroesAvaria: z
-      .array(z.string().trim().min(3))
-      .min(1, 'Informe pelo menos um texto para avaria.')
-      .default(['acerto de avarias']),
-  }),
+  classificacaoNotas: z
+    .object({
+      raizCnpjHavan: z
+        .string()
+        .regex(/^\d{8}$/, 'A raiz do CNPJ tem 8 números.')
+        .default('79379491'),
+      /**
+       * CNPJ que emite as NFDs (decidido: a Havan emite sempre pelo mesmo). Emitente das NFDs
+       * lançadas à mão sem a chave e base do bloqueio de repetição por nº + série.
+       */
+      cnpjEmissorNfd: z
+        .string()
+        .refine(validarCnpj, 'CNPJ inválido. Confira os números.')
+        .default('79379491002399'),
+      padroesFalta: z
+        .array(z.string().trim().min(3, padraoCurto).max(80, padraoLongo))
+        .min(1, 'Informe pelo menos um texto para falta.')
+        .max(20, 'Use até 20 textos para falta.')
+        .default(['acerto de faltas']),
+      padroesAvaria: z
+        .array(z.string().trim().min(3, padraoCurto).max(80, padraoLongo))
+        .min(1, 'Informe pelo menos um texto para avaria.')
+        .max(20, 'Use até 20 textos para avaria.')
+        .default(['acerto de avarias']),
+    })
+    .superRefine((valor, ctx) => {
+      // Um texto que vale para os dois tipos deixaria a nota sem tipo (o usuário escolheria).
+      const repetido = repetidoNosPadroes(valor.padroesFalta, valor.padroesAvaria);
+      if (repetido) ctx.addIssue({ code: 'custom', path: ['padroesAvaria'], message: repetido });
+    }),
   /**
    * Fotos das notas (requisitos §7 e §17; rodada 7, "Retenção e carimbo das fotos"): o que vai
    * escrito no carimbo e o tamanho de cada foto depois de comprimida no navegador.

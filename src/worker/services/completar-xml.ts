@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { formatarMoeda, formatarNumeroNota, formatarPeso } from '@/shared/formatacao';
+import { formatarData, formatarMoeda, formatarNumeroNota, formatarPeso } from '@/shared/formatacao';
 import { ROTULOS_TIPO_NOTA } from '@/shared/alertas';
 import { lerXmlNota, type NotaLida } from '@/shared/nfe/ler-xml';
 import { registrarAuditoria } from '../db/auditoria';
@@ -43,7 +43,7 @@ const ROTULOS: Record<CampoCompletar, string> = {
 
 type Nota = typeof notas.$inferSelect;
 
-const dataBr = (data: Date) => data.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+const dataBr = (data: Date) => formatarData(data, { timeZone: 'America/Sao_Paulo' });
 const contarItens = (n: number) => (n ? `${n} ${n === 1 ? 'item' : 'itens'}` : 'não detalhados');
 
 /** Valor digitado e valor do XML de cada campo, já prontos para a tela. */

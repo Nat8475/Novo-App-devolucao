@@ -214,7 +214,7 @@ describe('e-mails da transferência (simulado)', () => {
     const notasSelecao = (selecao.corpo.fornecedores as { notas: { jaEnviado: unknown }[] }[])[0]
       .notas;
     expect(notasSelecao[0].jaEnviado).toBeNull();
-  });
+  }, 20_000); // Muitas etapas seguidas (transferência, resposta, lembrete): passa de 5 s.
 
   it('entrega: anexa os comprovantes', async () => {
     const [falta] = await lancarNotas();
