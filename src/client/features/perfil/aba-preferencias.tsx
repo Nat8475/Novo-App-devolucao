@@ -14,6 +14,7 @@ import { Interruptor } from '@/client/components/ui/interruptor';
 import { itensMenu } from '@/client/app/navegacao';
 import type { UsuarioLogado } from '@/client/features/acesso/usar-sessao';
 import { cn } from '@/client/lib/utils';
+import { EditorColunas } from '@/client/features/visoes/escolher-colunas';
 import { LinhaPreferencia, Segmentado } from './controles';
 import {
   ANIMACOES,
@@ -24,8 +25,10 @@ import {
   LEITURA,
   MODO_MENU,
   opcoesDe,
+  POR_PAGINA,
   POSICAO_MENU,
   SEGUNDOS_AVISOS,
+  TABELAS,
   TEMA,
   VISAO,
   type Opcoes,
@@ -210,6 +213,53 @@ export function AbaPreferencias({
         'Formato sugerido ao exportar',
         opcoesDe(FORMATOS_EXPORTACAO),
       )}
+      <LinhaPreferencia
+        rotulo="Colunas da lista de notas"
+        dica="Quais aparecem e em que ordem; a NFD fica sempre na frente"
+      >
+        <div className="max-w-80">
+          <EditorColunas
+            colunas={p.tabelaColunasNotas}
+            desativado={salvando}
+            aoMudar={(colunas) => salvar({ tabelaColunasNotas: colunas })}
+          />
+        </div>
+      </LinhaPreferencia>
+      <LinhaPreferencia
+        rotulo="Itens por página"
+        dica="Na lista de notas"
+        travada={travada('tabelaPorPagina')}
+        valorTravado={String(p.tabelaPorPagina)}
+      >
+        <Segmentado
+          rotulo="Itens por página"
+          valor={String(p.tabelaPorPagina)}
+          opcoes={POR_PAGINA}
+          desativado={salvando}
+          aoMudar={(valor) =>
+            salvar({ tabelaPorPagina: Number(valor) as Preferencias['tabelaPorPagina'] })
+          }
+        />
+      </LinhaPreferencia>
+      {TABELAS.map(({ chave, rotulo, dica }) => (
+        <LinhaPreferencia
+          key={chave}
+          rotulo={rotulo}
+          dica={dica}
+          travada={travada(chave)}
+          valorTravado={p[chave] ? 'Ligado' : 'Desligado'}
+        >
+          <label className="inline-flex items-center gap-2 text-[0.86rem] text-ink2">
+            <Interruptor
+              aria-label={rotulo}
+              checked={p[chave]}
+              disabled={salvando}
+              onCheckedChange={(v) => salvar({ [chave]: v })}
+            />
+            {p[chave] ? 'Ligado' : 'Desligado'}
+          </label>
+        </LinhaPreferencia>
+      ))}
     </div>
   );
 }

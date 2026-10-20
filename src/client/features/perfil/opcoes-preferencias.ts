@@ -1,5 +1,6 @@
 import { PALETA_DESTAQUE } from '@/shared/cor-destaque';
 import type { ChaveTravavel } from '@/shared/padroes-usuarios';
+import { OPCOES_POR_PAGINA } from '@/shared/lista-notas';
 import { TELAS_INICIAIS, type ChavePreferencia, type Preferencias } from '@/shared/preferencias';
 
 /** Escolhas de cada preferência e como aparecem (Meu perfil e Painel Admin). */
@@ -78,7 +79,31 @@ export const CHAVES_ABA_PREFERENCIAS: ChavePreferencia[] = [
   'avisosPosicao',
   'avisosSegundos',
   'exportacaoFormato',
+  'tabelaColunasNotas',
+  'tabelaPorPagina',
+  'tabelaCabecalhoFixo',
+  'tabelaZebrada',
+  'tabelaQuebraTexto',
+  'tabelaPrimeiraColunaFixa',
 ];
+
+/** Opções liga/desliga da seção Tabelas (Meu perfil). */
+export const TABELAS = [
+  {
+    chave: 'tabelaCabecalhoFixo',
+    rotulo: 'Cabeçalho fixo',
+    dica: 'Os títulos das colunas ficam à mostra ao rolar a tabela',
+  },
+  { chave: 'tabelaZebrada', rotulo: 'Linhas zebradas', dica: 'Fundo alternado nas linhas' },
+  { chave: 'tabelaQuebraTexto', rotulo: 'Quebra de texto', dica: 'Texto longo em várias linhas' },
+  {
+    chave: 'tabelaPrimeiraColunaFixa',
+    rotulo: 'Primeira coluna fixa',
+    dica: 'Fica à mostra ao rolar a tabela para o lado',
+  },
+] as const;
+
+export const POR_PAGINA = OPCOES_POR_PAGINA.map((n) => ({ valor: String(n), rotulo: String(n) }));
 
 const LIGADO = [
   { valor: 'true', rotulo: 'Ligado' },
@@ -107,4 +132,9 @@ export const OPCOES_ADMIN: Record<ChaveTravavel, Opcoes<string>> = {
     { valor: 'true', rotulo: 'Ligada' },
     { valor: 'false', rotulo: 'Desligada' },
   ],
+  tabelaPorPagina: POR_PAGINA,
+  tabelaCabecalhoFixo: LIGADO,
+  tabelaZebrada: LIGADO,
+  tabelaQuebraTexto: LIGADO,
+  tabelaPrimeiraColunaFixa: LIGADO,
 };
