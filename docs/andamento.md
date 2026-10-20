@@ -6,18 +6,20 @@
 
 ## Em andamento
 
-Nenhuma tarefa rodando agora. A rodada de subagentes da nuvem (19/10) foi **parada pelo usuário** antes de terminar; o trabalho de cada agente foi guardado como **rascunho** numa branch própria no GitHub, **sem juntar** na `claude/tarefas-pendentes-do400g` nem na `Main`. Os agentes não rodaram o `npm run check`. Quem retomar uma delas: traga a branch, rode `npm run check` e os testes de tela, termine o que falta e só então junte.
+**Rodada de 8 subagentes no PC (19/10)**, cada um numa worktree fora do OneDrive (`C:/rms-wt/<nome>`) e numa branch própria, todas a partir de `e5f7dad` (base da Fase 3 + contrato das preferências). Ninguém cria migração. Cada agente mexe só na sua área; em arquivo compartilhado (cron, retenção, `TIPOS_EMAIL`, pontos de origem dos eventos, `rotas.tsx`, `app.ts`) só acrescenta linhas. O integrador junta as branches uma por uma numa branch de integração, roda `npm run check` e os testes de tela a cada junção e abre um PR só para a `Main`.
 
-| Branch (rascunho) | O que tem | Situação | Áreas que ocupa |
-|---|---|---|---|
-| `agente/base-fase-3` | Tabelas da Fase 3 e migração, binding do Browser Rendering nos dois ambientes, `docs/fase-3-contratos.md` | Parece completa (3 commits); conferir a migração antes de juntar. **Única que mexe no banco** | `db/schema.ts`, `migrations/`, `wrangler.jsonc`, `worker-configuration.d.ts` |
-| `agente/preferencias` | API das preferências do §16, padrões e travas do Admin; aparência, modos do menu, atalhos globais e tela inicial | Meu perfil pela metade (último commit é rascunho) | `shared/preferencias`, `padroes-usuarios`, `features/perfil`, menus e barras do shell, `atalhos-globais`, `routes/perfil` |
+| Tarefa | Branch | Áreas que ocupa |
+|---|---|---|
+| Preferências (§16) + padrões e travas do Admin (continua o rascunho `agente/preferencias`) | `local/preferencias` | `shared/preferencias`, `padroes-usuarios`, `atalhos`, `cor-destaque`, `features/perfil`, shell (menos o sininho), `lib/aparencia`, `routes/perfil`, tela inicial |
+| a · Notificações e alertas (§11) + Admin › Prazos e alertas | `local/alertas` | `features/notificacoes`, `routes/notificacoes`, `routes/alertas`, `shared/notificacoes`, `alertas-config`, `pagina-prazos-e-alertas` |
+| b · Relatórios em PDF e exportação (§12) + Integrações › Relatórios | `local/relatorios` | `features/relatorios`, `routes/relatorios`, `relatorios-config`, exportação na lista de notas |
+| c · Dashboard, ficha do fornecedor, metas, produtividade e consumo (§13) | `local/dashboard` | `features/dashboard`, `routes/dashboard`, `metas`, páginas do Admin de metas e de produtividade |
+| d · Modo TV (§13.6) | `local/modo-tv` | `features/tv`, `routes/tv`, `modo-tv`, `pagina-modo-tv` |
+| e · Webhooks (§17.1) | `local/webhooks` | `routes/webhooks`, `shared/webhooks`, `pagina-webhooks` |
+| f · Campos personalizados (§17) | `local/campos-personalizados` | `routes/campos-personalizados`, `shared/campos-personalizados`, `pagina-campos-personalizados`, valores nas fichas e filtro da lista |
+| Ajuda, tour e dicas (§19.7) + reapresentar o tour | `local/ajuda-tour` | `features/ajuda`, conteúdo da ajuda, `routes/ajuda` |
 
-**Auditoria juntada (19/10):** `agente/auditoria` entrou na `claude/tarefas-pendentes-do400g` (ver "Pronto"); as outras quatro continuam como rascunho.
-
-**Admin geral terminada (19/10):** `agente/admin-geral` passou no `npm run check` e espera o pull request (ver "Pronto").
-
-Cada branch parte do commit `8f6442d` (estrutura comum) e só mexe nas suas áreas; dá para juntar uma por uma.
+**Contrato acrescentado em `src/shared/preferencias.ts`** (para alertas, dashboard e tour não dependerem da branch das preferências): `notificacoes` (tipos e canais em `src/shared/notificacoes.ts`), `resumoHorario`, `dashboard` (`blocos`, `periodo`) e `tour` (`concluidoEm`, `dicasFechadas`).
 
 ## O que falta (comparação com os requisitos e os protótipos, 19/10)
 
