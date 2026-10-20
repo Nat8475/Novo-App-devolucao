@@ -125,6 +125,12 @@ function Ficha({ dados }: { dados: FichaFornecedor }) {
           </p>
         </div>
         <div className="flex items-center gap-3">
+          <Link
+            to={`/fornecedores/${f.id}/painel`}
+            className="text-[0.9rem] font-semibold text-info"
+          >
+            Painel do fornecedor
+          </Link>
           {!f.ativo ? (
             <Etiqueta>Inativo</Etiqueta>
           ) : incompleto ? (

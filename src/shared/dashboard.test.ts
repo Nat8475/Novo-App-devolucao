@@ -1,0 +1,149 @@
+import { describe, expect, it } from 'vitest';
+import {
+  BLOCOS_DASHBOARD,
+  blocosDoUsuario,
+  faixaArmazenagem,
+  filtrosDashboardSchema,
+  intervaloDoPeriodo,
+  linkNotas,
+  mesesAte,
+  periodoDoUsuario,
+  preferenciaDosBlocos,
+  variacaoPercentual,
+} from './dashboard';
+import { avaliarMeta, descreverMeta, metasSchema } from './metas';
+
+// 10/10/2026 09:40 em Brasília.
+const AGORA = Date.parse('2026-10-10T12:40:00Z');
+
+describe('blocos do usuário', () => {
+  it('sem preferência, vale o padrão', () => {
+    const blocos = blocosDoUsuario(null);
+    expect(blocos.map((b) => b.id)).toEqual(BLOCOS_DASHBOARD.map((b) => b.id));
+    expect(blocos.find((b) => b.id === 'falhas')?.ligado).toBe(false);
+  });
+
+  it('ligados na ordem escolhida; desconhecidos ignorados; o resto desligado', () => {
+    const blocos = blocosDoUsuario(['metas', 'nao-existe', 'pendentes', 'metas']);
+    expect(blocos.slice(0, 2)).toEqual([
+      { id: 'metas', ligado: true },
+      { id: 'pendentes', ligado: true },
+    ]);
+    expect(blocos.slice(2).every((b) => !b.ligado)).toBe(true);
+    expect(blocos).toHaveLength(BLOCOS_DASHBOARD.length);
+  });
+
+  it('gravar igual ao padrão volta a null', () => {
+    expect(preferenciaDosBlocos(blocosDoUsuario(null))).toBeNull();
+    expect(preferenciaDosBlocos(blocosDoUsuario(['metas']))).toEqual(['metas']);
+  });
+
+  it('período desconhecido vira o padrão', () => {
+    expect(periodoDoUsuario('xyz')).toBe('mes-atual');
+    expect(periodoDoUsuario('7-dias')).toBe('7-dias');
+  });
+});
+
+describe('períodos', () => {
+  it('mês atual × mês anterior inteiro, em Brasília', () => {
+    const i = intervaloDoPeriodo('mes-atual', AGORA);
+    expect(new Date(i.inicio).toISOString()).toBe('2026-10-01T03:00:00.000Z');
+    expect(new Date(i.fim).toISOString()).toBe('2026-10-11T03:00:00.000Z');
+    expect(new Date(i.anteriorInicio).toISOString()).toBe('2026-09-01T03:00:00.000Z');
+    expect(i.rotulo).toBe('outubro de 2026');
+    expect(i.rotuloAnterior).toBe('setembro');
+  });
+
+  it('mês anterior em janeiro cai no ano anterior', () => {
+    const i = intervaloDoPeriodo('mes-anterior', Date.parse('2026-01-15T12:00:00Z'));
+    expect(i.rotulo).toBe('dezembro de 2025');
+  });
+
+  it('hoje × ontem; 7 dias × os 7 anteriores', () => {
+    const hoje = intervaloDoPeriodo('hoje', AGORA);
+    expect(hoje.fim - hoje.inicio).toBe(86_400_000);
+    const sete = intervaloDoPeriodo('7-dias', AGORA);
+    expect(sete.anteriorFim).toBe(sete.inicio);
+  });
+
+  it('12 meses até o atual', () => {
+    const meses = mesesAte(AGORA);
+    expect(meses).toHaveLength(12);
+    expect(meses[0].rotulo).toBe('nov');
+    expect(meses[11].rotulo).toBe('out');
+  });
+});
+
+describe('regras', () => {
+  it('filtros inválidos são ignorados', () => {
+    expect(filtrosDashboardSchema.parse({ visao: 'x', raiz: '12', tipo: 'avaria' })).toEqual({
+      visao: 'situacao',
+      tipo: 'avaria',
+    });
+  });
+
+  it('link para a lista filtrada', () => {
+    expect(linkNotas({ tipo: 'avaria', fornecedorId: 3 }, { aba: 'paradas' })).toBe(
+      '/notas?aba=paradas&tipo=avaria&fornecedorId=3',
+    );
+    expect(linkNotas({})).toBe('/notas');
+  });
+
+  it('variação, faixas', () => {
+    expect(variacaoPercentual(110, 100)).toBeCloseTo(10);
+    expect(variacaoPercentual(5, 0)).toBeNull();
+    expect([0, 7, 8, 15, 16, 30, 31].map(faixaArmazenagem)).toEqual([
+      '0-7',
+      '0-7',
+      '8-15',
+      '8-15',
+      '16-30',
+      '16-30',
+      '30+',
+    ]);
+  });
+});
+
+describe('metas', () => {
+  it('padrões e validação', () => {
+    const padrao = metasSchema.parse({});
+    expect(padrao.metas.length).toBeGreaterThan(0);
+    expect(padrao.prazoVencendoDias).toBe(3);
+    expect(padrao.conquistas['mesmo-dia'].valor).toBe(95);
+    const repetida = metasSchema.safeParse({
+      metas: [
+        { indicador: 'pendentes', comparacao: 'max', valor: 1, ligada: true },
+        { indicador: 'pendentes', comparacao: 'max', valor: 2, ligada: true },
+      ],
+    });
+    expect(repetida.success).toBe(false);
+    const pct = metasSchema.safeParse({
+      metas: [{ indicador: 'conferidas', comparacao: 'min', valor: 120, ligada: true }],
+    });
+    expect(pct.success).toBe(false);
+  });
+
+  it('verde ou vermelho, com a barra', () => {
+    const verde = avaliarMeta({ comparacao: 'max', valor: 20 }, 18.4);
+    expect(verde.cumprida).toBe(true);
+    expect(verde.progresso).toBeCloseTo(0.92);
+    expect(avaliarMeta({ comparacao: 'max', valor: 100 }, 128)).toEqual({
+      cumprida: false,
+      progresso: 1,
+    });
+    expect(avaliarMeta({ comparacao: 'min', valor: 80 }, 40)).toEqual({
+      cumprida: false,
+      progresso: 0.5,
+    });
+    expect(avaliarMeta({ comparacao: 'min', valor: 80 }, null).cumprida).toBeNull();
+  });
+
+  it('texto da meta', () => {
+    expect(descreverMeta({ indicador: 'tempo-medio', comparacao: 'max', valor: 20 }, 18.4)).toBe(
+      '18,4 de ≤ 20 dias',
+    );
+    expect(descreverMeta({ indicador: 'conferidas', comparacao: 'min', valor: 80 }, 86)).toBe(
+      '86% de ≥ 80%',
+    );
+  });
+});
