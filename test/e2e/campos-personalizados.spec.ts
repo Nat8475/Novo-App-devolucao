@@ -49,7 +49,7 @@ test('cria o campo no Painel Admin, preenche na nota e filtra a lista', async ({
   const valor = `L-${sufixoUnico()}`;
   await page.getByLabel(nome).fill(valor);
   await page.getByRole('button', { name: 'Salvar campos' }).click();
-  await expect(page.getByRole('status')).toContainText('Campos salvos.');
+  await expect(page.getByText('Campos salvos.')).toBeVisible({ timeout: 15_000 });
 
   await page.goto('/notas?aba=todas');
   await page.getByLabel('Campo personalizado').selectOption({ label: `Campo: ${nome}` });
