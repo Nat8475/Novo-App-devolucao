@@ -49,7 +49,7 @@ test('cadastro manual de fornecedor, completar na ficha e ver na lista', async (
   const emails = page.getByLabel('E-mails de contato do fornecedor');
   await emails.fill(`logistica@${sufixo}.com.br`);
   await emails.press('Enter');
-  await page.getByLabel('Freetime').fill('20');
+  await page.getByLabel(/^Freetime/).fill('20');
   await page.getByRole('button', { name: 'Salvar' }).click();
 
   await expect(page.getByText('Cadastro salvo.')).toBeVisible();
