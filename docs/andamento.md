@@ -6,54 +6,18 @@
 
 ## Em andamento
 
-**Rodada de 8 subagentes no PC (19/10)**, cada um numa worktree fora do OneDrive (`C:/rms-wt/<nome>`) e numa branch própria, todas a partir de `e5f7dad` (base da Fase 3 + contrato das preferências). Ninguém cria migração. Cada agente mexe só na sua área; em arquivo compartilhado (cron, retenção, `TIPOS_EMAIL`, pontos de origem dos eventos, `rotas.tsx`, `app.ts`) só acrescenta linhas. O integrador junta as branches uma por uma numa branch de integração, roda `npm run check` e os testes de tela a cada junção e abre um PR só para a `Main`.
+Nenhuma tarefa rodando.
 
-| Tarefa | Branch | Áreas que ocupa |
-|---|---|---|
-| Preferências (§16) + padrões e travas do Admin (continua o rascunho `agente/preferencias`) | `local/preferencias` | `shared/preferencias`, `padroes-usuarios`, `atalhos`, `cor-destaque`, `features/perfil`, shell (menos o sininho), `lib/aparencia`, `routes/perfil`, tela inicial |
-| a · Notificações e alertas (§11) + Admin › Prazos e alertas | `local/alertas` | `features/notificacoes`, `routes/notificacoes`, `routes/alertas`, `shared/notificacoes`, `alertas-config`, `pagina-prazos-e-alertas` |
-| b · Relatórios em PDF e exportação (§12) + Integrações › Relatórios | `local/relatorios` | `features/relatorios`, `routes/relatorios`, `relatorios-config`, exportação na lista de notas |
-| c · Dashboard, ficha do fornecedor, metas, produtividade e consumo (§13) | `local/dashboard` | `features/dashboard`, `routes/dashboard`, `metas`, páginas do Admin de metas e de produtividade |
-| d · Modo TV (§13.6) | `local/modo-tv` | `features/tv`, `routes/tv`, `modo-tv`, `pagina-modo-tv` |
-| e · Webhooks (§17.1) | `local/webhooks` | `routes/webhooks`, `shared/webhooks`, `pagina-webhooks` |
-| f · Campos personalizados (§17) | `local/campos-personalizados` | `routes/campos-personalizados`, `shared/campos-personalizados`, `pagina-campos-personalizados`, valores nas fichas e filtro da lista |
-| Ajuda, tour e dicas (§19.7) + reapresentar o tour | `local/ajuda-tour` | `features/ajuda`, conteúdo da ajuda, `routes/ajuda` |
+## O que falta
 
-**Contrato acrescentado em `src/shared/preferencias.ts`** (para alertas, dashboard e tour não dependerem da branch das preferências): `notificacoes` (tipos e canais em `src/shared/notificacoes.ts`), `resumoHorario`, `dashboard` (`blocos`, `periodo`) e `tour` (`concluidoEm`, `dicasFechadas`).
-
-## O que falta (comparação com os requisitos e os protótipos, 19/10)
-
-> A lista anterior só tinha a configuração das integrações. Esta comparação foi feita tela a tela pelo nome e pelos campos; dentro de cada tela pode haver mais diferenças de visual.
-
-**Painel Admin** (protótipo da rodada 7, `5-painel-admin.html`; e rodadas 3c e 5):
-- [x] Menu na ordem e nos grupos do protótipo — feito na estrutura comum (19/10), com telas provisórias.
-- [x] Aviso geral e manutenção agendada (faixa no topo, tela "Sistema em manutenção").
-- [ ] Identidade e padrões completa: logo, nome, ícone da aba, formato de dados (casas do peso, data) feitos em `agente/admin-geral`; faltam os **padrões dos usuários novos e travas** (`agente/preferencias`).
-- [x] Organização do menu (ordem, grupos e itens ocultos para todos, com prévia).
-- [x] Listas editáveis: **status (nome e cor)** com verificação de contraste; padrões de texto de classificação — feito em 19/10 (`agente/status`).
-- [ ] Campos personalizados (em NFDs, fornecedores e transferências; aparecem nos cadastros, filtros e exportação).
-- [ ] Prazos e alertas (§11).
-- [ ] Metas e conquistas (§13.4).
-- [x] **Auditoria** (§14, "mantida"; rodada 3c) — feita em 19/10.
-- [ ] Integrações: ~~cartão **Armazenamento**~~ (feito em 19/10) e **Relatórios em PDF** (gerador principal e PDFShift).
-- [ ] Modo TV, Produtividade e consumo, Webhooks (§13.5, §13.6, §17.1).
-- [ ] Usuários: reapresentar o tour (§19.7).
-
-**Preferências de cada usuário** (§16; rodada 3c `2-preferencias.html`, rodada 7):
-- [ ] Tema (claro, escuro, alto contraste, automático), densidade, tamanho da fonte, cor de destaque, animações — os tokens existem, nada aplica.
-- [ ] Modo do menu (expandido, recolhido, oculto), tela inicial, detalhe da nota (painel, janela, página inteira), prévia ao passar o mouse, avisos na tela, tabelas, exportação padrão.
-- [ ] Atalhos globais completos (só há `Ctrl+K` e `Alt+L`), lista de atalhos (`?`) e trocar a combinação em Meu perfil.
-- [ ] Meu perfil com as abas Perfil, Preferências, Notificações e Atalhos.
-
-**Requisitos sem nada feito:**
-- [ ] Alertas e central de notificações (§11): o sininho não faz nada.
-- [ ] Relatórios em PDF e exportação com escolha dos campos (§12).
-- [ ] Dashboard, ficha do fornecedor (painel), metas, Modo TV (§13).
-- [ ] Webhooks de saída (§17.1).
-- [x] Backup periódico do banco (§14, §18.3) — feito em 19/10; falta criar o segredo `BACKUP_SENHA` no GitHub.
-- [ ] Ajuda dentro do sistema e tour (§19.7).
-
-**Ordem combinada com o usuário (19/10):** (1) esta lista; (2) Painel Admin e (3) preferências por subagentes em paralelo, sem mexer nos mesmos arquivos; (4) Fase 3 também por subagentes, depois da base de tabelas (a única tarefa que mexe no banco), sem conflitar com os outros.
+Da lista de 19/10, tudo entrou (ver "Pronto", 20/10), menos:
+- **Tabelas** das preferências (§16.2: colunas, itens por página, zebra, cabeçalho fixo).
+- Editar cabeçalho, rodapé, cor e logo do PDF dos relatórios (os valores existem na configuração `relatorios`; falta a tela em "Visual dos documentos").
+- Painel **Metas** e "Conquista do mês" no Modo TV.
+- "Falar com o administrador" e "O que há de novo" na ajuda (os documentos não definem o canal nem a fonte).
+- Campos personalizados no detalhe da nota do celular, nos filtros do celular e no lançamento manual.
+- Atalho de teclado para abrir a ajuda (`abrirAjuda()` em `src/client/features/ajuda/eventos.ts`).
+- Ordenar arrastando (painéis da TV, blocos do dashboard, campos personalizados): por enquanto, setas.
 
 ## Configuração e decisões pendentes
 
@@ -68,6 +32,27 @@
 5. **Ligar o Meu DANFE de verdade:** publicar o segredo `CHAVE_CRIPTOGRAFIA` (`wrangler secret put CHAVE_CRIPTOGRAFIA`, 32 bytes em base64) em cada ambiente e cadastrar a chave da API em Painel Admin › Integrações. Conferir na primeira consulta real se buscar de novo a mesma chave é cobrado.
 
 ## Pronto
+
+- **20/10/2026 · PC** — **Preferências, Fase 3 e ajuda** (8 subagentes em paralelo, juntados na branch `local/integracao-fase-3`). Sem migração nova (a `0015_fase-3` entrou no PR #6). `npm run check` (658 testes) e os 86 testes de tela passando com tudo junto.
+  - **Preferências (§16):** aparência (tema, alto contraste, cor de destaque, densidade, fonte, animações), modo do menu, tela inicial, detalhe da nota (painel, janela, página), prévia ao passar o mouse na tabela de notas, avisos na tela (`avisarNaTela`), atalhos do §16.3 com lista (`?`) e troca da combinação; Meu perfil com abas Perfil, Preferências, Notificações e Atalhos (`?aba=`); Admin › Identidade e padrões: padrão e trava de cada opção. Padrões em `PREFERENCIAS_PADRAO`; opção travada responde 403.
+  - **Notificações e alertas (§11):** sininho e `/avisos`; avisos de menção, NFD nova, entrega confirmada (na hora) e de e-mail com falha, prazo vencendo e transferência vencida (cron); e-mail na hora ou no resumo diário. Alertas por tipo (nota parada por fornecedor, transferência vencida, cadastro incompleto, falhas do sistema) com `alertas_envios`. Admin › Prazos e alertas. Tudo vem ligado mas sem destinatários: nada sai até o Admin configurar.
+  - **Relatórios e exportação (§12):** 8 relatórios em PDF (Browser Rendering, reserva PDFShift, simulado no local), guardados no R2 e reaproveitados; agendados por e-mail; Excel sem biblioteca. Janela "Exportar" na lista de notas (CSV, Excel, PDF pela impressão do navegador), com seleções salvas. Cartão "Relatórios em PDF" em Integrações.
+  - **Dashboard (§13):** `/dashboard` com Situação (8 blocos) e Análise (15 blocos), personalizável; painel do fornecedor (`/fornecedores/:id/painel`); Admin › Metas e conquistas e Produtividade e consumo.
+  - **Modo TV (§13.6):** link sem login (só o hash e uma cópia cifrada no banco; gerar novo revoga o anterior), 5 painéis que alternam, Admin › Modo TV.
+  - **Webhooks (§17.1):** 12 eventos, mensagem assinada (HMAC-SHA256, `X-RMS-Assinatura`), só `https://`, fila com 4 novas tentativas (1 min, 10 min, 1 h, 6 h), teste e reenvio, histórico; Admin › Webhooks.
+  - **Campos personalizados (§17):** Admin cria campos de texto, número, data, lista e sim/não em notas, fornecedores e transferências; valores na ficha do fornecedor, no detalhe da nota e na transferência, validados no servidor; filtro na lista de notas (`campo`, `valorCampo`); desativar em vez de excluir.
+  - **Ajuda, tour e dicas (§19.7):** ajuda de cada tela (`src/shared/ajuda/conteudo.ts`), botão Ajuda, tour no primeiro acesso (não abre sozinho em navegador de automação, para não atrapalhar os testes de tela), dica por tela e "Reapresentar o tour" em Admin › Usuários.
+  - Retenção ganhou `notificacoes` (90 dias), `alertasEnvios` (12 meses) e `webhooksEntregas` (90 dias). Os testes do Vitest têm `hookTimeout` de 30 s (subir o D1 com todas as migrações passava de 10 s com muitos arquivos em paralelo).
+  - **Decisões a confirmar:**
+    - **Preferências:** atalhos sem padrão do Admin (só a pessoa troca); o que é travável (aparência, menu, tela inicial, detalhe e prévia); "Voltar ao padrão" sem confirmação.
+    - **Alertas:** os e-mails de alerta saem em nome do administrador inicial; quem recebe cada aviso (NFD nova: quem consulta, menos quem lançou; entrega confirmada: quem criou e quem registra entrega; transferência vencida: quem criou; prazo vencendo: quem consulta; e-mail com falha: quem enviou); prazo vencendo = 3 dias, avisos do cron às 08:00; e-mails de alerta sem link para o sistema.
+    - **Relatórios:** agendamentos ficam na configuração `relatorios`, com destinatários só por e-mail (o protótipo os põe em Alertas, com cargos e usuários); mensal = mês anterior, semanal = semana anterior; exportação até 20.000 notas; "Nº do contrato Havan" ficou de fora e "Caixas" virou "Volumes"; PDFShift não testado com chave real.
+    - **Dashboard:** "lançamento no mesmo dia" compara com a emissão da NFD (não há data de chegada); conquistas só do mês corrente, sem "N semanas seguidas"; "Prazo cumprido" verde a partir de 80% (fixo no código).
+    - **Modo TV:** conteúdo de cada painel (8 fornecedores e 8 motivos do mês, transferências por filial, saídas de hoje sem o nome do motorista); opção de tema (padrão escuro); abrir a TV não vai para a auditoria.
+    - **Webhooks:** 12 eventos (o protótipo agrupa 2 pares); uma mensagem por NFD lançada; esperas fixas no código; o nome do recebedor não vai na mensagem.
+    - **Campos personalizados:** o obrigatório vale ao salvar (bloqueia criar transferência sem ele), não no lançamento por leitura; filtro de texto por "contém"; entidade e tipo não mudam depois de criado.
+    - **Ajuda:** pular o tour conta como concluído; a ajuda mostra todas as telas para todos; os textos das telas da Fase 3 precisam de revisão.
+    - **Retenção** de notificações, envios de alerta e entregas de webhook (prazos acima; o contrato já pedia confirmação).
 
 - **19/10/2026 · PC** — **Painel Admin geral** (branch `agente/admin-geral`, aguardando pull request). Sem migração. `npm run check` (530 testes) e os testes de tela do Painel Admin, menu, shell, acesso e retenção passando.
   - **Aviso geral e manutenção** (`/painel-admin/aviso-geral`; regras em `src/shared/aviso-geral.ts`, API em `routes/sistema.ts`): faixa no topo, no Modo TV e na tela de login; manutenção programada avisa uma hora antes e, durante ela, a API responde 503 (`middleware/sistema.ts`) e as telas mostram "Sistema em manutenção" para quem não tem o Painel Admin. `/api/saude` fica fora dessa verificação.
