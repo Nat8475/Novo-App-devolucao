@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { ROTULOS_TIPO_NOTA, type TipoNota } from '@/shared/alertas';
-import { ROTULOS_STATUS_NOTA, type StatusNota } from '@/shared/notas';
+import type { StatusNota } from '@/shared/notas';
+import { useNomesStatus } from '@/client/features/status/usar-status';
 import { cn } from '@/client/lib/utils';
 
 const TONS = {
@@ -14,7 +15,7 @@ const TONS = {
 
 export type TomSituacao = keyof typeof TONS;
 
-const TOM_STATUS: Record<StatusNota, TomSituacao> = {
+export const TOM_STATUS_NOTA: Record<StatusNota, TomSituacao> = {
   pendente: 'pendente',
   'em-transferencia': 'transf',
   devolvido: 'ok',
@@ -36,9 +37,13 @@ export function Situacao({ tom, children }: { tom: TomSituacao; children: ReactN
   );
 }
 
-/** Situação da nota de retorno (requisitos §8). */
+/**
+ * Situação da nota de retorno (requisitos §8), com o nome e a cor do Painel Admin › Listas
+ * editáveis (a cor vem dos tokens, trocados por `CoresDosStatus`).
+ */
 export function SituacaoNota({ status }: { status: StatusNota }) {
-  return <Situacao tom={TOM_STATUS[status]}>{ROTULOS_STATUS_NOTA[status]}</Situacao>;
+  const nomes = useNomesStatus();
+  return <Situacao tom={TOM_STATUS_NOTA[status]}>{nomes[status]}</Situacao>;
 }
 
 const COR_TIPO: Record<TipoNota, string> = {

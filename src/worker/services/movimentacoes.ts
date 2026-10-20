@@ -11,7 +11,8 @@ import {
   type reaberturaSchema,
   type vendaSchema,
 } from '@/shared/movimentacoes';
-import { ROTULOS_STATUS_NOTA, type StatusNota } from '@/shared/notas';
+import type { StatusNota } from '@/shared/notas';
+import { nomesDosStatus } from '@/shared/status-config';
 import { formatarNumeroNota } from '@/shared/formatacao';
 import { codigoTransferencia, diaParaMs, hojeEmBrasilia } from '@/shared/transferencias';
 import type { z } from 'zod';
@@ -63,15 +64,24 @@ async function buscarNotas(db: Db, ids: number[]): Promise<NotaMovimentada[] | n
   return encontradas.length === ids.length ? encontradas : null;
 }
 
-/** Mensagem para notas que não estão na situação certa (cita até 3 números). */
-function mensagemFora(fora: NotaMovimentada[], acao: string, situacao: string): string {
+/**
+ * Mensagem para notas que não estão na situação certa (cita até 3 números), com o nome do
+ * status configurado no Admin.
+ */
+async function mensagemFora(
+  db: Db,
+  fora: NotaMovimentada[],
+  acao: string,
+  situacao: string,
+): Promise<string> {
   const numeros = fora
     .slice(0, 3)
     .map((n) => formatarNumeroNota(n.numero))
     .join(', ');
   const mais = fora.length > 3 ? ` e mais ${fora.length - 3}` : '';
+  const nomes = nomesDosStatus(await lerConfiguracao(db, 'status'));
   return fora.length === 1
-    ? `A nota ${numeros} está ${ROTULOS_STATUS_NOTA[fora[0].status]}: só ${situacao} ${acao}.`
+    ? `A nota ${numeros} está ${nomes[fora[0].status]}: só ${situacao} ${acao}.`
     : `As notas ${numeros}${mais} não estão na situação certa: só ${situacao} ${acao}.`;
 }
 
@@ -103,7 +113,11 @@ export async function registrarVenda(
   if (!lista) return { ok: false, status: 404, erro: 'Nota não encontrada.' };
   const fora = lista.filter((n) => !podeVender(n));
   if (fora.length) {
-    return { ok: false, status: 409, erro: mensagemFora(fora, 'vão para venda', 'pendentes') };
+    return {
+      ok: false,
+      status: 409,
+      erro: await mensagemFora(db, fora, 'vão para venda', 'pendentes'),
+    };
   }
 
   const data = new Date(diaParaMs(dados.data));
@@ -171,7 +185,7 @@ export async function reabrirNotas(
     return {
       ok: false,
       status: 409,
-      erro: mensagemFora(fora, 'podem ser reabertas', 'notas devolvidas ou vendidas'),
+      erro: await mensagemFora(db, fora, 'podem ser reabertas', 'notas devolvidas ou vendidas'),
     };
   }
   const ids = lista.map((n) => n.id);
@@ -286,7 +300,7 @@ export async function localizarNoCd(
     return {
       ok: false,
       status: 409,
-      erro: mensagemFora(fora, 'podem ser localizadas no CD', 'faltas arquivadas'),
+      erro: await mensagemFora(db, fora, 'podem ser localizadas no CD', 'faltas arquivadas'),
     };
   }
   const ids = lista.map((n) => n.id);

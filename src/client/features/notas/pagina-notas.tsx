@@ -27,7 +27,8 @@ import {
   type ColunaNotas,
   type FiltrosNotas,
 } from '@/shared/lista-notas';
-import { ROTULOS_STATUS_NOTA, STATUS_NOTA } from '@/shared/notas';
+import { STATUS_NOTA } from '@/shared/notas';
+import { useNomesStatus } from '@/client/features/status/usar-status';
 import { queryDaVisao, visaoMudou } from '@/shared/visoes';
 import { CarregandoCartoes, CarregandoTabela } from '@/client/components/carregando';
 import { Placa } from '@/client/components/placa';
@@ -908,6 +909,7 @@ function QuadroNotas({
   destaques: readonly RegraDestaque[];
   aoAbrir: (id: number) => void;
 }) {
+  const nomes = useNomesStatus();
   const colunas = STATUS_NOTA.map((status) => ({
     status,
     notas: notas.filter((n) => n.status === status),
@@ -917,11 +919,11 @@ function QuadroNotas({
       {colunas.map((coluna) => (
         <section
           key={coluna.status}
-          aria-label={ROTULOS_STATUS_NOTA[coluna.status]}
+          aria-label={nomes[coluna.status]}
           className="flex w-72 shrink-0 flex-col gap-2 rounded-l bg-surface2 p-2.5"
         >
           <h2 className="flex items-center justify-between px-1 text-[0.9rem] font-bold">
-            {ROTULOS_STATUS_NOTA[coluna.status]}
+            {nomes[coluna.status]}
             <span className="text-[0.8rem] font-medium text-ink3">
               {coluna.notas.length} {coluna.notas.length === 1 ? 'nota' : 'notas'}
             </span>

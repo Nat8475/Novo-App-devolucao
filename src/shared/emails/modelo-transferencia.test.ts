@@ -181,5 +181,32 @@ describe('e-mails de venda e reabertura', () => {
     expect(e.assunto).toBe('Reabertura · NFD 3.184.052 · Têxtil Vale Azul Ltda');
     expect(e.previa).toBe('NFD 3.184.052 voltou para Pendente · baixada por engano');
     expect(e.html).toContain('TR-000118 continua no histórico');
+
+    // Nomes dos status trocados no Painel Admin › Listas editáveis.
+    const renomeado = montarEmailReabertura({
+      ...comum,
+      modelo: resolverConfiguracao('emailReabertura', undefined).modelo,
+      fornecedores: forn,
+      notas: [
+        {
+          ...nota,
+          fornecedor: forn[0].razaoSocial,
+          anterior: 'devolvido',
+          saidaEm: null,
+          transferencia: null,
+        },
+      ],
+      motivo: 'baixada por engano',
+      nomesStatus: {
+        pendente: 'Aguardando',
+        'em-transferencia': 'Em Transferência',
+        devolvido: 'Entregue',
+        venda: 'Venda',
+        arquivada: 'Arquivada',
+      },
+    });
+    expect(renomeado.previa).toBe('NFD 3.184.052 voltou para Aguardando · baixada por engano');
+    expect(renomeado.html).toContain('Entregue');
+    expect(renomeado.texto).toContain('antes: Entregue');
   });
 });
