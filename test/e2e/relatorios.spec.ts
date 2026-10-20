@@ -17,6 +17,34 @@ test('gera o relatório em PDF e reaproveita o pronto', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Gerar de novo' })).toBeVisible();
 });
 
+test('envia o relatório por e-mail agora', async ({ page }) => {
+  await entrar(page);
+  await page.goto('/relatorios');
+  await page.getByRole('button', { name: /^Pendentes/ }).click();
+  await page.getByRole('button', { name: 'Enviar por e-mail' }).click();
+  const painel = page.getByRole('dialog');
+  await painel.getByLabel('Tipo de destinatário').selectOption({ label: 'Avulso' });
+  await painel.getByLabel('E-mail avulso').fill('diretoria@exemplo.com');
+  await painel.getByRole('button', { name: 'Adicionar', exact: true }).click();
+  await painel.getByLabel('Numa data e hora').check();
+  await expect(painel.getByRole('button', { name: 'Agendar envio' })).toBeDisabled();
+  await painel.getByLabel('Agora').check();
+  await painel.getByRole('button', { name: 'Enviar agora' }).click();
+  await expect(painel.getByText(/E-mail enviado: Pendentes ·/)).toBeVisible();
+});
+
+test('os relatórios agendados ficam em Prazos e alertas', async ({ page }) => {
+  await entrar(page);
+  await page.goto('/painel-admin/prazos-e-alertas');
+  await page.getByRole('button', { name: /^Relatório de faltas/ }).click();
+  await expect(page.getByRole('heading', { name: 'Relatório de faltas' })).toBeVisible();
+  await expect(page.getByText('O e-mail leva o PDF com o mês anterior.')).toBeVisible();
+  // Diário, semanal e mensal saem na frequência do período.
+  await page.getByRole('button', { name: /^Relatório semanal/ }).click();
+  await expect(page.getByLabel('Frequência')).toHaveCount(0);
+  await expect(page.getByLabel('Dia da semana')).toBeVisible();
+});
+
 test('exporta a lista de notas em CSV com os campos escolhidos', async ({ page }) => {
   await entrar(page);
   const { chave } = await prepararNota(page, 'avaria');
