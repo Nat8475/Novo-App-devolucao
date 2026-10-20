@@ -16,6 +16,7 @@ import { Campo, Selecao } from '@/client/components/ui/campo';
 import { Etiqueta } from '@/client/components/ui/etiqueta';
 import { api, lerResposta } from '@/client/lib/api';
 import { cn } from '@/client/lib/utils';
+import { SecaoAnonimizar } from './secao-anonimizar';
 import { useConfiguracao, useSalvarConfiguracao } from './usar-admin';
 
 type ConfigRetencao = Configuracao<'retencao'>;
@@ -232,6 +233,7 @@ export function PaginaRetencao() {
 
         <SecaoCarimbo valores={valoresFotos} aoMudar={mudarFotos} />
       </div>
+      <SecaoAnonimizar />
     </section>
   );
 }
