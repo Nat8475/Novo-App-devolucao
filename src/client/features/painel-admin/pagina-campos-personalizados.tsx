@@ -12,11 +12,13 @@ import {
   type DefinicaoCampo,
   type EntidadeCampo,
 } from '@/shared/campos-personalizados';
+import { moverItem } from '@/shared/ordem';
 import { Button } from '@/client/components/ui/button';
 import { Campo, Entrada, Selecao } from '@/client/components/ui/campo';
 import { Confirmacao } from '@/client/components/ui/confirmacao';
 import { Etiqueta } from '@/client/components/ui/etiqueta';
 import { Interruptor } from '@/client/components/ui/interruptor';
+import { AlcaArrastar, useListaOrdenavel } from '@/client/components/ui/lista-ordenavel';
 import { PainelLateral } from '@/client/components/ui/painel-lateral';
 import {
   useCamposPersonalizados,
@@ -83,13 +85,18 @@ function ListaCampos({
   const ordenar = useOrdenarCampos(entidade);
   const salvar = useSalvarCampo(entidade);
   const [desativando, setDesativando] = useState<DefinicaoCampo | null>(null);
+  const arrastar = useListaOrdenavel();
   const titulo = ROTULOS_ENTIDADE_CAMPO[entidade];
 
-  const mover = (i: number, passo: number) => {
-    if (!campos) return;
-    const ids = campos.map((c) => c.id);
-    [ids[i], ids[i + passo]] = [ids[i + passo], ids[i]];
-    ordenar.mutate(ids);
+  const mover = (de: number, para: number) => {
+    if (!campos || ordenar.isPending) return;
+    ordenar.mutate(
+      moverItem(
+        campos.map((c) => c.id),
+        de,
+        para,
+      ),
+    );
   };
   const mudarAtivo = (c: DefinicaoCampo, ativo: boolean) =>
     salvar.mutate({ id: c.id, campo: { ...c, ativo } }, { onSettled: () => setDesativando(null) });
@@ -114,8 +121,13 @@ function ListaCampos({
         {campos?.map((c, i) => (
           <li
             key={c.id}
-            className="flex flex-wrap items-center gap-2 border-b border-line2 py-2.5 text-[0.9rem] last:border-b-0"
+            {...arrastar.item(
+              i,
+              mover,
+              'flex flex-wrap items-center gap-2 border-b border-line2 py-2.5 text-[0.9rem] last:border-b-0',
+            )}
           >
+            <AlcaArrastar rotulo={`o campo "${c.nome}"`} />
             <span className={cn('min-w-0 flex-1 font-semibold', !c.ativo && 'text-ink3')}>
               {c.nome}
               {!c.ativo && ' (desativado)'}
@@ -135,7 +147,7 @@ function ListaCampos({
                 size="icon"
                 aria-label={`Subir o campo "${c.nome}"`}
                 disabled={i === 0 || ordenar.isPending}
-                onClick={() => mover(i, -1)}
+                onClick={() => mover(i, i - 1)}
               >
                 <ArrowUp />
               </Button>
@@ -144,7 +156,7 @@ function ListaCampos({
                 size="icon"
                 aria-label={`Descer o campo "${c.nome}"`}
                 disabled={i === campos.length - 1 || ordenar.isPending}
-                onClick={() => mover(i, 1)}
+                onClick={() => mover(i, i + 1)}
               >
                 <ArrowDown />
               </Button>
