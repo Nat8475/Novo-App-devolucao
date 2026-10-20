@@ -15,6 +15,7 @@ import { abertoComoAplicativo } from '../aplicativo/instalacao';
 import { TelaAbertura } from '../aplicativo/tela-abertura';
 import { AbasCelular } from './abas-celular';
 import { useAtalhosGlobais } from './atalhos-globais';
+import { AvisosTela } from './avisos-tela';
 import { AvisoSemConexao } from './aviso-sem-conexao';
 import { BarraCompacta } from './barra-compacta';
 import { BarraSuperior } from './barra-superior';
@@ -181,6 +182,10 @@ export function AppShell() {
       {comAbas && <AbasCelular permissoes={permissoes} className="grid md:hidden" />}
       <BuscaRapida aberta={buscaAberta} aoMudar={setBuscaAberta} permissoes={permissoes} />
       <ListaAtalhos aberta={listaAtalhosAberta} aoMudar={setListaAtalhosAberta} atalhos={atalhos} />
+      <AvisosTela
+        posicao={usuario.preferencias.avisosPosicao}
+        segundos={usuario.preferencias.avisosSegundos}
+      />
       <AvisoSemConexao acimaDasAbas={comAbas} />
       <AvisoInstalar />
     </div>
