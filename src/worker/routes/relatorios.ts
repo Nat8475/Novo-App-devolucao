@@ -9,6 +9,7 @@ import {
 } from '@/shared/exportacao';
 import { chaveIntegracaoSchema, ultimos4 } from '@/shared/integracoes';
 import { diaEmBrasilia, pedidoRelatorioSchema, tituloRelatorio } from '@/shared/relatorios';
+import { envioRelatorioSchema } from '@/shared/relatorios-config';
 import { gerarXlsx } from '@/shared/xlsx';
 import { cifrar, ErroCriptografia } from '../cripto';
 import { registrarAuditoria } from '../db/auditoria';
@@ -17,6 +18,7 @@ import { lerConfiguracao } from '../db/configuracoes';
 import {
   camposPersonalizados,
   cargos,
+  emailsFixos,
   filiais,
   fornecedores,
   integracoes,
@@ -29,8 +31,10 @@ import { montarExportacao } from '../services/exportacao';
 import { lerChavePdfshift, prepararGeradorPdf, SERVICO_PDFSHIFT } from '../services/gerador-pdf';
 import { enderecoLocal } from '../services/gmail';
 import { inicioDoDia, inicioDoMes } from '../services/lancamento';
+import { enderecosDoAlerta } from '../services/alertas';
 import {
   assinaturaDoPedido,
+  enviarPorEmail,
   gerarRelatorio,
   nomeArquivoPdf,
   relatorioPronto,
@@ -118,9 +122,24 @@ export const rotasRelatorios = new Hono<AppEnv>()
       lerConfiguracao(db, 'relatorios'),
       prepararGeradorPdf(db, c.env, enderecoLocal(c.req.url)),
     ]);
+    // Opções do seletor de destinatários de "Enviar por e-mail" (as mesmas dos alertas).
+    const [pessoas, listaCargos, fixos] = await Promise.all([
+      db
+        .select({ id: usuarios.id, nome: usuarios.nome, email: usuarios.email })
+        .from(usuarios)
+        .where(eq(usuarios.ativo, true))
+        .orderBy(asc(usuarios.nome)),
+      db.select({ id: cargos.id, nome: cargos.nome }).from(cargos).orderBy(asc(cargos.nome)),
+      db
+        .select({ email: emailsFixos.email })
+        .from(emailsFixos)
+        .where(eq(emailsFixos.ativo, true))
+        .orderBy(asc(emailsFixos.email)),
+    ]);
     return c.json({
       gerados,
       opcoes: { fornecedores: opcoesFornecedores, filiais: opcoesFiliais },
+      destinatarios: { usuarios: pessoas, cargos: listaCargos, fixos: fixos.map((f) => f.email) },
       agendamentos: config.agendamentos,
       podeAgendar: usuario.permissoes.includes('painelAdmin'),
       podeExportar: usuario.permissoes.includes('exportar'),
@@ -150,6 +169,46 @@ export const rotasRelatorios = new Hono<AppEnv>()
     });
     if (!r.ok) return c.json({ erro: r.erro }, 502);
     return c.json({ relatorio: resumo(r.relatorio), reaproveitado: r.reaproveitado });
+  })
+
+  /**
+   * "Enviar por e-mail": gera (ou reaproveita) o PDF e envia agora ou numa data e hora (a
+   * mensagem fica pronta na fila e o cron dos e-mails envia na hora).
+   */
+  .post('/enviar', exigirPermissao('consultar'), validarJson(envioRelatorioSchema), async (c) => {
+    const { pedido, destinatarios, agendadoPara } = c.req.valid('json');
+    const agora = Date.now();
+    if (agendadoPara != null && agendadoPara <= agora - 60_000) {
+      return c.json({ erro: 'Escolha uma data e hora futuras para o envio.' }, 422);
+    }
+    const db = criarDb(c.env.DB);
+    const usuario = c.get('usuario')!;
+    const local = enderecoLocal(c.req.url);
+    const gerado = await gerarRelatorio(db, c.env, pedido, { usuarioId: usuario.id, local });
+    if (!gerado.ok) return c.json({ erro: gerado.erro }, 502);
+    const [para, { agendamentos }] = await Promise.all([
+      enderecosDoAlerta(db, destinatarios, []),
+      lerConfiguracao(db, 'relatorios'),
+    ]);
+    const email = await enviarPorEmail(
+      db,
+      c.env,
+      gerado.relatorio,
+      para,
+      { id: usuario.id, email: usuario.email, nome: usuario.nome },
+      fetch,
+      { modelo: agendamentos[pedido.tipo].modelo, momento: agora, agendadoPara, local },
+    );
+    await registrarAuditoria(db, {
+      ...quem(usuario),
+      acao: agendadoPara ? 'relatorio.agendado' : 'relatorio.enviado',
+      entidade: 'relatorio',
+      entidadeId: String(gerado.relatorio.id),
+      depois: { relatorio: gerado.relatorio.titulo, para, agendadoPara, erro: email.erro },
+      ip: c.req.header('cf-connecting-ip') ?? null,
+    });
+    if (email.erro) return c.json({ erro: email.erro }, 502);
+    return c.json({ emailId: email.emailId, relatorio: resumo(gerado.relatorio), agendadoPara });
   })
 
   /** "Excel" da tela de relatórios: as mesmas tabelas do PDF em planilha. */

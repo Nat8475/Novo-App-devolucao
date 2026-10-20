@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { FREQUENCIAS_ALERTA, type FrequenciaAlerta } from './alertas';
-import { variaveisDesconhecidas } from './emails/variaveis';
+import { variaveisDesconhecidas, type ConjuntoVariaveis } from './emails/variaveis';
 
 /**
  * Alertas por tipo (requisitos §11.1 e §11.2; rodada 5, tela 3). A mesma lista vale para a coluna
@@ -14,6 +14,10 @@ export const TIPOS_ALERTA = {
   'relatorio-semanal': 'Relatório semanal',
   'relatorio-mensal': 'Relatório mensal',
   'relatorio-pendentes': 'Relatório de pendentes',
+  'relatorio-fornecedor': 'Relatório por fornecedor',
+  'relatorio-tipo-nota': 'Relatório por tipo de nota',
+  'relatorio-tipo-frete': 'Relatório por tipo de frete',
+  'relatorio-faltas': 'Relatório de faltas',
   'cadastro-incompleto': 'Cadastro incompleto',
   'falhas-sistema': 'Falhas do sistema',
 } as const;
@@ -83,15 +87,15 @@ export const ALERTAS_COM_FORNECEDOR: readonly AlertaConfiguravel[] = [
   'transferencia-vencida',
 ];
 
-const textoModelo = (padrao: string) =>
+const textoModelo = (padrao: string, variaveis: ConjuntoVariaveis) =>
   z
     .string()
     .trim()
     .min(1, 'Preencha o texto.')
     .max(500, 'Use no máximo 500 caracteres.')
-    .refine((texto) => !variaveisDesconhecidas(texto, VARIAVEIS_ALERTA).length, {
+    .refine((texto) => !variaveisDesconhecidas(texto, variaveis).length, {
       error: (q) =>
-        `Variável desconhecida: ${variaveisDesconhecidas(String(q.input), VARIAVEIS_ALERTA)
+        `Variável desconhecida: ${variaveisDesconhecidas(String(q.input), variaveis)
           .map((v) => `{${v}}`)
           .join(', ')}.`,
     })
@@ -99,33 +103,60 @@ const textoModelo = (padrao: string) =>
 
 const horario = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use o horário no formato 08:00.');
 
-function alerta(padrao: { horario: string; assunto: string; abertura: string }) {
+type PadraoAlerta = {
+  horario: string;
+  assunto: string;
+  abertura: string;
+  ligado?: boolean;
+  frequencia?: FrequenciaAlerta;
+  diaSemana?: number;
+  diaMes?: number;
+};
+
+/**
+ * Um envio por tipo (alertas e relatórios agendados): ligado, destinatários, frequência, horário,
+ * "quando não houver nada" e o modelo do e-mail.
+ */
+export function alertaSchema(
+  padrao: PadraoAlerta,
+  variaveis: ConjuntoVariaveis = VARIAVEIS_ALERTA,
+) {
   return z
     .object({
-      ligado: z.boolean().default(true),
+      ligado: z.boolean().default(padrao.ligado ?? true),
       destinatarios: z
         .array(destinatarioAlertaSchema)
         .max(50, 'Use no máximo 50 destinatários.')
         .default([]),
-      frequencia: z.enum(FREQUENCIAS_ALERTA).default('diario'),
+      frequencia: z.enum(FREQUENCIAS_ALERTA).default(padrao.frequencia ?? 'diario'),
       /** Semanal: 0 = domingo … 6 = sábado. */
-      diaSemana: z.number().int().min(0).max(6).default(1),
+      diaSemana: z
+        .number()
+        .int()
+        .min(0)
+        .max(6)
+        .default(padrao.diaSemana ?? 1),
       /** Mensal: até o dia 28, para existir em todos os meses. */
       diaMes: z
         .number({ error: 'Informe o dia do mês.' })
         .int()
         .min(1, 'Use um dia de 1 a 28.')
         .max(28, 'Use um dia de 1 a 28.')
-        .default(1),
+        .default(padrao.diaMes ?? 1),
       horario: horario.default(padrao.horario),
       /** Envia mesmo sem nada a avisar (padrão: não envia). */
       enviarVazio: z.boolean().default(false),
       modelo: z
-        .object({ assunto: textoModelo(padrao.assunto), abertura: textoModelo(padrao.abertura) })
+        .object({
+          assunto: textoModelo(padrao.assunto, variaveis),
+          abertura: textoModelo(padrao.abertura, variaveis),
+        })
         .prefault({}),
     })
     .prefault({});
 }
+
+export type AgendaAlerta = z.output<ReturnType<typeof alertaSchema>>;
 
 /** Configuração `alertas` (Painel Admin › Prazos e alertas). */
 export const alertasSchema = z.object({
@@ -134,24 +165,24 @@ export const alertasSchema = z.object({
    * ter os seus (`fornecedores.alerta`). Roda todo dia no horário e inclui só os fornecedores cuja
    * frequência pede envio (`fornecedorNaVez`).
    */
-  'nota-parada': alerta({
+  'nota-parada': alertaSchema({
     horario: '08:00',
     assunto: 'Notas paradas · {quantidade} além do prazo · {data}',
     abertura: 'As notas abaixo estão pendentes há mais tempo que o prazo do fornecedor.',
   }),
-  'transferencia-vencida': alerta({
+  'transferencia-vencida': alertaSchema({
     horario: '08:00',
     assunto: 'Transferências vencidas · {quantidade} sem entrega · {data}',
     abertura: 'As transferências abaixo passaram da data agendada sem a entrega registrada.',
   }),
-  'cadastro-incompleto': alerta({
+  'cadastro-incompleto': alertaSchema({
     horario: '09:00',
     assunto: 'Cadastro incompleto · {quantidade} fornecedores · {data}',
     abertura:
       'Os fornecedores abaixo foram criados automaticamente e ainda estão sem filial ou sem e-mails.',
   }),
   /** Na hora: frequência e horário não se aplicam. */
-  'falhas-sistema': alerta({
+  'falhas-sistema': alertaSchema({
     horario: '00:00',
     assunto: 'Falhas do sistema · {quantidade} · {data}',
     abertura: 'O RMS encontrou as falhas abaixo. Confira para não atrasar a operação.',
@@ -260,7 +291,7 @@ export const NOMES_DIAS_SEMANA = [
 
 /** "Diário · 08:00", "Segunda · 07:30", "Dia 1 · 07:30", "Na hora" (lista da rodada 5). */
 export function resumoAgenda(
-  tipo: AlertaConfiguravel,
+  tipo: TipoAlerta,
   a: { frequencia: FrequenciaAlerta; diaSemana: number; diaMes: number; horario: string },
 ): string {
   if (tipo === 'falhas-sistema') return 'Na hora';

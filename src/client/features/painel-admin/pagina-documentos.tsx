@@ -21,6 +21,7 @@ import { notaDeExemplo, tamanhoDaFolha } from '@/client/features/documentos/folh
 import { ImpressaoTeste } from '@/client/features/documentos/impressao-teste';
 import '@/client/features/documentos/imprimir.css';
 import { api, lerResposta } from '@/client/lib/api';
+import { CartaoVisualRelatorios } from './cartao-visual-relatorios';
 import {
   useConfiguracao,
   useEmpresasEmissoras,
@@ -136,7 +137,8 @@ export function PaginaDocumentos() {
         <div>
           <h2 className="t-h2 text-title">Visual dos documentos</h2>
           <p className="mt-1 text-[0.92rem] text-ink2">
-            Papel timbrado e texto do comunicado de retorno, e as etiquetas de caixa e da NF.
+            Papel timbrado e texto do comunicado de retorno, as etiquetas de caixa e da NF e o PDF
+            dos relatórios.
           </p>
         </div>
         <div className="flex gap-2">
@@ -400,6 +402,8 @@ export function PaginaDocumentos() {
           </div>
         </div>
       </div>
+
+      <CartaoVisualRelatorios />
 
       {teste === 'comunicado' && (
         <ImpressaoTeste folha={tamanhoDaFolha('comunicado')} aoTerminar={() => setTeste(null)}>
