@@ -1,0 +1,65 @@
+/**
+ * "O que há de novo" na ajuda (requisitos §19.7). Os desenvolvedores acrescentam um item no topo
+ * a cada entrega, na linguagem de quem usa o sistema (glossário e tom de design.md §16).
+ * A data (AAAA-MM-DD) marca o que a pessoa já viu (`preferencias.novidadesVistasEm`).
+ */
+
+export type Novidade = {
+  data: string;
+  titulo: string;
+  texto: string;
+};
+
+/** Da mais recente para a mais antiga. */
+export const NOVIDADES: Novidade[] = [
+  {
+    data: '2026-10-20',
+    titulo: 'E-mail de boas-vindas para quem é cadastrado',
+    texto:
+      'Ao cadastrar um usuário, ele recebe um e-mail avisando que já pode entrar com a conta Google.',
+  },
+  {
+    data: '2026-10-20',
+    titulo: 'Avisos no sininho e por e-mail',
+    texto:
+      'Menções, NFDs novas, entregas confirmadas pela filial, prazos vencendo e e-mails com falha chegam no sininho. Em Meu perfil › Notificações, escolha o que quer receber também por e-mail.',
+  },
+  {
+    data: '2026-10-20',
+    titulo: 'Sistema do seu jeito',
+    texto:
+      'Em Meu perfil › Preferências: tema claro ou escuro, tamanho da letra, menu, tela inicial e atalhos de teclado. Aperte ? para ver os atalhos.',
+  },
+  {
+    data: '2026-10-20',
+    titulo: 'Dashboard e relatórios em PDF',
+    texto:
+      'O Dashboard mostra a situação das notas e a análise do período. Os relatórios saem em PDF e podem chegar por e-mail, no dia e horário marcados.',
+  },
+  {
+    data: '2026-10-20',
+    titulo: 'Exportar a lista de notas',
+    texto:
+      'Na lista de notas, use "Exportar" para levar as notas filtradas para o Excel, CSV ou PDF, escolhendo os campos.',
+  },
+  {
+    data: '2026-10-19',
+    titulo: 'Aviso geral e manutenção',
+    texto:
+      'Quando houver uma manutenção programada, o sistema avisa uma hora antes numa faixa no topo da tela.',
+  },
+];
+
+/** Data da novidade mais recente (`null` sem novidades). */
+export const ultimaNovidade = (novidades: readonly Novidade[] = NOVIDADES) =>
+  novidades[0]?.data ?? null;
+
+/** A novidade ainda não foi vista: é mais nova que a última data que a pessoa viu. */
+export const novidadeNaoVista = (novidade: Novidade, vistasEm: string | null) =>
+  vistasEm === null || novidade.data > vistasEm;
+
+/** Tem alguma novidade que a pessoa ainda não viu (bolinha "novo"). */
+export const temNovidadeNaoVista = (
+  vistasEm: string | null,
+  novidades: readonly Novidade[] = NOVIDADES,
+) => novidades.some((n) => novidadeNaoVista(n, vistasEm));

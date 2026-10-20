@@ -12,6 +12,8 @@ export const TIPOS_NOTIFICACAO = {
   'prazo-vencendo': 'Prazo vencendo',
   'entrega-confirmada': 'Entrega confirmada pela filial',
   'transferencia-vencida': 'Transferência vencida',
+  /** "Falar com o administrador" da ajuda: só quem gerencia usuários recebe. */
+  'mensagem-admin': 'Mensagem de um usuário pela ajuda',
 } as const;
 
 export type TipoNotificacao = keyof typeof TIPOS_NOTIFICACAO;

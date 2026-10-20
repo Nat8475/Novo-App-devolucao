@@ -2,6 +2,7 @@ import { Lightbulb, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useLocation } from 'react-router';
 import { ajudaDaTela } from '@/shared/ajuda/conteudo';
+import { temNovidadeNaoVista, ultimaNovidade } from '@/shared/ajuda/novidades';
 import type { Preferencias } from '@/shared/preferencias';
 import type { UsuarioLogado } from '@/client/features/acesso/usar-sessao';
 import { useSalvarPreferencias } from '@/client/features/perfil/usar-preferencias';
@@ -22,6 +23,8 @@ export function Ajuda({ usuario }: { usuario: UsuarioLogado }) {
   const { mutate: salvar } = useSalvarPreferencias();
   const tour: Preferencias['tour'] = usuario.preferencias.tour;
   const [painelAberto, setPainelAberto] = useState(false);
+  const vistasEm = usuario.preferencias.novidadesVistasEm;
+  const [vistasAoAbrir, setVistasAoAbrir] = useState(vistasEm);
   const [etapa, setEtapa] = useState<Etapa>(() =>
     tour.concluidoEm === null && !navegadorAutomatizado() ? 'boas-vindas' : null,
   );
@@ -31,7 +34,13 @@ export function Ajuda({ usuario }: { usuario: UsuarioLogado }) {
     setEtapa(passos.length ? passos : null);
   }, []);
   const iniciar = useCallback(() => setEtapa('boas-vindas'), []);
-  useEffect(() => ouvirAjuda(() => setPainelAberto(true), iniciar), [iniciar]);
+  // Abrir a ajuda marca as novidades como vistas; a marca "Novo" fica até fechar o painel.
+  const abrir = useCallback(() => {
+    setVistasAoAbrir(vistasEm);
+    setPainelAberto(true);
+    if (temNovidadeNaoVista(vistasEm)) salvar({ novidadesVistasEm: ultimaNovidade() });
+  }, [salvar, vistasEm]);
+  useEffect(() => ouvirAjuda(abrir, iniciar), [abrir, iniciar]);
 
   // Concluir ou pular grava a data; o tour só volta pelo botão de ajuda ou pelo Admin.
   const concluir = useCallback(() => {
@@ -53,6 +62,7 @@ export function Ajuda({ usuario }: { usuario: UsuarioLogado }) {
         aoReverTour={iniciar}
         dicasFechadas={tour.dicasFechadas.length}
         aoLigarDicas={() => salvar({ tour: { ...tour, dicasFechadas: [] } })}
+        novidadesVistasEm={vistasAoAbrir}
       />
       {etapa === 'boas-vindas' && (
         <BoasVindas nome={usuario.nome} aoComecar={comecar} aoPular={concluir} />
