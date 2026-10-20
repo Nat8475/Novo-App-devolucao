@@ -103,6 +103,13 @@ describe('dashboard', () => {
     const ficha = await get(`/api/dashboard/fornecedores/${id}`);
     expect(ficha.status).toBe(200);
     expect(ficha.corpo.devolucoesPorMes).toHaveLength(12);
+    expect(ficha.corpo.prazoCumpridoMinimo).toBe(80);
+    const salvar = await amb.requisitar('/api/configuracoes/metas', {
+      method: 'PUT',
+      json: { prazoCumpridoMinimo: 90 },
+    });
+    expect(salvar.status).toBe(200);
+    expect((await get(`/api/dashboard/fornecedores/${id}`)).corpo.prazoCumpridoMinimo).toBe(90);
     expect((await get('/api/dashboard/fornecedores/999999')).status).toBe(404);
 
     const prod = await get('/api/dashboard/produtividade?periodo=mes-atual');

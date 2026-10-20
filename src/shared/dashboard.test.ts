@@ -109,6 +109,9 @@ describe('metas', () => {
     const padrao = metasSchema.parse({});
     expect(padrao.metas.length).toBeGreaterThan(0);
     expect(padrao.prazoVencendoDias).toBe(3);
+    expect(padrao.prazoCumpridoMinimo).toBe(80);
+    expect(metasSchema.safeParse({ prazoCumpridoMinimo: 101 }).success).toBe(false);
+    expect(metasSchema.safeParse({ prazoCumpridoMinimo: -1 }).success).toBe(false);
     expect(padrao.conquistas['mesmo-dia'].valor).toBe(95);
     const repetida = metasSchema.safeParse({
       metas: [
