@@ -21,7 +21,7 @@ import {
 const DIA = 86_400_000;
 
 /** Expressões da nota parada: dias desde a entrada e o prazo do fornecedor (requisitos §11.2). */
-function expressoesParada(agora: number, prazoPadrao: number) {
+export function expressoesParada(agora: number, prazoPadrao: number) {
   const dias = sql<number>`cast((${agora} - ${notas.criadoEm}) / ${DIA} as integer)`;
   const prazo = sql<number>`coalesce(
     json_extract(${fornecedores.alerta}, '$.prazoPorTipo.' || ${notas.tipo}),
