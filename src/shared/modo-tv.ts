@@ -5,7 +5,14 @@ import { z } from 'zod';
  * configuração `modoTv`, e as regras puras dos painéis.
  */
 
-export const PAINEIS_TV = ['situacao', 'mes', 'fornecedores', 'metas', 'filiais', 'motivos'] as const;
+export const PAINEIS_TV = [
+  'situacao',
+  'mes',
+  'fornecedores',
+  'metas',
+  'filiais',
+  'motivos',
+] as const;
 
 export type PainelTv = (typeof PAINEIS_TV)[number];
 
