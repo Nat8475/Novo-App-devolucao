@@ -70,7 +70,7 @@ export function MenuUsuario({
           </span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={() => navigate('/perfil')}>
+        <DropdownMenuItem onSelect={() => navigate('/perfil?aba=preferencias')}>
           <Settings aria-hidden />
           Configurações
         </DropdownMenuItem>

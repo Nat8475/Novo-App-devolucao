@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { Dialog } from 'radix-ui';
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { ROTULOS_TIPO_NOTA, TIPOS_NOTA } from '@/shared/alertas';
 import { formatarCnpj } from '@/shared/cnpj';
 import type { RegraDestaque } from '@/shared/destaques';
@@ -51,6 +51,7 @@ import {
 import { useTelaEstreita } from '@/client/lib/usar-tela';
 import { cn } from '@/client/lib/utils';
 import { DetalheNota } from './detalhe-nota';
+import { PreviaNota } from './previa-nota';
 import { destaqueDaLinha, type DestaqueDaNota } from './destaque';
 import { ListaNotasVazia } from './lista-vazia';
 import { NotasCelular } from './notas-celular';
@@ -81,6 +82,8 @@ export function PaginaNotas() {
     colunas: undefined,
   });
   const { data: usuario } = useSessao();
+  const navigate = useNavigate();
+  const detalheEm = usuario?.preferencias.detalheNota ?? 'painel';
   const salvarPreferencias = useSalvarPreferencias();
   const visao = usuario?.preferencias.visaoNotas ?? 'tabela';
   const podeLancar = usuario?.permissoes.some((p) => p === 'lancarNfd' || p === 'lancamentoManual');
@@ -177,6 +180,8 @@ export function PaginaNotas() {
   }
 
   function abrirNota(id: number | null) {
+    // Detalhe da nota na página inteira, se a pessoa preferir (requisitos §16.2).
+    if (id && !estreita && detalheEm === 'pagina') return navigate(`/notas/${id}`);
     setParametros(() => {
       const novos = new URLSearchParams(window.location.search);
       if (id) novos.set('nota', String(id));
@@ -215,7 +220,11 @@ export function PaginaNotas() {
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/35" />
         <Dialog.Content
           aria-describedby={undefined}
-          className="fixed inset-y-0 right-0 z-50 flex w-full max-w-140 flex-col bg-surface shadow-[-24px_0_60px_-20px_rgba(var(--shadow),0.45)] [[data-tema=alto-contraste]_&]:border-l-2 [[data-tema=alto-contraste]_&]:border-line"
+          className={
+            !estreita && detalheEm === 'janela'
+              ? 'fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-3rem)] w-[min(60rem,calc(100vw-3rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-l bg-surface shadow-[0_24px_60px_-20px_rgba(var(--shadow),0.45)] [[data-tema=alto-contraste]_&]:border-2 [[data-tema=alto-contraste]_&]:border-line'
+              : 'fixed inset-y-0 right-0 z-50 flex w-full max-w-140 flex-col bg-surface shadow-[-24px_0_60px_-20px_rgba(var(--shadow),0.45)] [[data-tema=alto-contraste]_&]:border-l-2 [[data-tema=alto-contraste]_&]:border-line'
+          }
         >
           <Dialog.Title className="sr-only">Detalhe da nota</Dialog.Title>
           {notaAberta && (
@@ -834,16 +843,18 @@ function TabelaNotas({
                 )}
                 <td className="px-3 py-2.5">
                   <span className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        aoAbrir(n.id);
-                      }}
-                      aria-label={`Abrir a nota ${rotuloNota(n)}`}
-                    >
-                      <Placa>{rotuloNota(n)}</Placa>
-                    </button>
+                    <PreviaNota id={n.id}>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          aoAbrir(n.id);
+                        }}
+                        aria-label={`Abrir a nota ${rotuloNota(n)}`}
+                      >
+                        <Placa>{rotuloNota(n)}</Placa>
+                      </button>
+                    </PreviaNota>
                     {destaque && <span className="sr-only">{destaque.descricao}</span>}
                     {n.manual && (
                       <Keyboard

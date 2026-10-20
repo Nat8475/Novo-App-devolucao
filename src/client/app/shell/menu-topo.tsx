@@ -1,5 +1,6 @@
 import { ChevronDown, Search } from 'lucide-react';
 import { Sininho } from '@/client/features/notificacoes/sininho';
+import type { ComponentProps, ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router';
 import {
   DropdownMenu,
@@ -19,16 +20,25 @@ const ITENS_A_MOSTRA = 5;
 const classeItem =
   'flex items-center gap-2 rounded-m px-3 py-2 text-[0.9rem] font-medium whitespace-nowrap no-underline';
 
-/** Menu no topo: marca, itens, busca, notificações e a foto do usuário. */
+/**
+ * Menu no topo: marca, itens, busca, notificações e a foto do usuário. Compacto (modo recolhido,
+ * rodada 2): barra mais baixa, só ícones. No modo oculto, desce por cima do conteúdo e leva o
+ * alfinete em `acao`.
+ */
 export function MenuTopo({
   usuario,
   aoBuscar,
+  compacto = false,
+  acao,
   className,
+  ...props
 }: {
   usuario: UsuarioLogado;
   aoBuscar: () => void;
+  compacto?: boolean;
+  acao?: ReactNode;
   className?: string;
-}) {
+} & Omit<ComponentProps<'header'>, 'children'>) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const itens = gruposVisiveis(usuario.permissoes).flatMap((grupo) => grupo.itens);
@@ -38,7 +48,12 @@ export function MenuTopo({
 
   return (
     <header
-      className={cn('h-15 shrink-0 items-center gap-1.5 bg-side px-4.5 text-sideink', className)}
+      className={cn(
+        'shrink-0 items-center gap-1.5 bg-side px-4.5 text-sideink',
+        compacto ? 'h-12' : 'h-15',
+        className,
+      )}
+      {...props}
     >
       <img
         src="/marca/logo.png"
@@ -58,6 +73,7 @@ export function MenuTopo({
           <NavLink
             key={caminho}
             to={caminho}
+            title={compacto ? titulo : undefined}
             className={({ isActive }) =>
               cn(
                 classeItem,
@@ -73,7 +89,7 @@ export function MenuTopo({
                   aria-hidden
                   className={cn('size-4.5 shrink-0', isActive ? 'text-red' : 'text-sidemut')}
                 />
-                <span className="hidden xl:inline">{titulo}</span>
+                <span className={compacto ? 'sr-only' : 'hidden xl:inline'}>{titulo}</span>
               </>
             )}
           </NavLink>
@@ -132,6 +148,7 @@ export function MenuTopo({
           className="grid size-ctl place-items-center rounded-m text-sideink hover:bg-sidehover hover:text-white"
           classeIcone="size-4"
         />
+        {acao}
         <MenuUsuario usuario={usuario} variante="topo" />
       </div>
     </header>

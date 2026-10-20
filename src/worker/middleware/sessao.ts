@@ -1,5 +1,6 @@
 import { getCookie } from 'hono/cookie';
 import { createMiddleware } from 'hono/factory';
+import { valoresDoAdmin } from '@/shared/padroes-usuarios';
 import type { Permissao } from '@/shared/permissoes';
 import { nomeCookie } from '../auth/cookies';
 import { validarSessao } from '../auth/sessoes';
@@ -20,8 +21,15 @@ export const carregarSessao = createMiddleware<AppEnv>(async (c, next) => {
   const token = getCookie(c, nomeCookie(c, COOKIE_SESSAO));
   if (token) {
     const db = criarDb(c.env.DB);
-    const config = await lerConfiguracao(db, 'sessao');
-    c.set('usuario', (await validarSessao(db, token, config)) ?? undefined);
+    const [config, padroes] = await Promise.all([
+      lerConfiguracao(db, 'sessao'),
+      lerConfiguracao(db, 'padroesUsuarios'),
+    ]);
+    const usuario = await validarSessao(db, token, config, Date.now(), {
+      valores: valoresDoAdmin(padroes),
+      travadas: padroes.travadas,
+    });
+    c.set('usuario', usuario ?? undefined);
   }
   await next();
 });

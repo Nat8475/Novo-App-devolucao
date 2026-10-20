@@ -54,3 +54,51 @@ describe('perfil: assinatura dos e-mails', () => {
     expect(grande.status).toBe(422);
   });
 });
+
+describe('perfil: preferências, padrões e travas do Admin', () => {
+  type Sessao = { usuario: { preferencias: Record<string, unknown> } };
+  const sessao = async () =>
+    ((await (await amb.requisitar('/api/auth/sessao')).json()) as Sessao).usuario.preferencias;
+  const mudar = (json: unknown) =>
+    amb.requisitar('/api/perfil/preferencias', { method: 'PATCH', json });
+
+  it('muda só a opção enviada e volta ao padrão com null', async () => {
+    expect((await mudar({ posicaoMenu: 'topo' })).status).toBe(200);
+    expect((await mudar({ tema: 'escuro' })).status).toBe(200);
+    expect(await sessao()).toMatchObject({ posicaoMenu: 'topo', tema: 'escuro' });
+    expect((await mudar({ tema: null })).status).toBe(200);
+    expect(await sessao()).toMatchObject({ posicaoMenu: 'topo', tema: 'claro' });
+  });
+
+  it('recusa atalho em conflito', async () => {
+    const resposta = await mudar({ atalhos: { conferencia: 'Alt+L' } });
+    expect(resposta.status).toBe(422);
+    expect(((await resposta.json()) as { erro: string }).erro).toMatch(/Novo lançamento/);
+    expect((await mudar({ atalhos: { conferencia: 'Alt+Q' } })).status).toBe(200);
+    expect(await sessao()).toMatchObject({ atalhos: { conferencia: 'Alt+Q' } });
+  });
+
+  it('aplica o padrão do Admin e não deixa mudar a opção travada', async () => {
+    const config = await amb.requisitar('/api/configuracoes/padroesUsuarios', {
+      method: 'PUT',
+      json: {
+        valores: { densidade: 'compacta', animacoes: 'reduzidas' },
+        travadas: ['animacoes'],
+      },
+    });
+    expect(config.status).toBe(200);
+
+    expect(await sessao()).toMatchObject({ densidade: 'compacta', animacoes: 'reduzidas' });
+    const padroes = (await (await amb.requisitar('/api/perfil/padroes')).json()) as {
+      travadas: string[];
+      padroes: Record<string, unknown>;
+    };
+    expect(padroes.travadas).toEqual(['animacoes']);
+    expect(padroes.padroes).toMatchObject({ densidade: 'compacta', tema: 'claro' });
+
+    expect((await mudar({ animacoes: 'ligadas' })).status).toBe(403);
+    // A não travada a pessoa muda.
+    expect((await mudar({ densidade: 'confortavel' })).status).toBe(200);
+    expect(await sessao()).toMatchObject({ densidade: 'confortavel', animacoes: 'reduzidas' });
+  });
+});

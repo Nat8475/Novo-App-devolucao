@@ -7,9 +7,19 @@ import { MenuUsuario } from './menu-usuario';
 
 /**
  * Menu em trilho de ícones do tablet deitado (rodada 8, `3-lancamento-tablet-e-coletor.html`):
- * ícone e nome curto, alvos grandes para o toque e o usuário no fim.
+ * ícone e nome curto, alvos grandes para o toque e o usuário no fim. No computador, com o menu
+ * recolhido (requisitos §16.1; rodada 2, "Lateral recolhido"), só os ícones: o nome aparece ao
+ * passar o mouse.
  */
-export function MenuTrilho({ usuario, className }: { usuario: UsuarioLogado; className?: string }) {
+export function MenuTrilho({
+  usuario,
+  soIcones = false,
+  className,
+}: {
+  usuario: UsuarioLogado;
+  soIcones?: boolean;
+  className?: string;
+}) {
   const itens = gruposVisiveis(usuario.permissoes).flatMap((grupo) => grupo.itens);
   return (
     <aside
@@ -39,7 +49,8 @@ export function MenuTrilho({ usuario, className }: { usuario: UsuarioLogado; cla
             title={titulo}
             className={({ isActive }) =>
               cn(
-                'flex h-13 w-14 shrink-0 flex-col items-center justify-center gap-0.5 rounded-[12px] text-[0.6rem] leading-tight no-underline',
+                'flex shrink-0 flex-col items-center justify-center gap-0.5 rounded-[12px] text-[0.6rem] leading-tight no-underline',
+                soIcones ? 'size-11' : 'h-13 w-14',
                 isActive
                   ? 'bg-sideact font-semibold text-sideactink'
                   : 'text-sideink hover:bg-sidehover hover:text-white',
@@ -52,7 +63,7 @@ export function MenuTrilho({ usuario, className }: { usuario: UsuarioLogado; cla
                   aria-hidden
                   className={cn('size-5 shrink-0', isActive ? 'text-red' : 'text-sidemut')}
                 />
-                <span aria-hidden>{tituloCurto}</span>
+                {!soIcones && <span aria-hidden>{tituloCurto}</span>}
               </>
             )}
           </NavLink>

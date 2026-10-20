@@ -1,4 +1,4 @@
-import { createBrowserRouter, Navigate } from 'react-router';
+import { createBrowserRouter } from 'react-router';
 import { PaginaAcessoNegado } from '@/client/features/acesso/pagina-acesso-negado';
 import { PaginaEntrar } from '@/client/features/acesso/pagina-entrar';
 import { PaginaEntrarSimulado } from '@/client/features/acesso/pagina-entrar-simulado';
@@ -52,6 +52,7 @@ import { ErroInesperado } from './erro-inesperado';
 import { itensMenu } from './navegacao';
 import { PaginaEmConstrucao } from './pagina-em-construcao';
 import { PaginaNaoEncontrada } from './pagina-nao-encontrada';
+import { TelaInicial } from './tela-inicial';
 import { AppShell } from './shell/app-shell';
 
 export const router = createBrowserRouter([
@@ -75,7 +76,7 @@ export const router = createBrowserRouter([
             // Erro inesperado numa tela: aparece no lugar dela, com o menu (rodada 7).
             errorElement: <ErroInesperado />,
             children: [
-              { index: true, element: <Navigate to="/notas" replace /> },
+              { index: true, element: <TelaInicial /> },
               {
                 path: '/painel-admin',
                 element: <LayoutAdmin />,

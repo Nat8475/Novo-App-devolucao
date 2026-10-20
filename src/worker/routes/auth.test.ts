@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { criarAmbienteTeste } from '../testes/ambiente';
+import { PREFERENCIAS_PADRAO } from '@/shared/preferencias';
 
 type Ambiente = Awaited<ReturnType<typeof criarAmbienteTeste>>;
 
@@ -205,17 +206,7 @@ describe('preferências', () => {
       json: { posicaoMenu: 'topo' },
     });
     expect(await resposta.json()).toEqual({
-      preferencias: {
-        posicaoMenu: 'topo',
-        visaoNotas: 'tabela',
-        leituraSom: true,
-        leituraVibracao: true,
-        leituraContinua: true,
-        notificacoes: {},
-        resumoHorario: '07:00',
-        dashboard: { blocos: null, periodo: null },
-        tour: { concluidoEm: null, dicasFechadas: [] },
-      },
+      preferencias: { ...PREFERENCIAS_PADRAO, posicaoMenu: 'topo' },
     });
 
     const sessao = await amb.requisitar('/api/auth/sessao');

@@ -44,6 +44,11 @@ export default tseslint.config(
     languageOptions: { globals: globals.serviceworker },
   },
   {
+    // Aparência aplicada antes da página aparecer (script comum, fora do bundle).
+    files: ['public/aparencia.js'],
+    languageOptions: { globals: globals.browser, sourceType: 'script' },
+  },
+  {
     files: ['*.{js,ts}', 'test/**/*.ts', 'scripts/**/*.mjs'],
     languageOptions: { globals: globals.node },
   },
