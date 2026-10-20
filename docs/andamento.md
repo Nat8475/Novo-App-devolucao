@@ -33,6 +33,12 @@ Da lista de 19/10, tudo entrou (ver "Pronto", 20/10), menos:
 
 ## Pronto
 
+- **20/10/2026 · Nuvem** — **E-mail "Acesso liberado"** (rodada 6, `email-acesso-liberado.html`; branch `claude/eager-fermi-6077ac`). Sem migração.
+  - Ao cadastrar um usuário (`POST /api/usuarios`), sai o e-mail avisando que ele já pode entrar com a conta Google: quem liberou, conta, cargo, endereço do sistema e botão "Entrar com Google". Modelo puro em `src/shared/emails/modelo-acesso.ts`; envio em `src/worker/services/email-acesso.ts`, pelo mesmo caminho dos alertas (`enviarEmailDoSistema`), com o tipo novo `acesso` na tabela `emails` (aparece no Histórico de e-mails).
+  - Quem cadastrou fica como autor: se o e-mail não sair, recebe o aviso de "e-mail com falha" e o painel "Novo usuário" fica aberto dizendo que o cadastro foi feito mas o e-mail não saiu. O e-mail nunca impede o cadastro.
+  - Ambiente de testes e computador local: mesma regra dos outros e-mails (só para os endereços do cartão do Gmail; sem eles, simulado).
+  - Não reenvia ao **reativar** um usuário (o protótipo só fala do cadastro).
+  - **CI da `Main` corrigido** (estava vermelho desde o PR #7, e por isso o ambiente de testes não era publicado): `produtos.test.ts` esperava os GTINs numa ordem que depende de os dois caírem no mesmo milissegundo (agora confere sem a ordem), e o `npm run db:generate` falhava com `Cannot find module '@/shared/exportacao'` (no `schema.ts`, import de valor tem de ser relativo, `../../shared/…`; o drizzle-kit não entende o `@/`; só `import type` pode usar `@/`).
 - **20/10/2026 · PC** — **Preferências, Fase 3 e ajuda** (8 subagentes em paralelo, juntados na branch `local/integracao-fase-3`). Sem migração nova (a `0015_fase-3` entrou no PR #6). `npm run check` (658 testes) e os 86 testes de tela passando com tudo junto.
   - **Preferências (§16):** aparência (tema, alto contraste, cor de destaque, densidade, fonte, animações), modo do menu, tela inicial, detalhe da nota (painel, janela, página), prévia ao passar o mouse na tabela de notas, avisos na tela (`avisarNaTela`), atalhos do §16.3 com lista (`?`) e troca da combinação; Meu perfil com abas Perfil, Preferências, Notificações e Atalhos (`?aba=`); Admin › Identidade e padrões: padrão e trava de cada opção. Padrões em `PREFERENCIAS_PADRAO`; opção travada responde 403.
   - **Notificações e alertas (§11):** sininho e `/avisos`; avisos de menção, NFD nova, entrega confirmada (na hora) e de e-mail com falha, prazo vencendo e transferência vencida (cron); e-mail na hora ou no resumo diário. Alertas por tipo (nota parada por fornecedor, transferência vencida, cadastro incompleto, falhas do sistema) com `alertas_envios`. Admin › Prazos e alertas. Tudo vem ligado mas sem destinatários: nada sai até o Admin configurar.
@@ -243,7 +249,7 @@ Da lista de 19/10, tudo entrou (ver "Pronto", 20/10), menos:
   - Proteções: não desativa nem rebaixa o **último administrador ativo**; o cargo Administrador não pode ser alterado nem excluído; cargo com usuários não pode ser excluído; nome de cargo e e-mail não se repetem. Desativar encerra as sessões e apaga foto e assinatura. Tudo na auditoria.
   - Telas: Painel Admin com navegação por seções (só aparecem as permitidas), Usuários (busca, filtros por cargo e situação, "Convite pendente" até o 1º acesso, painel lateral de cadastro e edição) e Cargos e permissões (lista de cargos, editor por grupos, "Somente leitura", excluir com confirmação). Tela "Sem permissão" (rodada 7).
   - Permissões: grupos e nomes do protótipo; entram **"Exportar dados"** e **"Catálogo de produtos"** (separado da conferência) → 18 permissões.
-  - Pendente: o e-mail de "acesso liberado" ao cadastrar sai quando a conta do Gmail estiver configurada.
+  - O e-mail de "acesso liberado" ao cadastrar entrou em 20/10/2026.
 - **09/10/2026 · Nuvem** — **Usuário junto do menu e menu no topo** (branch `claude/tender-brown-2q9p8v`, no PR #2):
   - O usuário logado fica sempre onde está o menu: na **lateral**, no fim do menu (foto, nome e cargo); no **topo**, só a foto. Clicando, abre **Configurações** e **Sair**.
   - Menu no topo (rodada 2): marca, 5 itens à mostra e "Mais" com o resto, busca, notificações e foto.

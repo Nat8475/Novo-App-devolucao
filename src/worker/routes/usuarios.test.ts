@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { criarDb } from '../db/cliente';
+import { enviarEmailAcesso } from '../services/email-acesso';
 import { criarAmbienteTeste } from '../testes/ambiente';
 
 let amb: Awaited<ReturnType<typeof criarAmbienteTeste>>;
@@ -56,6 +58,46 @@ describe('usuários', () => {
         expect.objectContaining({ email: 'admin@exemplo.com.br', situacao: 'ativo' }),
       ]),
     );
+  });
+
+  it('cadastrar envia o e-mail de acesso liberado (simulado no computador local)', async () => {
+    const operacao = await criarCargo('Operação', ['consultar']);
+    const { status, corpo } = await criarUsuario('lucas@exemplo.com', operacao);
+    expect(status).toBe(201);
+    expect(corpo).toMatchObject({ emailEnviado: true });
+
+    // No computador local vale a regra do ambiente de testes: sem endereços no cartão do
+    // Gmail, só simula e guarda para quem iria.
+    const email = await amb.db
+      .prepare('SELECT tipo, assunto, destinatarios_reais, modo, situacao, criado_por FROM emails')
+      .first<Record<string, unknown>>();
+    expect(email).toMatchObject({
+      tipo: 'acesso',
+      assunto: '[TESTE] Seu acesso ao RMS Transben foi liberado',
+      destinatarios_reais: '["lucas@exemplo.com"]',
+      modo: 'simulado',
+      situacao: 'enviado',
+      criado_por: 1,
+    });
+  });
+
+  it('sem conta do Gmail na produção, o e-mail fica como não enviado', async () => {
+    const r = await enviarEmailAcesso(criarDb(amb.env.DB), amb.env, {
+      email: 'lucas@exemplo.com',
+      cargo: 'Operação',
+      autor: { id: 1, email: 'admin@exemplo.com.br', nome: 'Ana' },
+      url: 'https://rms.exemplo.com.br/api/usuarios',
+    });
+    expect(r).toMatchObject({ situacao: 'falhou' });
+    const email = await amb.db
+      .prepare('SELECT tipo, assunto, para, situacao FROM emails')
+      .first<Record<string, unknown>>();
+    expect(email).toMatchObject({
+      tipo: 'acesso',
+      assunto: 'Seu acesso ao RMS Transben foi liberado',
+      para: '["lucas@exemplo.com"]',
+      situacao: 'falhou',
+    });
   });
 
   it('o usuário cadastrado entra e recebe as permissões do cargo', async () => {

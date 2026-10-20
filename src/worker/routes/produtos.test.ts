@@ -42,11 +42,13 @@ describe('catálogo de produtos', () => {
       {
         codigo: '445614-1',
         pecasPorEmbalagem: 4,
-        gtins: ['07896459704575', '17896459704596'],
+        // Os dois entram no mesmo lote: a ordem depende de caírem no mesmo milissegundo.
+        gtins: expect.arrayContaining(['07896459704575', '17896459704596']),
         ultimoVinculo: { por: 'Admin' },
         nfds: 0,
       },
     ]);
+    expect(lista.corpo.produtos[0].gtins).toHaveLength(2);
 
     const alterado = await req(`/api/produtos/${criado.corpo.id}`, 'PATCH', {
       descricao: 'Escorredor louças 50cm',

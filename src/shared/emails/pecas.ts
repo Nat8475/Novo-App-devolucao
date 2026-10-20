@@ -57,7 +57,8 @@ export function avisoAmbienteTestes(ambiente: AmbienteTestesEmail | null): strin
 export function destaque(d: {
   rotulo: string;
   corRotulo?: string;
-  titulo: string;
+  /** Vazio = sem título (o e-mail de acesso abre direto com a linha grande). */
+  titulo?: string;
   /** Linha grande (valor ou data), em Barlow Condensed. */
   grande?: string;
   resumo?: string;
@@ -65,7 +66,10 @@ export function destaque(d: {
   abaixo?: string;
 }): string {
   const grande = d.grande
-    ? `<div style="font-family:'Barlow Condensed','Arial Narrow',Arial,sans-serif;font-size:32px;line-height:38px;font-weight:bold;color:#FFFFFF;padding-top:2px">${escaparHtml(d.grande)}</div>`
+    ? `<div style="font-family:'Barlow Condensed','Arial Narrow',Arial,sans-serif;font-size:32px;line-height:38px;font-weight:bold;color:#FFFFFF;padding-top:${d.titulo ? 2 : 8}px">${escaparHtml(d.grande)}</div>`
+    : '';
+  const titulo = d.titulo
+    ? `<div style="font-size:16px;line-height:22px;font-weight:bold;color:#FFFFFF;padding-top:10px">${escaparHtml(d.titulo)}</div>`
     : '';
   const resumo = d.resumo
     ? `<div style="font-size:13px;line-height:20px;color:#C9D0F2">${escaparHtml(d.resumo)}</div>`
@@ -74,7 +78,7 @@ export function destaque(d: {
     ? `<div style="font-size:12px;line-height:18px;color:#4B5563;padding-top:8px">${d.abaixo}</div>`
     : '';
   return linha(
-    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#17215A;border-radius:14px;border-collapse:separate;overflow:hidden"><tr><td style="padding:16px 20px 16px"><span style="display:inline-block;background:${d.corRotulo ?? '#DB1920'};color:#FFFFFF;border-radius:999px;padding:3px 10px;font-size:11px;line-height:16px;font-weight:bold;letter-spacing:.8px;text-transform:uppercase">${escaparHtml(d.rotulo)}</span><div style="font-size:16px;line-height:22px;font-weight:bold;color:#FFFFFF;padding-top:10px">${escaparHtml(d.titulo)}</div>${grande}${resumo}</td></tr><tr><td style="height:4px;line-height:4px;font-size:0;background:#DB1920">&nbsp;</td></tr></table>${abaixo}`,
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#17215A;border-radius:14px;border-collapse:separate;overflow:hidden"><tr><td style="padding:16px 20px 16px"><span style="display:inline-block;background:${d.corRotulo ?? '#DB1920'};color:#FFFFFF;border-radius:999px;padding:3px 10px;font-size:11px;line-height:16px;font-weight:bold;letter-spacing:.8px;text-transform:uppercase">${escaparHtml(d.rotulo)}</span>${titulo}${grande}${resumo}</td></tr><tr><td style="height:4px;line-height:4px;font-size:0;background:#DB1920">&nbsp;</td></tr></table>${abaixo}`,
   );
 }
 
