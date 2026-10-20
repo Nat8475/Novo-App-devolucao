@@ -1,8 +1,9 @@
-import { Megaphone } from 'lucide-react';
+import { Megaphone, Trophy } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router';
 import { formatarHora, formatarMoeda } from '@/shared/formatacao';
-import { ROTULOS_PAINEL_TV, variacao, type PainelTv } from '@/shared/modo-tv';
+import { INDICADORES_META, SIMBOLOS_COMPARACAO } from '@/shared/metas';
+import { barraMeta, ROTULOS_PAINEL_TV, variacao, type PainelTv } from '@/shared/modo-tv';
 import { cn } from '@/client/lib/utils';
 import { linkInexistente, useDadosTv, type DadosTv } from './usar-tv';
 
@@ -173,6 +174,8 @@ function Painel({ painel, dados, agora }: { painel: PainelTv; dados: DadosTv; ag
           />
         )
       );
+    case 'metas':
+      return p.metas && <PainelMetas metas={p.metas} />;
     case 'filiais':
       return (
         p.filiais && (
@@ -337,8 +340,8 @@ function PainelMes({ m, agora }: { m: Mes; agora: Date }) {
     { month: 'long' },
   );
   return (
-    <div className="grid h-full grid-cols-[2fr_1fr] grid-rows-2 gap-5">
-      <Cartao className="row-span-2">
+    <div className="grid h-full grid-cols-4 grid-rows-2 gap-5">
+      <Cartao className="col-span-2 row-span-2">
         <span className="text-[1.3rem] font-semibold text-ink2">Entradas × saídas · 12 meses</span>
         <div className="flex min-h-0 flex-1 items-end gap-3 pt-4">
           {m.meses.map((x) => (
@@ -398,6 +401,101 @@ function PainelMes({ m, agora }: { m: Mes; agora: Date }) {
         }
         detalhe="da entrada à saída, notas que saíram no mês"
       />
+      <Cartao className="col-span-2">
+        <span className="text-[1.3rem] font-semibold text-ink2">Conquista do mês</span>
+        {m.conquistas.length === 0 ? (
+          <p className="mt-2 text-[1.4rem] text-ink2">Nenhuma conquista no mês ainda.</p>
+        ) : (
+          <>
+            <div className="mt-1 flex items-center gap-5">
+              <span className="grid size-16 shrink-0 place-items-center rounded-full bg-navy text-sideactink">
+                <Trophy className="size-8" aria-hidden />
+              </span>
+              <div>
+                <b className="block font-display text-[2rem] text-title">
+                  {m.conquistas[0].titulo}
+                </b>
+                <span className="text-[1.2rem] text-ink2">{m.conquistas[0].detalhe}</span>
+              </div>
+            </div>
+            {m.conquistas.length > 1 && (
+              <span className="mt-auto text-[1.1rem] text-ink2">
+                Também no mês:{' '}
+                {m.conquistas
+                  .slice(1)
+                  .map((c) => c.titulo)
+                  .join(' · ')}
+              </span>
+            )}
+          </>
+        )}
+      </Cartao>
+    </div>
+  );
+}
+
+type Metas = NonNullable<DadosTv['paineis']['metas']>;
+
+/** Metas do mês (rodada 7, `6-modo-tv.html`): valor atual, barra e a marca da meta. */
+function PainelMetas({ metas }: { metas: Metas }) {
+  if (metas.length === 0) {
+    return (
+      <Cartao className="h-full">
+        <p className="text-[1.4rem] text-ink2">Nenhuma meta ligada no Painel Admin.</p>
+      </Cartao>
+    );
+  }
+  return (
+    <div className="grid h-full auto-rows-fr grid-cols-2 gap-5">
+      {metas.map((m) => {
+        const { unidade } = INDICADORES_META[m.indicador];
+        const pct = unidade === '%';
+        const barra = barraMeta(pct, m.valor, m.atual);
+        const fmt = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+        const cor = m.cumprida == null ? 'text-title' : m.cumprida ? 'text-ok' : 'text-err';
+        const fundo = m.cumprida == null ? 'bg-line' : m.cumprida ? 'bg-ok' : 'bg-err';
+        return (
+          <Cartao key={m.indicador} className="justify-between">
+            <div className="flex items-center gap-3">
+              <span className="flex-1 text-[1.3rem] font-semibold text-ink2">{m.rotulo}</span>
+              {m.cumprida != null && (
+                <span
+                  className={cn(
+                    'rounded-m px-3.5 py-1 font-display text-[1.4rem] font-bold uppercase',
+                    m.cumprida ? 'bg-ok-bg text-ok' : 'bg-err-bg text-err',
+                  )}
+                >
+                  {m.cumprida ? 'Na meta' : 'Fora'}
+                </span>
+              )}
+            </div>
+            <span className="flex items-baseline gap-3">
+              <b className={cn('font-display text-[4.4rem] leading-none', cor)}>
+                {m.atual == null ? '—' : fmt(m.atual)}
+              </b>
+              <span className="text-[1.3rem] text-ink2">{unidade}</span>
+            </span>
+            <span
+              className="relative h-4.5 rounded-full bg-surface2"
+              role="img"
+              aria-label={`${m.atual == null ? 'sem valor' : fmt(m.atual)} de ${fmt(m.valor)} ${unidade}`}
+            >
+              <span
+                className={cn('absolute inset-y-0 left-0 rounded-full', fundo)}
+                style={{ width: `${barra.preenchido * 100}%` }}
+              />
+              <i
+                className="absolute -inset-y-1.5 w-0.75 rounded-s bg-ink"
+                style={{ left: `${barra.marca * 100}%` }}
+              />
+            </span>
+            <span className="text-[1.05rem] text-ink2">
+              meta {SIMBOLOS_COMPARACAO[m.comparacao]} {fmt(m.valor)}
+              {pct ? '%' : ` ${unidade}`}
+            </span>
+          </Cartao>
+        );
+      })}
     </div>
   );
 }

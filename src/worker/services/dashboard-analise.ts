@@ -2,9 +2,12 @@ import { and, desc, eq, gte, lt, ne, sql } from 'drizzle-orm';
 import { TIPOS_NOTA } from '@/shared/alertas';
 import {
   emDias,
+  inicioDaSemana,
   intervaloDoMes,
   mesesAte,
   porcentagem,
+  SEMANAS_SEQUENCIA,
+  semanasSeguidas,
   type IdBloco,
   type Intervalo,
 } from '@/shared/dashboard';
@@ -128,6 +131,31 @@ async function conferenciasDoPeriodo({ db, f }: Contexto, inicio: number, fim: n
   };
 }
 
+/** Semanas (início em ms) com transferências e se todas foram conferidas, das últimas 52. */
+async function conferidasPorSemana({ db, f, agora }: Contexto): Promise<Map<number, boolean>> {
+  const desde = inicioDaSemana(agora) - (SEMANAS_SEQUENCIA - 1) * 7 * DIA;
+  const semana = sql<string>`date(${transferencias.criadoEm} / 1000 - ${FUSO_S}, 'unixepoch', '-6 days', 'weekday 1')`;
+  const linhas = await db
+    .select({
+      semana,
+      pendentes: sql<number>`coalesce(sum(not exists(select 1 from conferencias c where c.transferencia_id = ${transferencias.id} and c.concluida_em is not null)), 0)`,
+    })
+    .from(transferencias)
+    .innerJoin(fornecedores, eq(fornecedores.id, transferencias.fornecedorId))
+    .where(
+      and(
+        filtroTransferencias(f),
+        ne(transferencias.status, 'cancelada'),
+        gte(transferencias.criadoEm, new Date(desde)),
+      ),
+    )
+    .groupBy(semana)
+    .all();
+  return new Map(
+    linhas.map((l) => [Date.parse(`${l.semana}T00:00:00Z`) + FUSO_S * 1000, !numero(l.pendentes)]),
+  );
+}
+
 /** % de notas lançadas no mesmo dia da emissão (Brasília). */
 async function mesmoDia({ db, f }: Contexto, inicio: number, fim: number) {
   const dia = (coluna: typeof notas.criadoEm | typeof notas.emissao) =>
@@ -186,7 +214,7 @@ async function conquistas(ctx: ContextoPeriodo) {
   const config = await lerConfiguracao(ctx.db, 'metas');
   const ligadas = IDS_CONQUISTAS.filter((id) => config.conquistas[id].ligada);
   const mesKey = sql`strftime('%Y-%m', ${auditoria.ocorridoEm} / 1000 - ${FUSO_S}, 'unixepoch')`;
-  const [numerosMes, conf, pct, paradas, nReabertas, recordeAnterior] = await Promise.all([
+  const [numerosMes, conf, pct, paradas, nReabertas, recordeAnterior, semanas] = await Promise.all([
     numerosDoPeriodo(ctx, mes.inicio, mes.fim),
     conferenciasDoPeriodo(ctx, mes.inicio, mes.fim),
     mesmoDia(ctx, mes.inicio, mes.fim),
@@ -212,6 +240,7 @@ async function conquistas(ctx: ContextoPeriodo) {
           .as('meses'),
       )
       .get(),
+    ligadas.includes('conferidas-100') ? conferidasPorSemana(ctx) : new Map<number, boolean>(),
   ]);
   const fmt = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
   const lista = ligadas.map((id) => {
@@ -223,10 +252,16 @@ async function conquistas(ctx: ContextoPeriodo) {
         numerosMes.devolvidas > recorde
           ? [true, `${numerosMes.devolvidas} no mês`]
           : [false, `faltam ${recorde + 1 - numerosMes.devolvidas}`],
-      'conferidas-100': (): [boolean, string] => [
-        conf.total > 0 && conf.conferidas === conf.total,
-        `${conf.conferidas} de ${conf.total}`,
-      ],
+      'conferidas-100': (): [boolean, string] => {
+        const cumprida = conf.total > 0 && conf.conferidas === conf.total;
+        const seguidas = semanasSeguidas(semanas, ctx.agora);
+        return [
+          cumprida,
+          cumprida && seguidas > 1
+            ? `${seguidas} semanas seguidas`
+            : `${conf.conferidas} de ${conf.total}`,
+        ];
+      },
       'mesmo-dia': (): [boolean, string] => [
         pct != null && pct >= valor,
         pct == null ? 'nenhuma NFD no mês' : `${pct}% das NFDs`,

@@ -118,7 +118,13 @@ function PainelFornecedor() {
           <NumeroGrande valor={data.prazoCumprido ?? '—'} sufixo="%" />
           <Progresso
             fracao={(data.prazoCumprido ?? 0) / 100}
-            tom={data.prazoCumprido == null ? 'neutro' : data.prazoCumprido >= 80 ? 'ok' : 'err'}
+            tom={
+              data.prazoCumprido == null
+                ? 'neutro'
+                : data.prazoCumprido >= data.prazoCumpridoMinimo
+                  ? 'ok'
+                  : 'err'
+            }
             rotulo="Prazo cumprido"
           />
         </Bloco>

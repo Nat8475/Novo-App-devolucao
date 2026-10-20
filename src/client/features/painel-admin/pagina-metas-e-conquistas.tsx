@@ -209,6 +209,28 @@ export function PaginaMetasEConquistas() {
               <span className="text-[0.8rem] text-ink3">dias</span>
             </div>
           </div>
+          <div className="mt-3 flex items-center justify-between gap-3 border-t border-line2 pt-3 text-[0.875rem]">
+            <label htmlFor="prazo-cumprido">
+              <b>Prazo cumprido</b>
+              <small className="block text-[0.78rem] text-ink3">
+                Ficha do fornecedor: fica verde a partir desta porcentagem
+              </small>
+            </label>
+            <div className={`${classeCaixa} w-28`}>
+              <input
+                id="prazo-cumprido"
+                type="number"
+                min={0}
+                max={100}
+                value={valores.prazoCumpridoMinimo}
+                onChange={(e) =>
+                  setRascunho({ ...valores, prazoCumpridoMinimo: Number(e.target.value) })
+                }
+                className="w-full min-w-0 border-0 bg-transparent text-ink tabular-nums outline-none"
+              />
+              <span className="text-[0.8rem] text-ink3">%</span>
+            </div>
+          </div>
         </section>
 
         <section

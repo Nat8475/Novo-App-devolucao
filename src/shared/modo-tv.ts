@@ -5,7 +5,14 @@ import { z } from 'zod';
  * configuração `modoTv`, e as regras puras dos painéis.
  */
 
-export const PAINEIS_TV = ['situacao', 'mes', 'fornecedores', 'filiais', 'motivos'] as const;
+export const PAINEIS_TV = [
+  'situacao',
+  'mes',
+  'fornecedores',
+  'metas',
+  'filiais',
+  'motivos',
+] as const;
 
 export type PainelTv = (typeof PAINEIS_TV)[number];
 
@@ -14,8 +21,9 @@ export const ROTULOS_PAINEL_TV: Record<PainelTv, { nome: string; descricao: stri
     nome: 'Situação agora',
     descricao: 'pendentes, transferências, paradas, saídas de hoje',
   },
-  mes: { nome: 'Mês atual', descricao: 'entradas × saídas, devolvidas, tempo médio' },
+  mes: { nome: 'Mês atual', descricao: 'tendência, devolvidas, tempo médio, conquista' },
   fornecedores: { nome: 'Por fornecedor', descricao: 'ranking do mês' },
+  metas: { nome: 'Metas do mês', descricao: 'barras de cada meta' },
   filiais: { nome: 'Por filial', descricao: 'transferências e entregas' },
   motivos: { nome: 'Motivos', descricao: 'principais motivos' },
 };
@@ -34,7 +42,7 @@ export const modoTvSchema = z.object({
     .array(z.enum(PAINEIS_TV))
     .min(1, 'Escolha pelo menos um painel.')
     .refine((p) => new Set(p).size === p.length, 'Painel repetido.')
-    .default(['situacao', 'mes', 'fornecedores']),
+    .default(['situacao', 'mes', 'fornecedores', 'metas']),
   trocarSegundos: z
     .number()
     .int()
@@ -88,4 +96,14 @@ export const FAIXAS_ARMAZENAGEM = [
 /** Variação percentual (null quando não há base de comparação). */
 export function variacao(atual: number, anterior: number): number | null {
   return anterior ? ((atual - anterior) / anterior) * 100 : null;
+}
+
+/**
+ * Barra do painel Metas (rodada 7, `6-modo-tv.html`): quanto fica preenchido e onde fica a marca da
+ * meta, de 0 a 1. Porcentagem vai de 0 a 100; nas outras, a escala é o maior entre o valor e a meta.
+ */
+export function barraMeta(porcentagem: boolean, meta: number, atual: number | null) {
+  const escala = porcentagem ? 100 : Math.max(meta, atual ?? 0);
+  if (!escala) return { preenchido: 0, marca: 0 };
+  return { preenchido: Math.min(1, (atual ?? 0) / escala), marca: Math.min(1, meta / escala) };
 }

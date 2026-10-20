@@ -128,6 +128,12 @@ export const metasSchema = z.object({
     .min(1, 'Use de 1 a 30 dias.')
     .max(30, 'Use de 1 a 30 dias.')
     .default(3),
+  /** Ficha do fornecedor: "Prazo cumprido" fica verde a partir desta porcentagem (padrão 80). */
+  prazoCumpridoMinimo: z
+    .number({ error: 'Informe a porcentagem.' })
+    .min(0, 'Use de 0 a 100%.')
+    .max(100, 'Use de 0 a 100%.')
+    .default(80),
 });
 
 export type ConfigMetas = z.output<typeof metasSchema>;
