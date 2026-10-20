@@ -15,6 +15,7 @@ import { CampoEmails } from '@/client/components/ui/campo-emails';
 import { Confirmacao } from '@/client/components/ui/confirmacao';
 import { cn } from '@/client/lib/utils';
 import { CartaoArmazenamento } from './cartao-armazenamento';
+import { CartaoRelatoriosPdf } from './cartao-relatorios-pdf';
 import {
   useConfiguracao,
   useDesconectarGmail,
@@ -83,6 +84,7 @@ export function PaginaIntegracoes() {
           <CartaoMeuDanfe estado={data.meuDanfe} />
           <CartaoGmail estado={data.gmail} />
           <CartaoArmazenamento />
+          <CartaoRelatoriosPdf />
         </div>
       )}
 

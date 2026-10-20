@@ -1,0 +1,17 @@
+/* PDF da exportação (rodada 4, tela 6): só a tabela vai para a impressão do navegador. */
+.impressao-exportacao {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 10mm;
+  }
+  body.imprimindo-exportacao > *:not(.impressao-exportacao) {
+    display: none !important;
+  }
+  body.imprimindo-exportacao > .impressao-exportacao {
+    display: block;
+  }
+}
