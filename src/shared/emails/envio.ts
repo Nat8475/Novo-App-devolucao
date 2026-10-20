@@ -13,6 +13,8 @@ export const TIPOS_EMAIL = [
   'venda',
   'reabertura',
   'relatorio',
+  'alerta',
+  'notificacao',
 ] as const;
 
 export const ROTULOS_TIPO_EMAIL: Record<(typeof TIPOS_EMAIL)[number], string> = {
@@ -24,6 +26,8 @@ export const ROTULOS_TIPO_EMAIL: Record<(typeof TIPOS_EMAIL)[number], string> = 
   venda: 'Venda',
   reabertura: 'Reabertura',
   relatorio: 'Relatório',
+  alerta: 'Alerta',
+  notificacao: 'Notificação',
 };
 
 export type TipoEmail = (typeof TIPOS_EMAIL)[number];

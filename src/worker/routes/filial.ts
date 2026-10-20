@@ -23,6 +23,7 @@ import {
   type EmailEntregaDaFilial,
 } from '../services/emails-transferencia';
 import { enderecoLocal } from '../services/gmail';
+import { notificarEntregaConfirmada } from '../services/notificacoes';
 import {
   abrirLinkFilial,
   conferirLinkParaConfirmar,
@@ -169,6 +170,7 @@ export const rotasFilial = new Hono<AppEnv>()
           await apagarEnviados();
           return c.json({ erro: resultado.erro }, resultado.status);
         }
+        await notificarEntregaConfirmada(c.env, link.transferenciaId, resultado.situacao);
         // Entrega registrada direto: o e-mail da entrega responde na conversa da transferência,
         // com os comprovantes que esta página monta e manda em seguida.
         let email: EmailEntregaDaFilial | null = null;

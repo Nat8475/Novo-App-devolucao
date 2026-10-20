@@ -54,6 +54,8 @@ describe('configuração de retenção', () => {
       acessos: { quantidade: 12, unidade: 'meses' },
       lixeira: { quantidade: 30, unidade: 'dias' },
       webhooksEntregas: { quantidade: 90, unidade: 'dias' },
+      notificacoes: { quantidade: 90, unidade: 'dias' },
+      alertasEnvios: { quantidade: 12, unidade: 'meses' },
       arquivosNaoLancadosDias: 2,
       xmlsNaoLancadosDias: 2,
     });

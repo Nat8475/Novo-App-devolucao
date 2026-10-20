@@ -11,6 +11,7 @@ import { lancarNotas, motivosDeRejeicao, notasLancadasHoje } from '../services/l
 import { enderecoLocal, prepararGmail } from '../services/gmail';
 import { lancarManual } from '../services/lancamento-manual';
 import { prepararMeuDanfe } from '../services/meu-danfe';
+import { notificarNfdNova } from '../services/notificacoes';
 import type { AppEnv } from '../tipos';
 import { validarJson } from '../validacao';
 
@@ -109,6 +110,11 @@ export const rotasLancamentos = new Hono<AppEnv>()
         return c.json(corpo, status);
       }
       const { ok: _ok, ...corpo } = resultado;
+      await notificarNfdNova(c.env, {
+        lancamentoId: corpo.lancamentoId,
+        quantidade: corpo.notas.length,
+        autor: c.get('usuario')!,
+      });
       return c.json(corpo, 201);
     },
   )
@@ -120,5 +126,10 @@ export const rotasLancamentos = new Hono<AppEnv>()
       return c.json(corpo, status);
     }
     const { ok: _ok, ...corpo } = resultado;
+    await notificarNfdNova(c.env, {
+      lancamentoId: corpo.lancamentoId,
+      quantidade: corpo.notas.length,
+      autor: c.get('usuario')!,
+    });
     return c.json(corpo, 201);
   });

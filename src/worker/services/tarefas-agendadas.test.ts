@@ -465,11 +465,17 @@ describe('tarefas agendadas', () => {
       'fila de e-mails',
       'fila de webhooks',
       'relatórios agendados',
+      'alertas por tipo',
+      'notificações',
     ]);
     expect(nomes(Date.UTC(2026, 9, 13, 6, 5))).toEqual([
       'fila de e-mails',
       'fila de webhooks',
       'relatórios agendados',
+      'alertas por tipo',
+      'notificações',
+      'retenção das notificações',
+      'retenção dos envios de alertas',
       'retenção dos webhooks',
       'lembrete à filial',
       'retenção das fotos',

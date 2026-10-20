@@ -9,6 +9,7 @@ import { enviarLembreteFilial } from './emails-transferencia';
 import { lembrarFiliais } from './tarefas-lembrete-filial';
 import { apagarPdfsVencidos, enviarRelatoriosAgendados } from './relatorios';
 import { apagarArquivosNaoLancados } from './tarefas-arquivos-nao-lancados';
+import { limpezasDeAlertas, tarefasDeAlertas } from './tarefas-alertas';
 import { apagarLixeiraVencida } from './tarefas-lixeira';
 import { apagarAcessosVencidos } from './tarefas-retencao-acessos';
 import { apagarComprovantesVencidos } from './tarefas-retencao-comprovantes';
@@ -61,6 +62,7 @@ export function tarefasDoMomento(env: Bindings, momento: number): Tarefa[] {
           : null;
       },
     },
+    ...tarefasDeAlertas(db, env, momento),
   ];
   if (naHoraDaLimpeza(momento)) {
     tarefas.push({
@@ -75,6 +77,7 @@ export function tarefasDoMomento(env: Bindings, momento: number): Tarefa[] {
   // Lembrete à filial: uma vez por dia, junto das limpezas (a regra conta em dias).
   return [
     ...tarefas,
+    ...limpezasDeAlertas(db, momento),
     {
       nome: 'lembrete à filial',
       executar: async () => {

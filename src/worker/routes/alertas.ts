@@ -1,5 +1,57 @@
 import { Hono } from 'hono';
+import { asc, eq } from 'drizzle-orm';
+import { criarDb } from '../db/cliente';
+import { cargos, emailsFixos, fornecedores, usuarios } from '../db/schema';
+import { exigirPermissao } from '../middleware/sessao';
+import { ultimosEnvios } from '../services/alertas';
 import type { AppEnv } from '../tipos';
 
-/** Alertas por tipo e regras de nota parada por fornecedor (requisitos §11.1 e §11.2). Provisória: as rotas entram aqui. */
-export const rotasAlertas = new Hono<AppEnv>();
+/**
+ * Alertas por tipo (requisitos §11.1 e §11.2): o que a tela Painel Admin › Prazos e alertas
+ * precisa além das configurações `alertas` e `alertaNotaParada` (gravadas por
+ * `/api/configuracoes`): último envio de cada tipo, regras por fornecedor e as opções de
+ * destinatários.
+ */
+export const rotasAlertas = new Hono<AppEnv>()
+  .use(exigirPermissao('painelAdmin'))
+  .get('/', async (c) => {
+    const db = criarDb(c.env.DB);
+    const [envios, listaFornecedores, pessoas, listaCargos, fixos] = await Promise.all([
+      ultimosEnvios(db),
+      db
+        .select({
+          id: fornecedores.id,
+          razaoSocial: fornecedores.razaoSocial,
+          alerta: fornecedores.alerta,
+        })
+        .from(fornecedores)
+        .where(eq(fornecedores.ativo, true))
+        .orderBy(asc(fornecedores.razaoSocial))
+        .all(),
+      db
+        .select({ id: usuarios.id, nome: usuarios.nome, email: usuarios.email })
+        .from(usuarios)
+        .where(eq(usuarios.ativo, true))
+        .orderBy(asc(usuarios.nome))
+        .all(),
+      db.select({ id: cargos.id, nome: cargos.nome }).from(cargos).orderBy(asc(cargos.nome)).all(),
+      db
+        .select({ email: emailsFixos.email })
+        .from(emailsFixos)
+        .where(eq(emailsFixos.ativo, true))
+        .orderBy(asc(emailsFixos.email))
+        .all(),
+    ]);
+    return c.json({
+      envios,
+      // Só os fornecedores com regra diferente do padrão (rodada 5, "Regras por fornecedor").
+      regras: listaFornecedores.filter(
+        (f) =>
+          f.alerta.desligado ||
+          f.alerta.prazoDias != null ||
+          f.alerta.prazoPorTipo != null ||
+          f.alerta.frequencia != null,
+      ),
+      opcoes: { usuarios: pessoas, cargos: listaCargos, fixos: fixos.map((f) => f.email) },
+    });
+  });
