@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  barraMeta,
   inicioDoDia,
   inicioDoMes,
   INTERVALO_ABERTURA_TV,
@@ -36,5 +37,14 @@ describe('modo TV', () => {
   it('calcula a variação', () => {
     expect(variacao(110, 100)).toBeCloseTo(10);
     expect(variacao(5, 0)).toBeNull();
+  });
+
+  it('monta a barra da meta como no protótipo', () => {
+    expect(barraMeta(false, 20, 18.4).preenchido).toBeCloseTo(0.92);
+    expect(barraMeta(false, 20, 18.4).marca).toBe(1);
+    expect(barraMeta(true, 80, 92)).toEqual({ preenchido: 0.92, marca: 0.8 });
+    expect(barraMeta(false, 100, 128)).toEqual({ preenchido: 1, marca: 100 / 128 });
+    expect(barraMeta(false, 10, null)).toEqual({ preenchido: 0, marca: 1 });
+    expect(barraMeta(false, 0, 0)).toEqual({ preenchido: 0, marca: 0 });
   });
 });

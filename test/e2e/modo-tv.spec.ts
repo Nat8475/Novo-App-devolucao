@@ -40,3 +40,32 @@ test('o Admin gera o link, a TV abre sem login e mostra "Link desativado" depois
   await expect(tv.getByRole('heading', { name: 'Link desativado' })).toBeVisible();
   await contexto.close();
 });
+
+test('a TV mostra as metas do mês e a conquista no painel do mês', async ({ page, browser }) => {
+  await entrar(page);
+  await page.goto('/painel-admin/modo-tv');
+  // O painel Metas aparece na lista do Admin como os demais.
+  await expect(page.getByText('Metas do mês')).toBeVisible();
+  const origem = new URL(page.url()).origin;
+  const configurar = (json: object) =>
+    page.request.put(`${origem}/api/configuracoes/modoTv`, {
+      data: json,
+      headers: { origin: origem },
+    });
+  expect((await configurar({ paineis: ['metas', 'mes'], trocarSegundos: 5 })).ok()).toBe(true);
+  const link = await page.request.post(`${origem}/api/links-tv`, { headers: { origin: origem } });
+  const { url } = (await link.json()) as { url: string };
+
+  const contexto = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
+  const tv = await contexto.newPage();
+  try {
+    await tv.goto(new URL(url).pathname);
+    await expect(tv.getByRole('heading', { name: 'Metas do mês' })).toBeVisible();
+    await expect(tv.getByText(/^meta ≤ /).first()).toBeVisible();
+    await expect(tv.getByRole('heading', { name: /^Mês de / })).toBeVisible({ timeout: 10_000 });
+    await expect(tv.getByText('Conquista do mês')).toBeVisible();
+  } finally {
+    await contexto.close();
+    await configurar({ paineis: ['situacao', 'mes', 'fornecedores', 'metas'], trocarSegundos: 20 });
+  }
+});

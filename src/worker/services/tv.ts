@@ -1,5 +1,6 @@
 import { and, desc, eq, isNull, sql, type SQLWrapper } from 'drizzle-orm';
 import { avisoVisivel } from '@/shared/aviso-geral';
+import { intervaloDoMes } from '@/shared/dashboard';
 import { filtrosNotasSchema } from '@/shared/lista-notas';
 import {
   FAIXAS_ARMAZENAGEM,
@@ -21,6 +22,8 @@ import { registrarAuditoria } from '../db/auditoria';
 import type { Db } from '../db/cliente';
 import { lerConfiguracao } from '../db/configuracoes';
 import { conferencias, filiais, fornecedores, linksTv, notas, transferencias } from '../db/schema';
+import { criarContexto } from './dashboard';
+import { CALCULOS_ANALISE } from './dashboard-analise';
 import { contarNotasPorFiltros } from './notas';
 import type { Autor } from './transferencias';
 
@@ -168,14 +171,41 @@ const valor = (config: ConfigModoTv, centavos: number) =>
 
 async function calcularPaineis(db: Db, config: ConfigModoTv, agora: number) {
   const tem = (p: PainelTv) => config.paineis.includes(p);
-  const [situacao, mes, porFornecedor, porFilial, motivos] = await Promise.all([
+  const [situacao, mes, porFornecedor, metas, porFilial, motivos] = await Promise.all([
     tem('situacao') ? painelSituacao(db, config, agora) : null,
     tem('mes') ? painelMes(db, agora) : null,
     tem('fornecedores') ? painelFornecedores(db, config, agora) : null,
+    tem('metas') ? painelMetas(db, agora) : null,
     tem('filiais') ? painelFiliais(db, agora) : null,
     tem('motivos') ? painelMotivos(db, agora) : null,
   ]);
-  return { situacao, mes, fornecedores: porFornecedor, filiais: porFilial, motivos };
+  return { situacao, mes, fornecedores: porFornecedor, metas, filiais: porFilial, motivos };
+}
+
+/** Os mesmos cálculos do dashboard (Análise), sem filtros, no mês atual. */
+async function contextoDoMes(db: Db, agora: number) {
+  return { ...(await criarContexto(db, {}, agora)), intervalo: intervaloDoMes(agora) };
+}
+
+/** Metas ligadas no Admin, com o valor do mês (rodada 7, painel Metas). */
+async function painelMetas(db: Db, agora: number) {
+  const { metas } = await CALCULOS_ANALISE.metas(await contextoDoMes(db, agora));
+  return metas.map((m) => ({
+    indicador: m.indicador,
+    comparacao: m.comparacao,
+    valor: m.valor,
+    rotulo: m.rotulo,
+    atual: m.atual,
+    cumprida: m.cumprida,
+  }));
+}
+
+/** Conquistas já alcançadas no mês (rodada 5, "Conquista do mês" no painel Mês atual). */
+async function conquistasDoMes(db: Db, agora: number) {
+  const { conquistas } = await CALCULOS_ANALISE.conquistas(await contextoDoMes(db, agora));
+  return conquistas
+    .filter((c) => c.conquistada)
+    .map((c) => ({ titulo: c.titulo, detalhe: c.detalhe }));
 }
 
 const soma = (condicao: SQLWrapper, valorSql: SQLWrapper = sql`1`) =>
@@ -285,7 +315,7 @@ async function painelMes(db: Db, agora: number) {
   const inicioMes = inicioDoMes(agora);
   const inicioAnterior = inicioDoMes(agora, -1);
   const naoExcluida = isNull(notas.excluidoEm);
-  const [entradas, saidas, resumo] = await Promise.all([
+  const [entradas, saidas, resumo, conquistas] = await Promise.all([
     db
       .select({ mes: mesDe(notas.criadoEm), n: sql<number>`count(*)` })
       .from(notas)
@@ -309,6 +339,7 @@ async function painelMes(db: Db, agora: number) {
       .from(notas)
       .where(naoExcluida)
       .get(),
+    conquistasDoMes(db, agora),
   ]);
   const porMes = (lista: { mes: string; n: number }[]) =>
     Object.fromEntries(lista.map((l) => [l.mes, Number(l.n)]));
@@ -322,6 +353,7 @@ async function painelMes(db: Db, agora: number) {
     devolvidas: Number(resumo?.devolvidas ?? 0),
     devolvidasAnterior: Number(resumo?.devolvidasAnterior ?? 0),
     tempoMedioDias: resumo?.tempoMedio == null ? null : Number(resumo.tempoMedio),
+    conquistas,
   };
 }
 
