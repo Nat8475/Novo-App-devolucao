@@ -104,6 +104,12 @@ const campos = {
     concluidoEm: z.number().int().nullable(),
     dicasFechadas: z.array(z.string().max(60)).max(200),
   }),
+  // ── Novidades da ajuda (§19.7) ──
+  /** Data (AAAA-MM-DD) da última novidade que a pessoa viu na ajuda; `null` = nenhuma. */
+  novidadesVistasEm: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullable(),
 };
 
 export const preferenciasSchema = z.object(campos);
@@ -138,6 +144,7 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   resumoHorario: '07:00',
   dashboard: { blocos: null, periodo: null },
   tour: { concluidoEm: null, dicasFechadas: [] },
+  novidadesVistasEm: null,
 };
 
 /**
