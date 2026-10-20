@@ -2,6 +2,7 @@ import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react';
 import { useNavigate } from 'react-router';
 import { combinacaoDoEvento, type IdAtalho } from '@/shared/atalhos';
 import type { Permissao } from '@/shared/permissoes';
+import { abrirAjuda } from '@/client/features/ajuda/eventos';
 
 /** O foco está num campo de texto (os atalhos de uma tecla só não valem enquanto se digita). */
 export function digitando(alvo: EventTarget | null): boolean {
@@ -69,6 +70,10 @@ export function useAtalhosGlobais({
         e.preventDefault();
         setBuscaAberta(false);
         abrirListaAtalhos();
+      } else if (id === 'ajuda') {
+        e.preventDefault();
+        setBuscaAberta(false);
+        abrirAjuda();
       } else {
         const destino = DESTINOS[id];
         if (!destino) return;
