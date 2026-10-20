@@ -9,6 +9,7 @@ import { Button } from '@/client/components/ui/button';
 import { Campo, Entrada, Selecao } from '@/client/components/ui/campo';
 import { Interruptor } from '@/client/components/ui/interruptor';
 import { PainelLateral } from '@/client/components/ui/painel-lateral';
+import { ReapresentarTour } from '@/client/features/ajuda/reapresentar-tour';
 import {
   useAlterarUsuario,
   useCriarUsuario,
@@ -175,6 +176,8 @@ function EditarUsuario({ usuario, cargos, aberto, aoFechar }: Props & { usuario:
             ))}
           </Selecao>
         </Campo>
+
+        <ReapresentarTour usuarioId={usuario.id} />
 
         <div className="flex items-center justify-between gap-4">
           <div>

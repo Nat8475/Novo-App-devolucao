@@ -55,6 +55,7 @@ export const ROTULOS_ACAO: Record<string, string> = {
   'usuario.alterado': 'Alterou usuário',
   'usuario.desativado': 'Desativou usuário',
   'usuario.reativado': 'Reativou usuário',
+  'usuario.tour-reapresentado': 'Reapresentou o tour',
   'perfil.assinatura-alterada': 'Alterou a assinatura',
 
   'configuracao.alterada': 'Alterou configuração',

@@ -53,6 +53,7 @@ export function CampoLeitura({
   return (
     <div>
       <div
+        data-tour="leitura"
         className={cn(
           'flex items-center gap-3 rounded-l border-2 bg-surface px-4',
           erro ? 'border-err' : 'border-primary',

@@ -298,7 +298,7 @@ export function PaginaNotas() {
       </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-x-1 gap-y-2">
-        <div className="max-w-full min-w-0 overflow-x-auto">
+        <div data-tour="notas-visoes" className="max-w-full min-w-0 overflow-x-auto">
           <Abas<string>
             rotulo="Visões das notas"
             ativa={visaoAtiva ? `visao-${visaoAtiva.id}` : filtros.aba}

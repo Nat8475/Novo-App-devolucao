@@ -46,6 +46,7 @@ import { rotasDashboard } from './routes/dashboard';
 import { rotasTv } from './routes/tv';
 import { rotasWebhooks } from './routes/webhooks';
 import { rotasCamposPersonalizados } from './routes/campos-personalizados';
+import { rotasAjuda } from './routes/ajuda';
 import type { AppEnv } from './tipos';
 
 /**
@@ -118,6 +119,7 @@ export const app = new Hono<AppEnv>()
   .route('/tv', rotasTv)
   .route('/webhooks', rotasWebhooks)
   .route('/campos-personalizados', rotasCamposPersonalizados)
+  .route('/ajuda', rotasAjuda)
   .notFound((c) => c.json({ erro: 'Endereço não encontrado.' }, 404))
   .onError((erro, c) => {
     if (erro instanceof HTTPException) {

@@ -3,6 +3,7 @@ import { useCallback, useState, type KeyboardEvent, type MouseEvent } from 'reac
 import { Navigate, Outlet, useLocation } from 'react-router';
 import { atalhosEfetivos } from '@/shared/atalhos';
 import { useSessao } from '@/client/features/acesso/usar-sessao';
+import { Ajuda } from '@/client/features/ajuda/ajuda';
 import { BuscaRapida } from '@/client/features/busca/busca-rapida';
 import {
   usePadroesPreferencias,
@@ -188,6 +189,7 @@ export function AppShell() {
       />
       <AvisoSemConexao acimaDasAbas={comAbas} />
       <AvisoInstalar />
+      <Ajuda usuario={usuario} />
     </div>
   );
 }

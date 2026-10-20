@@ -1,4 +1,5 @@
 import { ChevronDown, Search } from 'lucide-react';
+import { BotaoAjuda } from '@/client/features/ajuda/botao-ajuda';
 import { Sininho } from '@/client/features/notificacoes/sininho';
 import type { ComponentProps, ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router';
@@ -144,6 +145,10 @@ export function MenuTopo({
         >
           <Search aria-hidden className="size-4" />
         </button>
+        <BotaoAjuda
+          className="grid size-ctl place-items-center rounded-m text-sideink hover:bg-sidehover hover:text-white"
+          classeIcone="size-4"
+        />
         <Sininho
           className="grid size-ctl place-items-center rounded-m text-sideink hover:bg-sidehover hover:text-white"
           classeIcone="size-4"
