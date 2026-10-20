@@ -21,6 +21,7 @@ import { rotasFiliais } from './routes/filiais';
 import { rotasFornecedores } from './routes/fornecedores';
 import { rotasLancamentos } from './routes/lancamentos';
 import { rotasCloudflare } from './routes/cloudflare';
+import { rotasArmazenamento } from './routes/armazenamento';
 import { rotasIntegracoes } from './routes/integracoes';
 import { rotasLeitura } from './routes/leitura';
 import { rotasNotas } from './routes/notas';
@@ -96,6 +97,7 @@ export const app = new Hono<AppEnv>()
   .route('/emails', rotasEmails)
   .route('/integracoes', rotasIntegracoes)
   .route('/cloudflare', rotasCloudflare)
+  .route('/armazenamento', rotasArmazenamento)
   .route('/busca', rotasBusca)
   .route('/erros', rotasErros)
   .route('/transferencias', rotasTransferencias)

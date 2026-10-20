@@ -6,15 +6,18 @@
 
 ## Em andamento
 
-Rodada de subagentes da nuvem (19/10), cada um na sua cópia do repositório, juntados pela sessão principal na branch `claude/tarefas-pendentes-do400g`. Cada agente só mexe nas áreas listadas.
+Nenhuma tarefa rodando agora. A rodada de subagentes da nuvem (19/10) foi **parada pelo usuário** antes de terminar; o trabalho de cada agente foi guardado como **rascunho** numa branch própria no GitHub, **sem juntar** na `claude/tarefas-pendentes-do400g` nem na `Main`. Os agentes não rodaram o `npm run check`. Quem retomar uma delas: traga a branch, rode `npm run check` e os testes de tela, termine o que falta e só então junte.
 
-| Tarefa | Onde | Branch do agente | Áreas que ocupa | Desde |
-|---|---|---|---|---|
-| Admin Geral: aviso geral e manutenção, identidade e formato de dados, organização do menu | Nuvem | `agente/admin-geral` | `painel-admin/pagina-aviso-geral`, `pagina-identidade-e-padroes` (menos `secao-padroes-usuarios`), `pagina-organizacao-do-menu`, `shell/faixa-aviso-geral`, `shell/itens-visiveis`, `shared/aviso-geral`, `identidade`, `organizacao-menu`, `worker/routes/sistema`, tela de entrar | 19/10 |
-| Preferências de cada usuário (§16) e padrões/travas do Admin | Nuvem | `agente/preferencias` | `shared/preferencias`, `padroes-usuarios`, `features/perfil`, `painel-admin/secao-padroes-usuarios`, menus e barras do shell, `app-shell`, `atalhos-globais`, detalhe e lista de notas (modo de abrir, prévia), `routes/perfil` | 19/10 |
-| Auditoria, armazenamento em Integrações e backup | Nuvem | `agente/auditoria` | `painel-admin/pagina-auditoria`, `routes/auditoria`, `pagina-integracoes` (cartão de armazenamento), `.github/workflows/backup.yml`, `docs/deploy.md` | 19/10 |
-| Listas editáveis: nomes e cores dos status | Nuvem | `agente/status` | `shared/status-config`, `pagina-listas-editaveis`, `components/situacao`, onde os nomes dos status aparecem | 19/10 |
-| Base da Fase 3: tabelas e migração (única que mexe no banco) | Nuvem | `agente/base-fase-3` | `db/schema.ts`, `migrations/`, `wrangler.jsonc`, `worker-configuration.d.ts`, `docs/fase-3-contratos.md` | 19/10 |
+| Branch (rascunho) | O que tem | Situação | Áreas que ocupa |
+|---|---|---|---|
+| `agente/base-fase-3` | Tabelas da Fase 3 e migração, binding do Browser Rendering nos dois ambientes, `docs/fase-3-contratos.md` | Parece completa (3 commits); conferir a migração antes de juntar. **Única que mexe no banco** | `db/schema.ts`, `migrations/`, `wrangler.jsonc`, `worker-configuration.d.ts` |
+| `agente/status` | Nomes e cores dos status com verificação de contraste, aplicados nas telas e no e-mail de reabertura; validação dos padrões de texto de classificação | Último commit é rascunho (teste de tela pela metade) | `shared/status-config`, `pagina-listas-editaveis`, `components/situacao`, `shared/nfe/` |
+| `agente/admin-geral` | API do aviso geral, manutenção, identidade e organização do menu; formato de peso e data | Telas pela metade (último commit é rascunho) | `pagina-aviso-geral`, `pagina-identidade-e-padroes`, `pagina-organizacao-do-menu`, `shell/faixa-aviso-geral`, `shell/itens-visiveis`, `features/sistema/`, `routes/sistema`, tela de entrar |
+| `agente/preferencias` | API das preferências do §16, padrões e travas do Admin; aparência, modos do menu, atalhos globais e tela inicial | Meu perfil pela metade (último commit é rascunho) | `shared/preferencias`, `padroes-usuarios`, `features/perfil`, menus e barras do shell, `atalhos-globais`, `routes/perfil` |
+
+**Auditoria juntada (19/10):** `agente/auditoria` entrou na `claude/tarefas-pendentes-do400g` (ver "Pronto"); as outras quatro continuam como rascunho.
+
+Cada branch parte do commit `8f6442d` (estrutura comum) e só mexe nas suas áreas; dá para juntar uma por uma.
 
 ## O que falta (comparação com os requisitos e os protótipos, 19/10)
 
@@ -29,8 +32,8 @@ Rodada de subagentes da nuvem (19/10), cada um na sua cópia do repositório, ju
 - [ ] Campos personalizados (em NFDs, fornecedores e transferências; aparecem nos cadastros, filtros e exportação).
 - [ ] Prazos e alertas (§11).
 - [ ] Metas e conquistas (§13.4).
-- [ ] **Auditoria** (§14, "mantida"; rodada 3c): os registros existem, falta a tela.
-- [ ] Integrações: cartões **Armazenamento** (espaço usado, aviso a partir de 80%) e **Relatórios em PDF** (gerador principal e PDFShift).
+- [x] **Auditoria** (§14, "mantida"; rodada 3c) — feita em 19/10.
+- [ ] Integrações: ~~cartão **Armazenamento**~~ (feito em 19/10) e **Relatórios em PDF** (gerador principal e PDFShift).
 - [ ] Modo TV, Produtividade e consumo, Webhooks (§13.5, §13.6, §17.1).
 - [ ] Usuários: reapresentar o tour (§19.7).
 
@@ -45,7 +48,7 @@ Rodada de subagentes da nuvem (19/10), cada um na sua cópia do repositório, ju
 - [ ] Relatórios em PDF e exportação com escolha dos campos (§12).
 - [ ] Dashboard, ficha do fornecedor (painel), metas, Modo TV (§13).
 - [ ] Webhooks de saída (§17.1).
-- [ ] Backup periódico do banco (§14, §18.3).
+- [x] Backup periódico do banco (§14, §18.3) — feito em 19/10; falta criar o segredo `BACKUP_SENHA` no GitHub.
 - [ ] Ajuda dentro do sistema e tour (§19.7).
 
 **Ordem combinada com o usuário (19/10):** (1) esta lista; (2) Painel Admin e (3) preferências por subagentes em paralelo, sem mexer nos mesmos arquivos; (4) Fase 3 também por subagentes, depois da base de tabelas (a única tarefa que mexe no banco), sem conflitar com os outros.
@@ -63,6 +66,14 @@ Rodada de subagentes da nuvem (19/10), cada um na sua cópia do repositório, ju
 5. **Ligar o Meu DANFE de verdade:** publicar o segredo `CHAVE_CRIPTOGRAFIA` (`wrangler secret put CHAVE_CRIPTOGRAFIA`, 32 bytes em base64) em cada ambiente e cadastrar a chave da API em Painel Admin › Integrações. Conferir na primeira consulta real se buscar de novo a mesma chave é cobrado.
 
 ## Pronto
+
+- **19/10/2026 · Nuvem** — **Auditoria, armazenamento e backup** (branch `agente/auditoria`, juntada na `claude/tarefas-pendentes-do400g`). Sem migração. `npm run check` (501 testes) e os 68 testes de tela passando.
+  - **Auditoria** (`/painel-admin/auditoria`, permissão "Auditoria"; rodada 3c): lista com filtros (período, usuário, ação, registro, busca), "de → para" de cada alteração, detalhe e exportação CSV (exige "Exportar dados" e fica registrada). Nomes amigáveis das ações em `src/shared/auditoria.ts`; segredos nunca aparecem. API em `src/worker/routes/auditoria.ts`.
+  - **Integrações › Armazenamento:** espaço usado no R2 com aviso a partir de 80% dos 10 GB (`routes/armazenamento.ts`, `cartao-armazenamento.tsx`).
+  - **Backup diário do D1** (`.github/workflows/backup.yml`, `docs/deploy.md` seção 9): exporta, compacta e **criptografa** (LGPD) e guarda como artefato por 30 dias. **Falta configurar:** o segredo `BACKUP_SENHA` no GitHub (sem ele o backup falha de propósito). Também roda à mão (Actions › Backup do banco).
+  - Teste `emails-fase-2` ganhou limite de 20 s: passava de 5 s neste ambiente (já passava antes da auditoria).
+  - Segurança: a busca não procura no "antes e depois" (evita adivinhar um segredo letra por letra).
+  - **A conferir com o usuário:** os filtros são listas de seleção, não os botões com menu do protótipo.
 
 - **19/10/2026 · Nuvem** — **Bug da conversa dos e-mails, confirmação da filial com e-mail e o que faltava da Fase 2** (branch `claude/tarefas-pendentes-do400g`). Sem migração. `npm run check` e os testes de tela das áreas mexidas passando.
   - **Bug: respostas apareciam como e-mails separados na caixa de quem recebe.** O Gmail pode trocar o `Message-ID` que o sistema põe; a resposta apontava só para o nosso, que o destinatário nunca recebeu. Agora todo e-mail leva em `References` uma âncora comum da conversa (`ancoraDaConversa()` em `src/shared/emails/mime.ts`, do `Message-ID` do primeiro; `messageIdDaRaiz()` em `emails-nfd.ts`). Conversas abertas **antes** desta correção continuam sem a âncora no primeiro e-mail; as novas se juntam. Conferir com o Gmail de verdade (Próximos passos 2).
