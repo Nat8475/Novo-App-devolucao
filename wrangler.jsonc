@@ -31,6 +31,8 @@
     },
   ],
   "r2_buckets": [{ "binding": "ARQUIVOS", "bucket_name": "rms-transben-arquivos" }],
+  // Browser Rendering: gerador principal dos PDFs de relatório (requisitos §12 e §18.1).
+  "browser": { "binding": "BROWSER" },
   "env": {
     // Ambiente de testes (requisitos §19.2): outro endereço, outro banco, outros arquivos.
     "testes": {
@@ -50,6 +52,7 @@
         },
       ],
       "r2_buckets": [{ "binding": "ARQUIVOS", "bucket_name": "rms-transben-arquivos-testes" }],
+      "browser": { "binding": "BROWSER" },
     },
   },
 }

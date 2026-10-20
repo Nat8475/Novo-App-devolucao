@@ -211,6 +211,10 @@ describe('preferências', () => {
         leituraSom: true,
         leituraVibracao: true,
         leituraContinua: true,
+        notificacoes: {},
+        resumoHorario: '07:00',
+        dashboard: { blocos: null, periodo: null },
+        tour: { concluidoEm: null, dicasFechadas: [] },
       },
     });
 

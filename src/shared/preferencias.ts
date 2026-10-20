@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { preferenciasNotificacoesSchema } from './notificacoes';
 
 /**
  * Preferências de cada usuário (requisitos §16), guardadas na conta.
@@ -16,6 +17,33 @@ export const preferenciasSchema = z.object({
   leituraVibracao: z.boolean().default(true),
   /** Depois de ler um código, já fica pronto para o próximo (a câmera continua aberta). */
   leituraContinua: z.boolean().default(true),
+  /** Avisos de cada tipo no sininho e/ou por e-mail (§11.3; tipos em `notificacoes.ts`). */
+  notificacoes: preferenciasNotificacoesSchema.default({}),
+  /** Horário do resumo diário das notificações por e-mail (HH:MM, hora de Brasília). */
+  resumoHorario: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+    .default('07:00'),
+  /**
+   * Dashboard personalizável (§16.2): blocos na ordem escolhida e período padrão. `null` = o
+   * padrão do dashboard. Os ids e os períodos válidos ficam com o dashboard.
+   */
+  dashboard: z
+    .object({
+      blocos: z.array(z.string().max(40)).max(30).nullable(),
+      periodo: z.string().max(20).nullable(),
+    })
+    .default({ blocos: null, periodo: null }),
+  /**
+   * Tour e dicas (§19.7): quando a pessoa concluiu ou pulou o tour (`null` = mostra no próximo
+   * acesso; o Admin reapresenta voltando a `null`) e as dicas que ela já fechou.
+   */
+  tour: z
+    .object({
+      concluidoEm: z.number().int().nullable(),
+      dicasFechadas: z.array(z.string().max(60)).max(200),
+    })
+    .default({ concluidoEm: null, dicasFechadas: [] }),
 });
 
 export type Preferencias = z.infer<typeof preferenciasSchema>;
