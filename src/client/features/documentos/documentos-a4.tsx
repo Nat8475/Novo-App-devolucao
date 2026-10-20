@@ -4,6 +4,7 @@ import { formatarCnpj } from '@/shared/cnpj';
 import {
   diasArmazenagem,
   formatarData,
+  formatarDiaMes,
   formatarDataHora,
   linhasProtocolo,
   localEData,
@@ -308,7 +309,7 @@ export function RelacaoNotas({ dados }: { dados: DadosDocumento<'relacao-notas'>
               <td>{n.numero}</td>
               <td>{ROTULOS_TIPO_NOTA[n.tipo]}</td>
               <td>{n.fornecedor}</td>
-              <td>{formatarData(n.entradaEm).slice(0, 5)}</td>
+              <td>{formatarDiaMes(n.entradaEm)}</td>
               <td className="num">{diasArmazenagem(n.entradaEm, n.saidaEm, dados.emitidoEm)}</td>
               <td className="num">{n.volumes}</td>
               <td className="num">{n.pallets ?? '—'}</td>

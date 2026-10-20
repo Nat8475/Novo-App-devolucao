@@ -8,6 +8,7 @@ import {
   type Configuracao,
 } from '@/shared/configuracoes';
 import { empresasEmUso, type UsoEmpresas } from '@/shared/empresas-emissoras';
+import { IMAGENS_IDENTIDADE } from '@/shared/identidade';
 import { registrarAuditoria } from '../db/auditoria';
 import { criarDb, type Db } from '../db/cliente';
 import { gravarConfiguracao, lerConfiguracao } from '../db/configuracoes';
@@ -86,6 +87,15 @@ export const rotasConfiguracoes = new Hono<AppEnv>()
         const anterior = (antes as Documentos).comunicado.timbrado;
         const novo = (valor as Documentos).comunicado.timbrado;
         if (anterior && anterior !== novo) await c.env.ARQUIVOS.delete(anterior);
+      }
+      // Logo, ícone da aba ou imagem do login trocados ou retirados: apaga as anteriores.
+      if (chave === 'identidade') {
+        type Identidade = Configuracao<'identidade'>;
+        const [a, n] = [antes as Identidade, valor as Identidade];
+        const trocadas = IMAGENS_IDENTIDADE.map((t) => a[t]).filter(
+          (c): c is string => !!c && !IMAGENS_IDENTIDADE.some((t) => n[t] === c),
+        );
+        if (trocadas.length) await c.env.ARQUIVOS.delete(trocadas);
       }
       return c.json({ valor });
     },

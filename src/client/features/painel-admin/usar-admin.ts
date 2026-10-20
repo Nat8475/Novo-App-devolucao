@@ -117,6 +117,8 @@ export function useSalvarConfiguracao<C extends ChaveConfiguracao>(chave: C) {
         queryClient.invalidateQueries({ queryKey: ['configuracoes', chave] }),
         // O lançamento usa as configurações de fotos e de e-mail.
         queryClient.invalidateQueries({ queryKey: ['lancamentos', 'config'] }),
+        // Aviso geral, identidade e organização do menu chegam às telas por /api/sistema.
+        queryClient.invalidateQueries({ queryKey: ['sistema'] }),
       ]),
   });
 }
