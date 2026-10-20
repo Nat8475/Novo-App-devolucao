@@ -11,7 +11,7 @@ Nenhuma tarefa rodando agora. A rodada de subagentes da nuvem (19/10) foi **para
 | Branch (rascunho) | O que tem | Situação | Áreas que ocupa |
 |---|---|---|---|
 | `agente/base-fase-3` | Tabelas da Fase 3 e migração, binding do Browser Rendering nos dois ambientes, `docs/fase-3-contratos.md` | Parece completa (3 commits); conferir a migração antes de juntar. **Única que mexe no banco** | `db/schema.ts`, `migrations/`, `wrangler.jsonc`, `worker-configuration.d.ts` |
-| `agente/status` | Nomes e cores dos status com verificação de contraste, aplicados nas telas e no e-mail de reabertura; validação dos padrões de texto de classificação | Último commit é rascunho (teste de tela pela metade) | `shared/status-config`, `pagina-listas-editaveis`, `components/situacao`, `shared/nfe/` |
+| `agente/status` | Nomes e cores dos status com verificação de contraste, aplicados nas telas e no e-mail de reabertura; validação dos padrões de texto de classificação | **Terminada (19/10, PC)**, aguardando PR para a `Main` (ver "Pronto") | `shared/status-config`, `pagina-listas-editaveis`, `components/situacao`, `shared/nfe/` |
 | `agente/admin-geral` | API do aviso geral, manutenção, identidade e organização do menu; formato de peso e data | Telas pela metade (último commit é rascunho) | `pagina-aviso-geral`, `pagina-identidade-e-padroes`, `pagina-organizacao-do-menu`, `shell/faixa-aviso-geral`, `shell/itens-visiveis`, `features/sistema/`, `routes/sistema`, tela de entrar |
 | `agente/preferencias` | API das preferências do §16, padrões e travas do Admin; aparência, modos do menu, atalhos globais e tela inicial | Meu perfil pela metade (último commit é rascunho) | `shared/preferencias`, `padroes-usuarios`, `features/perfil`, menus e barras do shell, `atalhos-globais`, `routes/perfil` |
 
@@ -28,7 +28,7 @@ Cada branch parte do commit `8f6442d` (estrutura comum) e só mexe nas suas áre
 - [ ] Aviso geral e manutenção agendada (faixa no topo, tela "Sistema em manutenção").
 - [ ] Identidade e padrões completa: logo, nome, ícone da aba, formato de dados (casas do peso, data), **padrões dos usuários novos e travas**. Hoje só tem Sessão.
 - [ ] Organização do menu (ordem, grupos e itens ocultos para todos, com prévia).
-- [ ] Listas editáveis: **status (nome e cor)** com verificação de contraste; padrões de texto de classificação.
+- [x] Listas editáveis: **status (nome e cor)** com verificação de contraste; padrões de texto de classificação — feito em 19/10 (`agente/status`).
 - [ ] Campos personalizados (em NFDs, fornecedores e transferências; aparecem nos cadastros, filtros e exportação).
 - [ ] Prazos e alertas (§11).
 - [ ] Metas e conquistas (§13.4).
@@ -66,6 +66,11 @@ Cada branch parte do commit `8f6442d` (estrutura comum) e só mexe nas suas áre
 5. **Ligar o Meu DANFE de verdade:** publicar o segredo `CHAVE_CRIPTOGRAFIA` (`wrangler secret put CHAVE_CRIPTOGRAFIA`, 32 bytes em base64) em cada ambiente e cadastrar a chave da API em Painel Admin › Integrações. Conferir na primeira consulta real se buscar de novo a mesma chave é cobrado.
 
 ## Pronto
+
+- **19/10/2026 · PC** — **Listas editáveis: status e textos de classificação** (branch `agente/status`, terminada a partir do rascunho; traz a `Main`). Sem migração (só a configuração `status`).
+  - **Status (nome e cor)** em Painel Admin › Listas editáveis: nome e cor de cada status (cor padrão, opções seguras ou outra cor `#RRGGBB`), com prévia e contraste nos três temas; cor com menos de 4,5:1 em algum tema não salva. Regras em `src/shared/status-config.ts` e `src/shared/contraste.ts`; nomes e cores chegam às telas pela sessão e valem nas listas, mensagens e no e-mail de reabertura.
+  - **Textos de classificação** da NFD (falta e avaria): editar, ordenar, validação (mínimo de letras, o mesmo texto nos dois tipos) e "Testar um texto". `classificarNfd` foi para `src/shared/nfe/padroes-classificacao.ts` (usada pela tela e pela leitura do XML).
+  - Teste de tela `test/e2e/listas-editaveis.spec.ts`. No PC, o Vitest inteiro estoura o tempo em testes do Worker quando outras sessões rodam ao mesmo tempo; os arquivos que falharam passam rodados sozinhos.
 
 - **19/10/2026 · Nuvem** — **Auditoria, armazenamento e backup** (branch `agente/auditoria`, juntada na `claude/tarefas-pendentes-do400g`). Sem migração. `npm run check` (501 testes) e os 68 testes de tela passando.
   - **Auditoria** (`/painel-admin/auditoria`, permissão "Auditoria"; rodada 3c): lista com filtros (período, usuário, ação, registro, busca), "de → para" de cada alteração, detalhe e exportação CSV (exige "Exportar dados" e fica registrada). Nomes amigáveis das ações em `src/shared/auditoria.ts`; segredos nunca aparecem. API em `src/worker/routes/auditoria.ts`.

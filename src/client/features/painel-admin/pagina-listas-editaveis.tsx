@@ -297,7 +297,9 @@ function LinhaStatus({
   const corValida = item.cor === null || REGEX_COR_HEX.test(item.cor);
   const verificacao = verificarCorStatus(status, corValida ? item.cor : null);
   const problema = corValida ? problemaDaCor(verificacao) : 'Cor inválida. Use o formato #RRGGBB.';
-  const opcao = opcaoDaCor(item.cor);
+  // "Outra cor" fica escolhida mesmo se a cor digitada for igual a uma das opções.
+  const [outra, setOutra] = useState(false);
+  const opcao = outra ? 'outra' : opcaoDaCor(item.cor);
   const idErro = `status-${status}-erro`;
   return (
     <li className="border-b border-line2 py-3 last:border-b-0">
@@ -315,6 +317,7 @@ function LinhaStatus({
           value={opcao}
           onChange={(e) => {
             const valor = e.target.value;
+            setOutra(valor === 'outra');
             if (valor === 'padrao') aoMudar({ cor: null });
             else if (valor === 'outra') aoMudar({ cor: verificacao.cores.claro.texto });
             else aoMudar({ cor: valor });
