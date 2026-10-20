@@ -38,7 +38,10 @@ describe('ajuda: reapresentar o tour', () => {
     expect(reapresentar.status).toBe(200);
 
     const usuario = await idDaSessao();
-    expect(usuario.preferencias.tour).toEqual({ concluidoEm: null, dicasFechadas: ['notas.paradas'] });
+    expect(usuario.preferencias.tour).toEqual({
+      concluidoEm: null,
+      dicasFechadas: ['notas.paradas'],
+    });
 
     const auditoria = await amb.db
       .prepare("select acao from auditoria where acao = 'usuario.tour-reapresentado'")

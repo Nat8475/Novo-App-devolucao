@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router';
 import { useSessao } from '@/client/features/acesso/usar-sessao';
+import { Ajuda } from '@/client/features/ajuda/ajuda';
 import { BuscaRapida } from '@/client/features/busca/busca-rapida';
 import { AvisoInstalar } from '../aplicativo/aviso-instalar';
 import { abertoComoAplicativo } from '../aplicativo/instalacao';
@@ -78,6 +79,7 @@ export function AppShell() {
       <BuscaRapida aberta={buscaAberta} aoMudar={setBuscaAberta} permissoes={permissoes} />
       <AvisoSemConexao acimaDasAbas={comAbas} />
       <AvisoInstalar />
+      <Ajuda usuario={usuario} />
     </div>
   );
 }

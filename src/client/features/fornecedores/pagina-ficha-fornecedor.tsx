@@ -28,6 +28,7 @@ import { useSessao } from '@/client/features/acesso/usar-sessao';
 import { useComerciais, useFiliais } from '@/client/features/filiais/usar-filiais';
 import { PaginaNaoEncontrada } from '@/client/app/pagina-nao-encontrada';
 import { cn } from '@/client/lib/utils';
+import { DicaCampo } from '@/client/features/ajuda/dica-campo';
 import { useAlterarFornecedor, useFornecedor, type FichaFornecedor } from './usar-fornecedores';
 
 type Form = z.input<typeof alteracaoFornecedorSchema>;
@@ -367,6 +368,10 @@ function Ficha({ dados }: { dados: FichaFornecedor }) {
               rotulo={
                 <>
                   <strong>Freetime</strong> (dias de armazenagem sem cobrança)
+                  <DicaCampo rotulo="freetime">
+                    Quantos dias a mercadoria pode ficar no depósito sem cobrança de armazenagem.
+                    Vazio usa o padrão geral, definido em Painel Admin › Prazos e alertas.
+                  </DicaCampo>
                 </>
               }
               padrao={`${padroes.freetimeDias} dias`}

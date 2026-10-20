@@ -193,7 +193,8 @@ export const TELAS_AJUDA: TelaAjuda[] = [
       },
       {
         titulo: 'Exportar',
-        texto: 'Use "Exportar" para levar a lista filtrada para uma planilha, escolhendo os campos.',
+        texto:
+          'Use "Exportar" para levar a lista filtrada para uma planilha, escolhendo os campos.',
       },
     ],
     dicas: [
@@ -413,7 +414,8 @@ export const TELAS_AJUDA: TelaAjuda[] = [
     titulo: 'Filiais e comerciais',
     grupo: 'Cadastros',
     caminhos: ['/filiais-e-comerciais'],
-    resumo: 'As filiais Transben que entregam as devoluções e os comerciais que atendem os fornecedores.',
+    resumo:
+      'As filiais Transben que entregam as devoluções e os comerciais que atendem os fornecedores.',
     artigos: [
       {
         titulo: 'Filiais',
