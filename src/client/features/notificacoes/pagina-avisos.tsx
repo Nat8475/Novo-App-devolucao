@@ -4,8 +4,7 @@ import type { FiltroNotificacoes } from '@/shared/notificacoes';
 import { Abas } from '@/client/components/ui/abas';
 import { Button } from '@/client/components/ui/button';
 import { ListaNotificacoes } from './lista-notificacoes';
-import { ABAS_NOTIFICACOES } from './sininho';
-import { useMarcarLidas, useNotificacoes } from './usar-notificacoes';
+import { ABAS_NOTIFICACOES, useMarcarLidas, useNotificacoes } from './usar-notificacoes';
 
 /** Avisos: todas as notificações da pessoa ("Ver todas" do sininho; requisitos §11.3). */
 export function PaginaAvisos() {
@@ -17,7 +16,7 @@ export function PaginaAvisos() {
     <section className="mx-auto w-full max-w-3xl">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="t-h1 text-title">Avisos</h1>
+          <h1 className="t-display text-title">Avisos</h1>
           <p className="mt-1 text-[0.92rem] text-ink2">
             Escolha sobre o que quer ser avisado em{' '}
             <Link to="/perfil" className="font-semibold text-primary hover:underline">

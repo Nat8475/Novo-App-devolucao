@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { FiltroNotificacoes } from '@/shared/notificacoes';
+import { FILTROS_NOTIFICACOES, type FiltroNotificacoes } from '@/shared/notificacoes';
 import { api, lerResposta } from '@/client/lib/api';
 
 /** Contagem do sininho: atualiza a cada minuto e ao voltar para a janela. */
@@ -32,3 +32,8 @@ export function useMarcarLidas() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notificacoes'] }),
   });
 }
+
+export const ABAS_NOTIFICACOES = Object.entries(FILTROS_NOTIFICACOES).map(([valor, titulo]) => ({
+  valor: valor as FiltroNotificacoes,
+  titulo,
+}));

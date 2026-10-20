@@ -1,7 +1,7 @@
 import { Bell } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { FILTROS_NOTIFICACOES, type FiltroNotificacoes } from '@/shared/notificacoes';
+import type { FiltroNotificacoes } from '@/shared/notificacoes';
 import { Abas } from '@/client/components/ui/abas';
 import {
   DropdownMenu,
@@ -10,15 +10,15 @@ import {
 } from '@/client/components/ui/dropdown-menu';
 import { cn } from '@/client/lib/utils';
 import { ListaNotificacoes } from './lista-notificacoes';
-import { useContagemNotificacoes, useMarcarLidas, useNotificacoes } from './usar-notificacoes';
+import {
+  ABAS_NOTIFICACOES,
+  useContagemNotificacoes,
+  useMarcarLidas,
+  useNotificacoes,
+} from './usar-notificacoes';
 
 /** Itens mostrados no sininho; o resto em "Ver todas". */
 const NO_SININHO = 6;
-
-export const ABAS_NOTIFICACOES = Object.entries(FILTROS_NOTIFICACOES).map(([valor, titulo]) => ({
-  valor: valor as FiltroNotificacoes,
-  titulo,
-}));
 
 /**
  * Sininho da central de notificações (requisitos §11.3; rodada 5, tela 4), nas barras do topo:
