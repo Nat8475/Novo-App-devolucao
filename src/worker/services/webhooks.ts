@@ -11,7 +11,16 @@ import {
 import { registrarAuditoria } from '../db/auditoria';
 import type { Db } from '../db/cliente';
 import { lerConfiguracao } from '../db/configuracoes';
-import { webhooks, webhooksEntregas } from '../db/schema';
+import {
+  emails,
+  emailsNotas,
+  fornecedores,
+  notas,
+  usuarios,
+  webhooks,
+  webhooksEntregas,
+} from '../db/schema';
+import { codigoTransferencia } from '@/shared/transferencias';
 import { decifrar } from '../cripto';
 import { AUTOR_TAREFA } from './tarefas-retencao-fotos';
 
@@ -19,7 +28,94 @@ import { AUTOR_TAREFA } from './tarefas-retencao-fotos';
 export type Evento = { evento: EventoWebhook; dados: Record<string, unknown> };
 
 /** Quem fez a ação: usa o nome; sem nome, o e-mail; null = o sistema. */
-type Autor = { nome?: string | null; email?: string | null } | null | undefined;
+type Autor =
+  | {
+      nome?: string | null;
+      email?: string | null;
+      usuarioNome?: string | null;
+      usuarioEmail?: string | null;
+    }
+  | null
+  | undefined;
+
+/** Dados principais de cada NFD (sem anexos), em partes por causa do limite de parâmetros do D1. */
+export async function dadosDasNotas(db: Db, ids: number[]) {
+  const linhas = [];
+  for (let i = 0; i < ids.length; i += 90) {
+    linhas.push(
+      ...(await db
+        .select({
+          id: notas.id,
+          nfd: notas.numero,
+          serie: notas.serie,
+          chave: notas.chave,
+          documento: notas.documento,
+          tipo: notas.tipo,
+          valorCentavos: notas.valorCentavos,
+          cnpj: fornecedores.cnpj,
+          razaoSocial: fornecedores.razaoSocial,
+        })
+        .from(notas)
+        .innerJoin(fornecedores, eq(fornecedores.id, notas.fornecedorId))
+        .where(inArray(notas.id, ids.slice(i, i + 90)))),
+    );
+  }
+  return linhas.map(({ valorCentavos, cnpj, razaoSocial, ...n }) => ({
+    ...n,
+    valor: valorCentavos / 100,
+    fornecedor: { cnpj, razaoSocial },
+  }));
+}
+
+/** Um evento por NFD, com os dados dela e o que mais a ação informar. */
+export async function eventosPorNota(
+  db: Db,
+  evento: EventoWebhook,
+  ids: number[],
+  extra: Record<string, unknown> = {},
+): Promise<Evento[]> {
+  return (await dadosDasNotas(db, ids)).map((nota) => ({ evento, dados: { ...nota, ...extra } }));
+}
+
+/** Dados principais de uma transferência e das NFDs dela. */
+export async function dadosTransferencia(
+  db: Db,
+  id: number,
+  ids: number[],
+  extra: Record<string, unknown> = {},
+) {
+  const nfds = await dadosDasNotas(db, ids);
+  return {
+    transferencia: codigoTransferencia(id),
+    id,
+    fornecedor: nfds[0]?.fornecedor ?? null,
+    nfds: nfds.map((n) => n.nfd),
+    valor: Math.round(nfds.reduce((soma, n) => soma + n.valor * 100, 0)) / 100,
+    ...extra,
+  };
+}
+
+/** E-mail de NFD enviado ou que falhou (só os de tipo `nfd`). */
+export async function emitirEmailNfd(db: Db, emailId: number, extra: Record<string, unknown>) {
+  const email = await db
+    .select({ tipo: emails.tipo, parte: emails.parte, nome: usuarios.nome, email: usuarios.email })
+    .from(emails)
+    .innerJoin(usuarios, eq(usuarios.id, emails.criadoPor))
+    .where(eq(emails.id, emailId))
+    .get();
+  if (email?.tipo !== 'nfd') return;
+  const ligadas = await db
+    .select({ id: emailsNotas.notaId })
+    .from(emailsNotas)
+    .where(eq(emailsNotas.emailId, emailId));
+  const nfds = await dadosDasNotas(
+    db,
+    ligadas.map((l) => l.id),
+  );
+  await emitirWebhook(db, email, [
+    { evento: 'email-nfd.enviado', dados: { email: emailId, parte: email.parte, ...extra, nfds } },
+  ]);
+}
 
 /**
  * Entregas dos eventos para os webhooks ligados que os assinam: devolve as inserções em
@@ -32,7 +128,7 @@ export async function entregasWebhook(db: Db, autor: Autor, eventos: Evento[]) {
     .select({ id: webhooks.id, eventos: webhooks.eventos })
     .from(webhooks)
     .where(eq(webhooks.ligado, true));
-  const por = autor?.nome || autor?.email || null;
+  const por = autor?.nome || autor?.usuarioNome || autor?.email || autor?.usuarioEmail || null;
   const momento = Date.now();
   return eventos.flatMap(({ evento, dados }) => {
     const assinantes = ligados.filter((w) => w.eventos.includes(evento));

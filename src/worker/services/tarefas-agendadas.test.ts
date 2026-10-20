@@ -461,9 +461,11 @@ describe('XMLs de notas não lançadas', () => {
 describe('tarefas agendadas', () => {
   it('limpezas só às 3h de Brasília', () => {
     const nomes = (momento: number) => tarefasDoMomento(amb.env, momento).map((t) => t.nome);
-    expect(nomes(Date.UTC(2026, 9, 13, 14, 5))).toEqual(['fila de e-mails']);
+    expect(nomes(Date.UTC(2026, 9, 13, 14, 5))).toEqual(['fila de e-mails', 'fila de webhooks']);
     expect(nomes(Date.UTC(2026, 9, 13, 6, 5))).toEqual([
       'fila de e-mails',
+      'fila de webhooks',
+      'retenção dos webhooks',
       'lembrete à filial',
       'retenção das fotos',
       'retenção dos XMLs',
@@ -498,6 +500,6 @@ describe('tarefas agendadas', () => {
   it('roda as tarefas da hora da limpeza sem erro', async () => {
     const resultado = await executarTarefasAgendadas(amb.env, Date.UTC(2026, 9, 13, 6, 0));
     expect(Object.values(resultado).every((r) => r === 'ok')).toBe(true);
-    expect(Object.keys(resultado)).toHaveLength(12);
+    expect(Object.keys(resultado)).toHaveLength(14);
   });
 });

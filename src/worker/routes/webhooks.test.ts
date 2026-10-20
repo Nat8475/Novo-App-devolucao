@@ -159,4 +159,23 @@ describe('webhooks', () => {
       apagadas: 1,
     });
   });
+
+  it('a ação de origem grava a entrega com a mensagem do evento', async () => {
+    await req('POST', '/api/webhooks', { ...novo, eventos: ['fornecedor.criado'] });
+    const criado = await req('POST', '/api/fornecedores', {
+      cnpj: '11.222.333/0001-81',
+      razaoSocial: 'Têxtil Vale Azul Ltda',
+    });
+    const linha = await amb.db
+      .prepare('select evento, mensagem from webhooks_entregas')
+      .first<{ evento: string; mensagem: string }>();
+    expect(linha?.evento).toBe('fornecedor.criado');
+    expect(JSON.parse(linha!.mensagem)).toMatchObject({
+      versao: 1,
+      evento: 'fornecedor.criado',
+      por: 'Ana Souza',
+      dados: { id: criado.corpo.id, cnpj: '11222333000181', origem: 'manual' },
+    });
+    expect(JSON.parse(linha!.mensagem).quando).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d-03:00$/);
+  });
 });
