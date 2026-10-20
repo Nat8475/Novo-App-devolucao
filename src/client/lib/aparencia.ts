@@ -72,6 +72,7 @@ function guardar(a: Aparencia) {
 /** Aplica as preferências da sessão e acompanha o tema do computador no modo automático. */
 export function useAparencia(preferencias: Preferencias | undefined) {
   const chave = preferencias ? JSON.stringify(aparenciaDe(preferencias)) : null;
+  useTabelas(preferencias);
   useEffect(() => {
     if (!chave) return;
     const aparencia = JSON.parse(chave) as Aparencia;
@@ -82,5 +83,21 @@ export function useAparencia(preferencias: Preferencias | undefined) {
     const aoMudar = () => aplicarAparencia(aparencia);
     consulta.addEventListener('change', aoMudar);
     return () => consulta.removeEventListener('change', aoMudar);
+  }, [chave]);
+}
+
+/** Preferências das tabelas (requisitos §16.2) no `<html>`; o CSS fica em `global.css`. */
+function useTabelas(p: Preferencias | undefined) {
+  const ligadas = {
+    'data-tabela-cabecalho-fixo': p?.tabelaCabecalhoFixo,
+    'data-tabela-zebrada': p?.tabelaZebrada,
+    'data-tabela-quebra': p?.tabelaQuebraTexto,
+    'data-tabela-primeira-fixa': p?.tabelaPrimeiraColunaFixa,
+  };
+  const chave = JSON.stringify(ligadas);
+  useEffect(() => {
+    for (const [atributo, ligada] of Object.entries(JSON.parse(chave) as typeof ligadas)) {
+      document.documentElement.toggleAttribute(atributo, Boolean(ligada));
+    }
   }, [chave]);
 }

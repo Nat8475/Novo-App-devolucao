@@ -327,7 +327,7 @@ export function PaginaTransferencias() {
         </ul>
       ) : (
         <div className="mt-4 overflow-x-auto rounded-l border-(length:--border_w) border-line bg-surface">
-          <table className="w-full min-w-260 border-collapse">
+          <table data-tabela className="w-full min-w-260 border-collapse">
             <thead>
               <tr className="border-b-(length:--border_w) border-line">
                 <th scope="col" className="w-10 px-(--cell-x)">

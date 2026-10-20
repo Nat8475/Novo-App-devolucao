@@ -113,7 +113,7 @@ export function PaginaHistoricoEmails() {
       )}
 
       <div className="mt-3 overflow-x-auto rounded-l border-(length:--border_w) border-line bg-surface">
-        <table className="w-full min-w-180 border-collapse text-left">
+        <table data-tabela className="w-full min-w-180 border-collapse text-left">
           <thead>
             <tr className="border-b-(length:--border_w) border-line">
               {['Quando', 'Tipo', 'Assunto', 'Por', 'Dest.', 'Situação'].map((titulo) => (

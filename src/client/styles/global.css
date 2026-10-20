@@ -162,3 +162,55 @@
   text-transform: uppercase;
   color: var(--ink3);
 }
+
+/*
+ * Preferências das tabelas (requisitos §16.2): ligadas no `<html>` por `useAparencia` e valendo
+ * nas tabelas marcadas com `data-tabela`. O fundo das linhas fica abaixo dos utilitários, para a
+ * linha aberta, marcada ou destacada continuar com a cor dela.
+ */
+@layer components {
+  [data-tabela-primeira-fixa] table[data-tabela] tr {
+    background-color: var(--surface);
+  }
+
+  [data-tabela-zebrada] table[data-tabela] > tbody > tr:nth-child(even) {
+    background-color: var(--surface2);
+  }
+}
+
+[data-tabela-cabecalho-fixo] :has(> table[data-tabela]) {
+  max-height: 75dvh;
+  overflow: auto;
+}
+
+[data-tabela-cabecalho-fixo] table[data-tabela] > thead > tr > th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background-color: var(--surface);
+}
+
+[data-tabela-quebra] table[data-tabela] :is(th, td, .truncate, .whitespace-nowrap) {
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: break-word;
+}
+
+/* `:where` deixa o cabeçalho fixo por cima no canto. */
+[data-tabela-primeira-fixa] table[data-tabela] tr > :where(:first-child) {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background-color: inherit;
+}
+
+/* Com a coluna de marcar na frente (`w-10`, 2,5rem), a coluna seguinte fica fixa junto. */
+[data-tabela-primeira-fixa]
+  table[data-tabela]
+  tr
+  > :where(:first-child:has(> input[type='checkbox']) + *) {
+  position: sticky;
+  left: 2.5rem;
+  z-index: 1;
+  background-color: inherit;
+}
