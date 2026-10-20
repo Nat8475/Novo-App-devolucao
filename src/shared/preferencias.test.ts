@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { resolverPreferencias } from './preferencias';
 
-const LEITURA = { leituraSom: true, leituraVibracao: true, leituraContinua: true };
+const LEITURA = {
+  leituraSom: true,
+  leituraVibracao: true,
+  leituraContinua: true,
+  notificacoes: {},
+  resumoHorario: '07:00',
+  dashboard: { blocos: null, periodo: null },
+};
 
 describe('preferências', () => {
   it('usa o menu lateral por padrão', () => {
@@ -39,5 +46,14 @@ describe('preferências', () => {
       visaoNotas: 'tabela',
       ...LEITURA,
     });
+  });
+
+  it('guarda as notificações e ignora tipo desconhecido inteiro', () => {
+    const avisos = { 'nfd-nova': { sistema: false, email: 'resumo' } };
+    expect(resolverPreferencias({ notificacoes: avisos }).notificacoes).toEqual(avisos);
+    expect(
+      resolverPreferencias({ notificacoes: { inventado: { sistema: true, email: 'nao' } } })
+        .notificacoes,
+    ).toEqual({});
   });
 });
