@@ -22,10 +22,13 @@ export function AbaNotificacoes({
   preferencias,
   salvar,
   salvando,
+  tipos = IDS_TIPOS_NOTIFICACAO,
 }: {
   preferencias: Preferencias;
   salvar: (alteracao: AlteracaoPreferencias) => void;
   salvando: boolean;
+  /** Tipos que a pessoa pode receber (os outros nem aparecem). */
+  tipos?: readonly TipoNotificacao[];
 }) {
   const [horario, setHorario] = useState<string | null>(null);
 
@@ -55,7 +58,7 @@ export function AbaNotificacoes({
           </tr>
         </thead>
         <tbody>
-          {IDS_TIPOS_NOTIFICACAO.map((tipo) => {
+          {tipos.map((tipo) => {
             const canal = canalDoTipo(preferencias.notificacoes, tipo);
             const rotulo = TIPOS_NOTIFICACAO[tipo];
             return (

@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import type { AlteracaoPreferencias } from '@/shared/preferencias';
 import { conferirAssinatura } from '@/shared/arquivos';
+import { IDS_TIPOS_NOTIFICACAO } from '@/shared/notificacoes';
 import { Abas } from '@/client/components/ui/abas';
 import { Button } from '@/client/components/ui/button';
 import { useSessao } from '@/client/features/acesso/usar-sessao';
@@ -111,6 +112,9 @@ export function PaginaPerfil() {
             preferencias={usuario.preferencias}
             salvar={salvar}
             salvando={salvando}
+            tipos={IDS_TIPOS_NOTIFICACAO.filter(
+              (t) => t !== 'mensagem-admin' || usuario.permissoes.includes('gerenciarUsuarios'),
+            )}
           />
         )}
         {aba === 'atalhos' && (
