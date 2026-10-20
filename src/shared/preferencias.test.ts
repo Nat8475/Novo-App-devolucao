@@ -35,6 +35,33 @@ describe('preferências', () => {
     });
   });
 
+  it('guarda as opções das tabelas e recusa coluna repetida, desconhecida ou nenhuma', () => {
+    expect(PREFERENCIAS_PADRAO).toMatchObject({ tabelaPorPagina: 50, tabelaZebrada: false });
+    const p = resolverPreferencias({
+      tabelaColunasNotas: ['valor', 'tipo'],
+      tabelaPorPagina: 100,
+      tabelaZebrada: true,
+      tabelaCabecalhoFixo: true,
+      tabelaQuebraTexto: true,
+      tabelaPrimeiraColunaFixa: true,
+    });
+    expect(p).toMatchObject({
+      tabelaColunasNotas: ['valor', 'tipo'],
+      tabelaPorPagina: 100,
+      tabelaZebrada: true,
+      tabelaCabecalhoFixo: true,
+      tabelaQuebraTexto: true,
+      tabelaPrimeiraColunaFixa: true,
+    });
+    for (const colunas of [['valor', 'valor'], ['xyz'], []]) {
+      expect(resolverPreferencias({ tabelaColunasNotas: colunas }).tabelaColunasNotas).toEqual(
+        PREFERENCIAS_PADRAO.tabelaColunasNotas,
+      );
+    }
+    expect(resolverPreferencias({ tabelaPorPagina: 30 }).tabelaPorPagina).toBe(50);
+    expect(alteracaoPreferenciasSchema.safeParse({ tabelaPorPagina: 30 }).success).toBe(false);
+  });
+
   it('valor inválido volta ao padrão sem perder os outros', () => {
     const p = resolverPreferencias({
       posicaoMenu: 'diagonal',
