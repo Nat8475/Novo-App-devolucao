@@ -23,6 +23,8 @@ import { STATUS_CONFERENCIA } from '../../shared/conferencia';
 import { SITUACOES_EMAIL, TIPOS_EMAIL } from '../../shared/emails/envio';
 import type { TipoEmailFixo } from '@/shared/emails-fixos';
 import type { AlertaFornecedor } from '@/shared/fornecedores';
+import { FORMATOS_EXPORTACAO } from '@/shared/exportacao';
+import { TIPOS_RELATORIO } from '@/shared/relatorios';
 import type { ItemNota } from '@/shared/nfe/ler-xml';
 import { STATUS_NOTA } from '../../shared/notas';
 import type { Permissao } from '@/shared/permissoes';
@@ -1024,18 +1026,7 @@ export const relatorios = sqliteTable(
   'relatorios',
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
-    tipo: text('tipo', {
-      enum: [
-        'diario',
-        'semanal',
-        'mensal',
-        'fornecedor',
-        'tipo-nota',
-        'tipo-frete',
-        'pendentes',
-        'faltas',
-      ] as const,
-    }).notNull(),
+    tipo: text('tipo', { enum: TIPOS_RELATORIO }).notNull(),
     /** Título exibido na lista (ex.: "Mensal · setembro/2026"). */
     titulo: text('titulo').notNull(),
     /** Filtros usados: fornecedor ou raiz do CNPJ, filial, tipo de nota… */
@@ -1148,7 +1139,7 @@ export const selecoesExportacao = sqliteTable(
     /** Campos na ordem das colunas (os personalizados como `campo:<id>`). */
     campos: text('campos', { mode: 'json' }).$type<string[]>().notNull().default([]),
     /** null = formato padrão do usuário (preferências). */
-    formato: text('formato', { enum: ['xlsx', 'csv', 'pdf'] as const }),
+    formato: text('formato', { enum: FORMATOS_EXPORTACAO }),
     donoId: integer('dono_id')
       .notNull()
       .references(() => usuarios.id),
