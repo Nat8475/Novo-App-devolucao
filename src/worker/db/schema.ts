@@ -33,6 +33,7 @@ import {
   TIPOS_COMPROVANTE,
 } from '../../shared/transferencias';
 import { ALCANCES_VISAO, LAYOUTS_VISAO, TELAS_VISAO, type FiltrosVisao } from '../../shared/visoes';
+import { SITUACOES_ENTREGA } from '../../shared/webhooks';
 
 const agora = sql`(unixepoch('subsec') * 1000)`;
 
@@ -1226,9 +1227,7 @@ export const webhooksEntregas = sqliteTable(
     eventoId: text('evento_id').notNull(),
     /** Mensagem JSON exatamente como é enviada (versão, evento, id, quando, por, dados). */
     mensagem: text('mensagem').notNull(),
-    situacao: text('situacao', { enum: ['pendente', 'enviando', 'entregue', 'falhou'] as const })
-      .notNull()
-      .default('pendente'),
+    situacao: text('situacao', { enum: SITUACOES_ENTREGA }).notNull().default('pendente'),
     /** Tentativas feitas até agora. */
     tentativas: integer('tentativas').notNull().default(0),
     /**

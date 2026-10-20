@@ -42,6 +42,7 @@ import {
   type ClienteGmail,
 } from './gmail';
 import { inicioDoDia } from './lancamento';
+import { emitirEmailNfd, entregasWebhook, eventosPorNota } from './webhooks';
 
 /**
  * E-mail de NFD (requisitos §7 e §10): um por fornecedor, com as notas dele.
@@ -893,6 +894,7 @@ async function marcarFalha(db: Db, id: number, erro: string) {
     .update(emails)
     .set({ situacao: 'falhou', erro, atualizadoEm: new Date() })
     .where(eq(emails.id, id));
+  await emitirEmailNfd(db, id, { situacao: 'falhou', erro });
 }
 
 /**
@@ -994,6 +996,7 @@ export async function enviarEmail(
     })
     .where(eq(emails.id, id));
   await env.ARQUIVOS.delete(caminhosR2.mensagem(id));
+  await emitirEmailNfd(db, id, { situacao: 'enviado' });
 
   let faltasArquivadas = 0;
   if (email.parte === 1 && email.tipo === 'nfd') faltasArquivadas = await arquivarFaltas(db, email);
@@ -1098,6 +1101,16 @@ async function arquivarFaltas(db: Db, email: typeof emails.$inferSelect): Promis
         },
       }),
     ),
+    ...(await entregasWebhook(
+      db,
+      autor,
+      await eventosPorNota(
+        db,
+        'nfd.arquivada',
+        faltas.map((f) => f.id),
+        { email: email.id },
+      ),
+    )),
   ]);
   return faltas.length;
 }

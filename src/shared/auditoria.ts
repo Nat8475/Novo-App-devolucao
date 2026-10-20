@@ -147,6 +147,12 @@ export const ROTULOS_ACAO: Record<string, string> = {
   'retencao.xmls-nao-lancados-apagados': 'Apagou XMLs não lançados',
   'retencao.arquivos-nao-lancados-apagados': 'Apagou arquivos não lançados',
   'retencao.acessos-apagados': 'Apagou registros de acesso vencidos',
+  'retencao.webhooks-apagados': 'Apagou histórico antigo dos webhooks',
+
+  'webhook.criado': 'Cadastrou webhook',
+  'webhook.alterado': 'Alterou webhook',
+  'webhook.excluido': 'Excluiu webhook',
+  'webhook.reenviado': 'Reenviou entrega de webhook',
 
   'requisicao.post': 'Registrou alteração',
   'requisicao.put': 'Registrou alteração',

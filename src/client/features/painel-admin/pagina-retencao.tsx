@@ -58,6 +58,11 @@ const LINHAS: { campo: CampoPrazo; rotulo: string; dica: string; entraCom?: stri
     rotulo: 'Lixeira',
     dica: 'Itens excluídos podem ser restaurados até o prazo',
   },
+  {
+    campo: 'webhooksEntregas',
+    rotulo: 'Histórico dos webhooks',
+    dica: 'Entregas de cada webhook (data, evento, resposta), contado do evento',
+  },
 ];
 
 const ROTULOS_CARIMBO: [keyof ConfigFotos['carimbo'], string][] = [
@@ -467,6 +472,7 @@ function paraFormulario(config: ConfigRetencao): RascunhoRetencao {
     relatorios: prazo(config.relatorios),
     acessos: prazo(config.acessos),
     lixeira: prazo(config.lixeira),
+    webhooksEntregas: prazo(config.webhooksEntregas),
     arquivosNaoLancadosDias: String(config.arquivosNaoLancadosDias),
     xmlsNaoLancadosDias: String(config.xmlsNaoLancadosDias),
   };

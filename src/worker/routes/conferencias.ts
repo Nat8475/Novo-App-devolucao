@@ -34,6 +34,7 @@ import {
   pecasPorCodigo,
 } from '../services/conferencia';
 import { catalogoDoFornecedor, gtinEmOutroProduto } from '../services/produtos';
+import { entregasWebhook } from '../services/webhooks';
 import type { AppEnv } from '../tipos';
 import { lerId, validarJson } from '../validacao';
 import { auditarProduto } from './produtos';
@@ -433,6 +434,17 @@ export const rotasConferencias = new Hono<AppEnv>()
             detalhe: observacao ? `${frase}. Observação: ${observacao}` : frase,
           },
         ),
+        ...(await entregasWebhook(db, quem, [
+          {
+            evento: 'conferencia.concluida',
+            dados: {
+              conferencia: id,
+              transferencia: codigoTransferencia(transferencia.id),
+              divergente: resumo.divergente,
+              resultado: frase,
+            },
+          },
+        ])),
       ]);
       return c.json({ ok: true, divergente: resumo.divergente, detalhe: frase });
     },

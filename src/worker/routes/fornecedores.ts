@@ -11,6 +11,7 @@ import { criarDb, type Db } from '../db/cliente';
 import { lerConfiguracao } from '../db/configuracoes';
 import { comerciais, filiais, fornecedores, fornecedoresComerciais } from '../db/schema';
 import { exigirPermissao } from '../middleware/sessao';
+import { emitirWebhook } from '../services/webhooks';
 import type { AppEnv } from '../tipos';
 import { validarCampos } from '../services/campos-personalizados';
 import { lerId, validarJson } from '../validacao';
@@ -152,6 +153,17 @@ export const rotasFornecedores = new Hono<AppEnv>()
         ...dados,
         origem: 'manual',
       });
+      await emitirWebhook(db, c.get('usuario'), [
+        {
+          evento: 'fornecedor.criado',
+          dados: {
+            id: criado.id,
+            cnpj: dados.cnpj,
+            razaoSocial: dados.razaoSocial,
+            origem: 'manual',
+          },
+        },
+      ]);
       return c.json({ id: criado.id }, 201);
     },
   )

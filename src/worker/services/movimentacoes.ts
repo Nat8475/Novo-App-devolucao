@@ -21,6 +21,7 @@ import { registrarAuditoria } from '../db/auditoria';
 import type { Db } from '../db/cliente';
 import { lerConfiguracao } from '../db/configuracoes';
 import { notas, transferencias, transferenciasNotas, vendas } from '../db/schema';
+import { dadosDasNotas, entregasWebhook, eventosPorNota } from './webhooks';
 
 /** O D1 aceita no máximo 100 parâmetros por comando: listas grandes vão em partes. */
 const TAMANHO_PARTE = 90;
@@ -165,6 +166,18 @@ export async function registrarVenda(
         ip,
       }),
     ),
+    ...(await entregasWebhook(db, usuario, [
+      {
+        evento: 'venda.registrada',
+        dados: {
+          motivo: dados.motivo,
+          valor: dados.valorCentavos == null ? null : dados.valorCentavos / 100,
+          data: dados.data,
+          numeroDocumento: dados.numeroDocumento,
+          nfds: await dadosDasNotas(db, ids),
+        },
+      },
+    ])),
   ] as unknown as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]);
   const venda = (inserida as { id: number }[])[0].id;
   return { ok: true, venda, notas: ids.length };
@@ -243,6 +256,11 @@ export async function reabrirNotas(
         ip,
       });
     }),
+    ...(await entregasWebhook(
+      db,
+      usuario,
+      await eventosPorNota(db, 'nota.reaberta', ids, { motivo: dados.motivo }),
+    )),
   ] as unknown as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]);
   return {
     ok: true,
@@ -328,6 +346,11 @@ export async function localizarNoCd(
         ip,
       }),
     ),
+    ...(await entregasWebhook(
+      db,
+      usuario,
+      await eventosPorNota(db, 'nfd.localizada', ids, { ondeEstava: dados.ondeEstava }),
+    )),
   ] as unknown as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]);
   return { ok: true, notas: ids.length };
 }

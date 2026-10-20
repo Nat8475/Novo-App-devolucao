@@ -20,6 +20,7 @@ import {
 import { registrarAuditoria, type RegistroAuditoria } from '../db/auditoria';
 import type { Db } from '../db/cliente';
 import { lerConfiguracao } from '../db/configuracoes';
+import { dadosTransferencia, entregasWebhook } from './webhooks';
 import {
   auditoria,
   comprovantes,
@@ -549,6 +550,15 @@ export async function criarTransferencia(
           },
         }),
       ),
+      ...(await entregasWebhook(db, autor, [
+        {
+          evento: 'transferencia.criada',
+          dados: await dadosTransferencia(db, criada.id, ids, {
+            agendadaPara: dados.agendadaPara,
+            tipoFrete: dados.tipoFrete,
+          }),
+        },
+      ])),
     ]);
   } catch (erro) {
     await db.delete(transferencias).where(eq(transferencias.id, criada.id));
@@ -646,6 +656,16 @@ export async function reagendarTransferencia(
         depois: { transferenciaId: id, detalhe: `${codigo} ${detalhe}` },
       }),
     ),
+    ...(await entregasWebhook(db, autor, [
+      {
+        evento: 'transferencia.reagendada',
+        dados: await dadosTransferencia(db, id, ids, {
+          agendadaPara: dados.agendadaPara,
+          antes,
+          motivo: dados.motivo,
+        }),
+      },
+    ])),
   ]);
   return { ok: true };
 }
@@ -707,6 +727,12 @@ export async function cancelarTransferencia(
         },
       }),
     ),
+    ...(await entregasWebhook(db, autor, [
+      {
+        evento: 'transferencia.cancelada',
+        dados: await dadosTransferencia(db, id, ids, { motivo }),
+      },
+    ])),
   ]);
   return { ok: true, notas: ids.length };
 }
@@ -816,6 +842,16 @@ export async function registrarEntrega(
         },
       }),
     ),
+    ...(await entregasWebhook(db, autor, [
+      {
+        evento: 'entrega.registrada',
+        dados: await dadosTransferencia(db, id, ids, {
+          entregueEm: pedido.entregueEm,
+          pelaFilial: pedido.confirmacaoId != null,
+          comprovantes: arquivos,
+        }),
+      },
+    ])),
   ]);
   return { ok: true, notas: ids.length };
 }
