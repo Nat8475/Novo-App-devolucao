@@ -8,11 +8,12 @@ import { formatarCnpj } from '@/shared/cnpj';
 import { formatarData } from '@/shared/formatacao';
 import { escaparHtml, montarHtmlRelatorio, textoDaCelula } from '@/shared/relatorios-html';
 import { parteDeAnexo, paraBase64 } from '@/shared/emails/mime';
+import { aplicarVariaveis, dataBrasilia } from '@/shared/emails/modelo-nfd';
 import {
   agendamentoDevido,
   chaveDaAssinatura,
   pedidoRelatorioSchema,
-  RELATORIOS_AGENDADOS,
+  TIPOS_RELATORIO,
   tituloRelatorio,
   type PedidoRelatorioValido,
 } from '@/shared/relatorios';
@@ -26,6 +27,7 @@ import {
   relatorios,
   usuarios,
 } from '../db/schema';
+import { enderecosDoAlerta } from './alertas';
 import { LOGO, receberAnexos, type EnvEmails } from './emails-nfd';
 import { destinos, falhaInicial, gravarMensagens, prepararContas } from './emails-mensagens';
 import { contarPaginas, prepararGeradorPdf } from './gerador-pdf';
@@ -228,22 +230,33 @@ async function autorDosAgendados(db: Db, env: { ADMIN_INICIAL_EMAIL?: string }) 
     : null;
 }
 
-/** Monta e envia o e-mail do relatório agendado com o PDF anexo. */
-async function enviarPorEmail(
+/**
+ * Monta e envia o e-mail do relatório com o PDF anexo (agendados e "Enviar por e-mail" da tela).
+ * Com `agendadoPara`, a mensagem fica pronta na fila e o cron dos e-mails envia na hora.
+ */
+export async function enviarPorEmail(
   db: Db,
   env: EnvRelatorios,
   r: LinhaRelatorio,
   para: string[],
   autor: { id: number; email: string; nome: string },
   fetcher: typeof fetch,
+  opcoes: {
+    modelo: { assunto: string; abertura: string };
+    momento: number;
+    agendadoPara?: number | null;
+    local?: boolean;
+  },
 ): Promise<{ emailId: number; erro: string | null }> {
   const objeto = r.chaveR2 ? await env.ARQUIVOS.get(r.chaveR2) : null;
   if (!objeto) throw new Error('O PDF do relatório não está no armazenamento.');
   const pdf = new Uint8Array(await objeto.arrayBuffer());
-  const contas = await prepararContas(db, env, false, fetcher);
+  const contas = await prepararContas(db, env, opcoes.local ?? false, fetcher);
   const d = destinos(contas, para, []);
-  const falha = falhaInicial(contas, d.para, 'O relatório agendado está sem destinatários.');
-  const texto = `Segue o relatório ${r.titulo}, gerado pelo RMS Transben (envio agendado).`;
+  const falha = falhaInicial(contas, d.para, 'O relatório está sem destinatários com e-mail.');
+  const momento = opcoes.agendadoPara ?? opcoes.momento;
+  const variaveis = { relatorio: r.titulo, data: dataBrasilia(momento) };
+  const texto = aplicarVariaveis(opcoes.modelo.abertura, variaveis);
   const [criado] = await gravarMensagens(
     db,
     env,
@@ -254,7 +267,7 @@ async function enviarPorEmail(
       partes: [
         {
           montado: {
-            assunto: `Relatório ${r.titulo}`,
+            assunto: aplicarVariaveis(opcoes.modelo.assunto, variaveis),
             previa: texto,
             texto,
             html: `<p>${escaparHtml(texto)}</p>`,
@@ -266,7 +279,7 @@ async function enviarPorEmail(
       copia: d.copia,
       reais: d.reais,
       modo: d.modo,
-      agendadoPara: null,
+      agendadoPara: opcoes.agendadoPara ?? null,
       falhaInicial: falha,
     },
     contas,
@@ -310,7 +323,7 @@ export async function enviarRelatoriosAgendados(
   const { agendamentos } = await lerConfiguracao(db, 'relatorios');
   let enviados = 0;
   let falhas = 0;
-  for (const tipo of RELATORIOS_AGENDADOS) {
+  for (const tipo of TIPOS_RELATORIO) {
     const ag = agendamentos[tipo];
     const devido = agendamentoDevido(tipo, ag, momento);
     if (!devido) continue;
@@ -347,9 +360,10 @@ export async function enviarRelatoriosAgendados(
         db,
         env,
         gerado.relatorio,
-        ag.destinatarios,
+        await enderecosDoAlerta(db, ag.destinatarios, []),
         autor,
         fetcher,
+        { modelo: ag.modelo, momento },
       );
       await marcar({
         situacao: email.erro ? 'falhou' : 'enviado',
