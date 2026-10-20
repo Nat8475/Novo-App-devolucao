@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { Permissao } from './permissoes';
 
 /**
  * Campos personalizados (requisitos §17; rodada 3c, "Listas e campos"): campos criados pelo Admin
@@ -12,6 +13,13 @@ export const ROTULOS_ENTIDADE_CAMPO: Record<EntidadeCampo, string> = {
   nota: 'NFD',
   fornecedor: 'Fornecedor',
   transferencia: 'Transferência',
+};
+
+/** Quem grava os valores em cada entidade (a mesma permissão de quem altera a entidade). */
+export const PERMISSOES_VALORES_CAMPO: Record<EntidadeCampo, Permissao[]> = {
+  nota: ['lancarNfd', 'lancamentoManual'],
+  fornecedor: ['cadastrarFornecedores'],
+  transferencia: ['gerenciarTransferencias'],
 };
 
 export const TIPOS_CAMPO = ['texto', 'numero', 'data', 'lista', 'sim-nao'] as const;

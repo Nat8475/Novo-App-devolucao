@@ -9,10 +9,10 @@ import {
   nomeRepetido,
   novoCampoSchema,
   ordemCamposSchema,
+  PERMISSOES_VALORES_CAMPO,
   valoresCamposSchema,
   type EntidadeCampo,
 } from '@/shared/campos-personalizados';
-import type { Permissao } from '@/shared/permissoes';
 import { registrarAuditoria } from '../db/auditoria';
 import { criarDb, type Db } from '../db/cliente';
 import { camposPersonalizados, fornecedores, notas, transferencias } from '../db/schema';
@@ -22,13 +22,6 @@ import type { AppEnv } from '../tipos';
 import { lerId, validarJson } from '../validacao';
 
 const ERRO_NOME = 'Já existe um campo com este nome aqui.';
-
-/** Quem grava os valores em cada entidade (a mesma permissão de quem altera a entidade). */
-const PERMISSAO_VALORES: Record<EntidadeCampo, Permissao[]> = {
-  nota: ['lancarNfd', 'lancamentoManual'],
-  fornecedor: ['cadastrarFornecedores'],
-  transferencia: ['gerenciarTransferencias'],
-};
 
 const entidadeSchema = z.object({ entidade: z.enum(ENTIDADES_CAMPO) });
 
@@ -137,7 +130,7 @@ export const rotasCamposPersonalizados = new Hono<AppEnv>()
       const id = lerId(c.req.param('id'));
       if (!entidade || !id) return c.json({ erro: 'Registro não encontrado.' }, 404);
       const doUsuario = c.get('usuario')?.permissoes ?? [];
-      if (!PERMISSAO_VALORES[entidade].some((p) => doUsuario.includes(p))) {
+      if (!PERMISSOES_VALORES_CAMPO[entidade].some((p) => doUsuario.includes(p))) {
         return c.json(
           { erro: 'Você não tem permissão para esta ação. Fale com o administrador.' },
           403,
