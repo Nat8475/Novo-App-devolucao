@@ -12,10 +12,11 @@ Nenhuma tarefa rodando agora. A rodada de subagentes da nuvem (19/10) foi **para
 |---|---|---|---|
 | `agente/base-fase-3` | Tabelas da Fase 3 e migração, binding do Browser Rendering nos dois ambientes, `docs/fase-3-contratos.md` | Parece completa (3 commits); conferir a migração antes de juntar. **Única que mexe no banco** | `db/schema.ts`, `migrations/`, `wrangler.jsonc`, `worker-configuration.d.ts` |
 | `agente/status` | Nomes e cores dos status com verificação de contraste, aplicados nas telas e no e-mail de reabertura; validação dos padrões de texto de classificação | Último commit é rascunho (teste de tela pela metade) | `shared/status-config`, `pagina-listas-editaveis`, `components/situacao`, `shared/nfe/` |
-| `agente/admin-geral` | API do aviso geral, manutenção, identidade e organização do menu; formato de peso e data | Telas pela metade (último commit é rascunho) | `pagina-aviso-geral`, `pagina-identidade-e-padroes`, `pagina-organizacao-do-menu`, `shell/faixa-aviso-geral`, `shell/itens-visiveis`, `features/sistema/`, `routes/sistema`, tela de entrar |
 | `agente/preferencias` | API das preferências do §16, padrões e travas do Admin; aparência, modos do menu, atalhos globais e tela inicial | Meu perfil pela metade (último commit é rascunho) | `shared/preferencias`, `padroes-usuarios`, `features/perfil`, menus e barras do shell, `atalhos-globais`, `routes/perfil` |
 
 **Auditoria juntada (19/10):** `agente/auditoria` entrou na `claude/tarefas-pendentes-do400g` (ver "Pronto"); as outras quatro continuam como rascunho.
+
+**Admin geral terminada (19/10):** `agente/admin-geral` passou no `npm run check` e espera o pull request (ver "Pronto").
 
 Cada branch parte do commit `8f6442d` (estrutura comum) e só mexe nas suas áreas; dá para juntar uma por uma.
 
@@ -25,9 +26,9 @@ Cada branch parte do commit `8f6442d` (estrutura comum) e só mexe nas suas áre
 
 **Painel Admin** (protótipo da rodada 7, `5-painel-admin.html`; e rodadas 3c e 5):
 - [x] Menu na ordem e nos grupos do protótipo — feito na estrutura comum (19/10), com telas provisórias.
-- [ ] Aviso geral e manutenção agendada (faixa no topo, tela "Sistema em manutenção").
-- [ ] Identidade e padrões completa: logo, nome, ícone da aba, formato de dados (casas do peso, data), **padrões dos usuários novos e travas**. Hoje só tem Sessão.
-- [ ] Organização do menu (ordem, grupos e itens ocultos para todos, com prévia).
+- [x] Aviso geral e manutenção agendada (faixa no topo, tela "Sistema em manutenção").
+- [ ] Identidade e padrões completa: logo, nome, ícone da aba, formato de dados (casas do peso, data) feitos em `agente/admin-geral`; faltam os **padrões dos usuários novos e travas** (`agente/preferencias`).
+- [x] Organização do menu (ordem, grupos e itens ocultos para todos, com prévia).
 - [ ] Listas editáveis: **status (nome e cor)** com verificação de contraste; padrões de texto de classificação.
 - [ ] Campos personalizados (em NFDs, fornecedores e transferências; aparecem nos cadastros, filtros e exportação).
 - [ ] Prazos e alertas (§11).
@@ -66,6 +67,11 @@ Cada branch parte do commit `8f6442d` (estrutura comum) e só mexe nas suas áre
 5. **Ligar o Meu DANFE de verdade:** publicar o segredo `CHAVE_CRIPTOGRAFIA` (`wrangler secret put CHAVE_CRIPTOGRAFIA`, 32 bytes em base64) em cada ambiente e cadastrar a chave da API em Painel Admin › Integrações. Conferir na primeira consulta real se buscar de novo a mesma chave é cobrado.
 
 ## Pronto
+
+- **19/10/2026 · PC** — **Painel Admin geral** (branch `agente/admin-geral`, aguardando pull request). Sem migração. `npm run check` (530 testes) e os testes de tela do Painel Admin, menu, shell, acesso e retenção passando.
+  - **Aviso geral e manutenção** (`/painel-admin/aviso-geral`; regras em `src/shared/aviso-geral.ts`, API em `routes/sistema.ts`): faixa no topo, no Modo TV e na tela de login; manutenção programada avisa uma hora antes e, durante ela, a API responde 503 (`middleware/sistema.ts`) e as telas mostram "Sistema em manutenção" para quem não tem o Painel Admin. `/api/saude` fica fora dessa verificação.
+  - **Identidade** (logo, nome, ícone da aba; imagens sem uso apagadas pela tarefa agendada) e **formato de dados** (casas do peso e formato da data) aplicados em `formatarPeso`/`formatarData`, documentos e e-mails.
+  - **Organização do menu** (ordem, grupos e itens ocultos para todos, com prévia; `src/shared/organizacao-menu.ts`, `shell/itens-visiveis.ts`).
 
 - **19/10/2026 · Nuvem** — **Auditoria, armazenamento e backup** (branch `agente/auditoria`, juntada na `claude/tarefas-pendentes-do400g`). Sem migração. `npm run check` (501 testes) e os 68 testes de tela passando.
   - **Auditoria** (`/painel-admin/auditoria`, permissão "Auditoria"; rodada 3c): lista com filtros (período, usuário, ação, registro, busca), "de → para" de cada alteração, detalhe e exportação CSV (exige "Exportar dados" e fica registrada). Nomes amigáveis das ações em `src/shared/auditoria.ts`; segredos nunca aparecem. API em `src/worker/routes/auditoria.ts`.

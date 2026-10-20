@@ -37,6 +37,8 @@ function horaBrasilia(ms: number) {
  *   manutenção"; o coletor guarda as leituras e as envia quando o sistema voltar.
  */
 export const aplicarSistema = createMiddleware<AppEnv>(async (c, next) => {
+  // A verificação de saúde não depende do banco responder às configurações.
+  if (c.req.path === '/api/saude') return next();
   const { avisoGeral, identidade } = await lerConfigSistema(criarDb(c.env.DB));
   definirFormatoDados(identidade.formato);
   const { manutencao } = avisoGeral;
