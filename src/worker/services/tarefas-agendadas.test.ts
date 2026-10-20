@@ -461,9 +461,17 @@ describe('XMLs de notas não lançadas', () => {
 describe('tarefas agendadas', () => {
   it('limpezas só às 3h de Brasília', () => {
     const nomes = (momento: number) => tarefasDoMomento(amb.env, momento).map((t) => t.nome);
-    expect(nomes(Date.UTC(2026, 9, 13, 14, 5))).toEqual(['fila de e-mails']);
+    expect(nomes(Date.UTC(2026, 9, 13, 14, 5))).toEqual([
+      'fila de e-mails',
+      'alertas por tipo',
+      'notificações',
+    ]);
     expect(nomes(Date.UTC(2026, 9, 13, 6, 5))).toEqual([
       'fila de e-mails',
+      'alertas por tipo',
+      'notificações',
+      'retenção das notificações',
+      'retenção dos envios de alertas',
       'lembrete à filial',
       'retenção das fotos',
       'retenção dos XMLs',

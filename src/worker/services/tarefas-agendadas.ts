@@ -8,6 +8,7 @@ import { processarFilaDeEmails } from './emails-nfd';
 import { enviarLembreteFilial } from './emails-transferencia';
 import { lembrarFiliais } from './tarefas-lembrete-filial';
 import { apagarArquivosNaoLancados } from './tarefas-arquivos-nao-lancados';
+import { limpezasDeAlertas, tarefasDeAlertas } from './tarefas-alertas';
 import { apagarLixeiraVencida } from './tarefas-lixeira';
 import { apagarAcessosVencidos } from './tarefas-retencao-acessos';
 import { apagarComprovantesVencidos } from './tarefas-retencao-comprovantes';
@@ -43,11 +44,13 @@ export function tarefasDoMomento(env: Bindings, momento: number): Tarefa[] {
         return partes.length ? `E-mails da fila: ${partes.join('; ')}.` : null;
       },
     },
+    ...tarefasDeAlertas(db, env, momento),
   ];
   if (!naHoraDaLimpeza(momento)) return tarefas;
   // Lembrete à filial: uma vez por dia, junto das limpezas (a regra conta em dias).
   return [
     ...tarefas,
+    ...limpezasDeAlertas(db, momento),
     {
       nome: 'lembrete à filial',
       executar: async () => {

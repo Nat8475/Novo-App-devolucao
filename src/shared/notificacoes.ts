@@ -52,3 +52,34 @@ export function canalDoTipo(
 ): CanalNotificacao {
   return preferencias[tipo] ?? CANAL_NOTIFICACAO_PADRAO;
 }
+
+/** Tipos que a pessoa vê no sininho (os pedidos só por e-mail ficam fora). */
+export function tiposNoSininho(
+  preferencias: z.infer<typeof preferenciasNotificacoesSchema>,
+): TipoNotificacao[] {
+  return IDS_TIPOS_NOTIFICACAO.filter((t) => canalDoTipo(preferencias, t).sistema);
+}
+
+/** Abas da lista de notificações (rodada 5): todas, menções e falhas. */
+export const FILTROS_NOTIFICACOES = { todas: 'Todas', mencoes: 'Menções', falhas: 'Falhas' };
+
+export type FiltroNotificacoes = keyof typeof FILTROS_NOTIFICACOES;
+
+/** Tipos de cada aba. */
+export function tiposDoFiltro(filtro: FiltroNotificacoes, tipos: readonly TipoNotificacao[]) {
+  if (filtro === 'mencoes') return tipos.filter((t) => t === 'mencao');
+  if (filtro === 'falhas') return tipos.filter((t) => t === 'email-falha');
+  return [...tipos];
+}
+
+/** Filtros da lista (da URL da API): valor inválido volta ao padrão. */
+export const filtroNotificacoesSchema = z.object({
+  filtro: z.enum(['todas', 'mencoes', 'falhas']).catch('todas'),
+  /** Paginação: notificações com id menor que este. */
+  antesDe: z.coerce.number().int().positive().optional().catch(undefined),
+});
+
+/** Marcar como lidas: as escolhidas ou, sem `ids`, todas. */
+export const marcarLidasSchema = z.object({
+  ids: z.array(z.number().int().positive()).min(1).max(200).optional(),
+});
