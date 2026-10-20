@@ -10,18 +10,16 @@ const horario = (padrao: string) =>
 const diaSemana = (padrao: number) => z.number().int().min(0).max(6).default(padrao);
 
 /** Agendamento de um relatório por e-mail (rodada 5, "Agendar envio"; horários de Brasília). */
-const agendamento = <T extends z.ZodRawShape>(padraoHorario: string, extra: T) =>
-  z
-    .object({
-      ligado: z.boolean().default(false),
-      horario: horario(padraoHorario),
-      destinatarios: listaEmailsSchema.default([]),
-      ...extra,
-    })
-    .refine((a) => !a.ligado || a.destinatarios.length > 0, {
-      error: 'Informe pelo menos um destinatário para o envio agendado.',
-    })
-    .prefault({});
+const agendamento = (padraoHorario: string) =>
+  z.object({
+    ligado: z.boolean().default(false),
+    horario: horario(padraoHorario),
+    destinatarios: listaEmailsSchema.default([]),
+  });
+
+const comDestinatario = (a: { ligado: boolean; destinatarios: string[] }) =>
+  !a.ligado || a.destinatarios.length > 0;
+const SEM_DESTINATARIO = { error: 'Informe pelo menos um destinatário para o envio agendado.' };
 
 /**
  * Relatórios em PDF (requisitos §12): cabeçalho, rodapé e cor do PDF e os envios agendados.
@@ -44,12 +42,21 @@ export const relatoriosConfigSchema = z.object({
   reservaLigada: z.boolean().default(true),
   agendamentos: z
     .object({
-      diario: agendamento('18:30', {}),
-      semanal: agendamento('07:30', { diaSemana: diaSemana(1) }),
-      mensal: agendamento('07:30', {
-        diaMes: z.number().int().min(1).max(28, 'Escolha um dia de 1 a 28.').default(1),
-      }),
-      pendentes: agendamento('16:00', { diaSemana: diaSemana(5) }),
+      diario: agendamento('18:30').refine(comDestinatario, SEM_DESTINATARIO).prefault({}),
+      semanal: agendamento('07:30')
+        .extend({ diaSemana: diaSemana(1) })
+        .refine(comDestinatario, SEM_DESTINATARIO)
+        .prefault({}),
+      mensal: agendamento('07:30')
+        .extend({
+          diaMes: z.number().int().min(1).max(28, 'Escolha um dia de 1 a 28.').default(1),
+        })
+        .refine(comDestinatario, SEM_DESTINATARIO)
+        .prefault({}),
+      pendentes: agendamento('16:00')
+        .extend({ diaSemana: diaSemana(5) })
+        .refine(comDestinatario, SEM_DESTINATARIO)
+        .prefault({}),
     })
     .prefault({}),
 });

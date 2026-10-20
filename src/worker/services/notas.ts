@@ -373,3 +373,17 @@ export async function detalharNota(db: Db, id: number, agora = Date.now()) {
 }
 
 export type DetalheNota = NonNullable<Awaited<ReturnType<typeof detalharNota>>>;
+
+/**
+ * Condição dos filtros da lista e os dias em armazenagem, para a exportação (requisitos §12): as
+ * mesmas notas que a lista mostra, sem paginar. Junte `fornecedores` na consulta.
+ */
+export async function condicaoDaListaDeNotas(
+  db: Db,
+  filtros: Omit<FiltrosNotas, 'pagina' | 'colunas' | 'ordem'>,
+  agora = Date.now(),
+) {
+  const { prazoDias } = await lerConfiguracao(db, 'alertaNotaParada');
+  const { dias, parada } = expressoesParada(agora, prazoDias);
+  return { onde: condicaoDosFiltros(filtros, agora, parada), dias };
+}

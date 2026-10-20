@@ -22,7 +22,7 @@ export function crc32(bytes: Uint8Array): number {
 }
 
 /** ZIP sem compressão ("stored"): o .xlsx é só um ZIP com os XMLs. */
-export function zipar(arquivos: { nome: string; conteudo: Uint8Array }[]): Uint8Array {
+export function zipar(arquivos: { nome: string; conteudo: Uint8Array }[]): Uint8Array<ArrayBuffer> {
   const partes: Uint8Array[] = [];
   const central: Uint8Array[] = [];
   let posicao = 0;
@@ -122,7 +122,7 @@ function nomesDasAbas(abas: AbaXlsx[]): string[] {
   });
 }
 
-export function gerarXlsx(abas: AbaXlsx[]): Uint8Array {
+export function gerarXlsx(abas: AbaXlsx[]): Uint8Array<ArrayBuffer> {
   const nomes = nomesDasAbas(abas);
   const xml = (texto: string) => codificador.encode(texto);
   const cabecalho = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
