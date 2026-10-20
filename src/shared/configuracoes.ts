@@ -328,6 +328,10 @@ export const configuracoesSchema = {
       MINIMOS_RETENCAO.acessos,
     ),
     lixeira: prazoSchema('Lixeira', { quantidade: 30, unidade: 'dias' }),
+    /** Avisos do sininho (notificações), lidos ou não. */
+    notificacoes: prazoSchema('Notificações', { quantidade: 90, unidade: 'dias' }),
+    /** Histórico de envio dos alertas por tipo (último envio de cada tipo). */
+    alertasEnvios: prazoSchema('Envios dos alertas', { quantidade: 12, unidade: 'meses' }),
     /**
      * Fotos e comunicados enviados num lançamento que não foi concluído (ficam sem nota): a
      * limpeza diária apaga depois destes dias.

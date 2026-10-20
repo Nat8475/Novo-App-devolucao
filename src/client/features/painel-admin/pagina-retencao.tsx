@@ -58,6 +58,16 @@ const LINHAS: { campo: CampoPrazo; rotulo: string; dica: string; entraCom?: stri
     rotulo: 'Lixeira',
     dica: 'Itens excluídos podem ser restaurados até o prazo',
   },
+  {
+    campo: 'notificacoes',
+    rotulo: 'Notificações',
+    dica: 'Avisos do sininho de cada usuário, lidos ou não',
+  },
+  {
+    campo: 'alertasEnvios',
+    rotulo: 'Envios dos alertas',
+    dica: 'Registro de cada alerta enviado (o último envio aparece em Prazos e alertas)',
+  },
 ];
 
 const ROTULOS_CARIMBO: [keyof ConfigFotos['carimbo'], string][] = [
@@ -467,6 +477,8 @@ function paraFormulario(config: ConfigRetencao): RascunhoRetencao {
     relatorios: prazo(config.relatorios),
     acessos: prazo(config.acessos),
     lixeira: prazo(config.lixeira),
+    notificacoes: prazo(config.notificacoes),
+    alertasEnvios: prazo(config.alertasEnvios),
     arquivosNaoLancadosDias: String(config.arquivosNaoLancadosDias),
     xmlsNaoLancadosDias: String(config.xmlsNaoLancadosDias),
   };
