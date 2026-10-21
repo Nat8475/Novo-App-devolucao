@@ -11,7 +11,8 @@ import { useEnviarRelatorio, type DadosRelatorios } from './usar-relatorios';
 
 /**
  * "Enviar por e-mail" (rodada 5, tela 1): o PDF do relatório escolhido vai anexo, agora ou numa
- * data e hora (envio único). O envio recorrente fica em Painel Admin › Prazos e alertas.
+ * data e hora (envio único, gerado na hora). O envio recorrente fica em Painel Admin › Prazos e
+ * alertas.
  */
 export function PainelEnvio({
   titulo,
@@ -61,9 +62,9 @@ export function PainelEnvio({
     >
       {enviar.data ? (
         <Aviso>
-          {enviar.data.agendadoPara
-            ? `Envio agendado para ${formatarDiaHora(enviar.data.agendadoPara)}: ${enviar.data.relatorio.titulo}.`
-            : `E-mail enviado: ${enviar.data.relatorio.titulo}.`}
+          {enviar.data.relatorio
+            ? `E-mail enviado: ${enviar.data.relatorio.titulo}.`
+            : `Envio agendado para ${formatarDiaHora(enviar.data.agendadoPara!)}: ${titulo}. O PDF será gerado na hora do envio.`}
         </Aviso>
       ) : (
         <div className="flex flex-col gap-4">
@@ -99,7 +100,7 @@ export function PainelEnvio({
             <Campo
               id="envio-quando"
               rotulo="Data e hora do envio"
-              dica="O PDF é gerado agora e sai na hora marcada."
+              dica="O PDF é gerado na hora do envio, com os dados daquele momento."
             >
               <Entrada
                 id="envio-quando"

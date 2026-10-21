@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { asc, eq } from 'drizzle-orm';
 import { criarDb } from '../db/cliente';
-import { cargos, emailsFixos, fornecedores, usuarios } from '../db/schema';
+import { cargos, emailsFixos, filiais, fornecedores, usuarios } from '../db/schema';
 import { exigirPermissao } from '../middleware/sessao';
 import { ultimosEnvios } from '../services/alertas';
 import type { AppEnv } from '../tipos';
@@ -16,32 +16,44 @@ export const rotasAlertas = new Hono<AppEnv>()
   .use(exigirPermissao('painelAdmin'))
   .get('/', async (c) => {
     const db = criarDb(c.env.DB);
-    const [envios, listaFornecedores, pessoas, listaCargos, fixos] = await Promise.all([
-      ultimosEnvios(db),
-      db
-        .select({
-          id: fornecedores.id,
-          razaoSocial: fornecedores.razaoSocial,
-          alerta: fornecedores.alerta,
-        })
-        .from(fornecedores)
-        .where(eq(fornecedores.ativo, true))
-        .orderBy(asc(fornecedores.razaoSocial))
-        .all(),
-      db
-        .select({ id: usuarios.id, nome: usuarios.nome, email: usuarios.email })
-        .from(usuarios)
-        .where(eq(usuarios.ativo, true))
-        .orderBy(asc(usuarios.nome))
-        .all(),
-      db.select({ id: cargos.id, nome: cargos.nome }).from(cargos).orderBy(asc(cargos.nome)).all(),
-      db
-        .select({ email: emailsFixos.email })
-        .from(emailsFixos)
-        .where(eq(emailsFixos.ativo, true))
-        .orderBy(asc(emailsFixos.email))
-        .all(),
-    ]);
+    const [envios, listaFornecedores, pessoas, listaCargos, fixos, listaFiliais] =
+      await Promise.all([
+        ultimosEnvios(db),
+        db
+          .select({
+            id: fornecedores.id,
+            razaoSocial: fornecedores.razaoSocial,
+            cnpj: fornecedores.cnpj,
+            raizCnpj: fornecedores.raizCnpj,
+            alerta: fornecedores.alerta,
+          })
+          .from(fornecedores)
+          .where(eq(fornecedores.ativo, true))
+          .orderBy(asc(fornecedores.razaoSocial))
+          .all(),
+        db
+          .select({ id: usuarios.id, nome: usuarios.nome, email: usuarios.email })
+          .from(usuarios)
+          .where(eq(usuarios.ativo, true))
+          .orderBy(asc(usuarios.nome))
+          .all(),
+        db
+          .select({ id: cargos.id, nome: cargos.nome })
+          .from(cargos)
+          .orderBy(asc(cargos.nome))
+          .all(),
+        db
+          .select({ email: emailsFixos.email })
+          .from(emailsFixos)
+          .where(eq(emailsFixos.ativo, true))
+          .orderBy(asc(emailsFixos.email))
+          .all(),
+        db
+          .select({ id: filiais.id, codigo: filiais.codigo, nome: filiais.nome })
+          .from(filiais)
+          .orderBy(asc(filiais.codigo))
+          .all(),
+      ]);
     return c.json({
       envios,
       // Só os fornecedores com regra diferente do padrão (rodada 5, "Regras por fornecedor").
@@ -53,5 +65,10 @@ export const rotasAlertas = new Hono<AppEnv>()
           f.alerta.frequencia != null,
       ),
       opcoes: { usuarios: pessoas, cargos: listaCargos, fixos: fixos.map((f) => f.email) },
+      // Filtro dos relatórios agendados (fornecedor ou empresa e filial).
+      filtrosRelatorio: {
+        fornecedores: listaFornecedores.map(({ alerta: _, ...f }) => f),
+        filiais: listaFiliais,
+      },
     });
   });

@@ -2,7 +2,6 @@ import { FileDown, FileSpreadsheet, FileText, Mail } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { resumoAgenda } from '@/shared/alertas-config';
-import { formatarCnpj } from '@/shared/cnpj';
 import { formatarDiaHora, formatarTamanho } from '@/shared/formatacao';
 import {
   descreverPeriodo,
@@ -19,9 +18,10 @@ import { CarregandoCartoes } from '@/client/components/carregando';
 import { Situacao } from '@/client/components/situacao';
 import { Aviso } from '@/client/components/ui/aviso';
 import { Button } from '@/client/components/ui/button';
-import { Campo, Entrada, Selecao } from '@/client/components/ui/campo';
+import { Campo, Entrada } from '@/client/components/ui/campo';
 import { RequerPermissao } from '@/client/features/acesso/requer-permissao';
 import { cn } from '@/client/lib/utils';
+import { CamposFiltroRelatorio, type FiltroRelatorio } from './filtro-relatorio';
 import { PainelEnvio } from './painel-envio';
 import {
   enderecoPdf,
@@ -107,8 +107,11 @@ function periodoInicial(tipo: TipoRelatorio, hoje: string) {
 function FormularioRelatorio({ tipo, dados }: { tipo: TipoRelatorio; dados: DadosRelatorios }) {
   const info = RELATORIOS[tipo];
   const [periodo, setPeriodo] = useState(() => periodoInicial(tipo, dados.hoje));
-  const [alvo, setAlvo] = useState('');
-  const [filialId, setFilialId] = useState('');
+  const [filtro, setFiltro] = useState<FiltroRelatorio>({
+    fornecedorId: null,
+    raizCnpj: null,
+    filialId: null,
+  });
   const [enviando, setEnviando] = useState(false);
   const gerar = useGerarRelatorio();
   const excel = useExcelRelatorio();
@@ -116,22 +119,13 @@ function FormularioRelatorio({ tipo, dados }: { tipo: TipoRelatorio; dados: Dado
   const pedido: PedidoRelatorio = {
     tipo,
     ...(info.periodo === 'retrato' ? {} : periodo),
-    fornecedorId: alvo.startsWith('f:') ? Number(alvo.slice(2)) : null,
-    raizCnpj: alvo.startsWith('r:') ? alvo.slice(2) : null,
-    filialId: filialId ? Number(filialId) : null,
+    ...filtro,
   };
   const periodoValido =
     info.periodo === 'retrato' ||
     Boolean(periodo.inicio && periodo.fim && periodo.inicio <= periodo.fim);
   const existente = useRelatorioExistente(periodoValido ? pedido : null).data;
 
-  // Empresas com mais de um CNPJ podem ser escolhidas agrupadas (raiz do CNPJ).
-  const raizes = new Map<string, { nome: string; total: number }>();
-  for (const f of dados.opcoes.fornecedores) {
-    const r = raizes.get(f.raizCnpj);
-    raizes.set(f.raizCnpj, { nome: r?.nome ?? f.razaoSocial, total: (r?.total ?? 0) + 1 });
-  }
-  const empresas = [...raizes].filter(([, r]) => r.total > 1);
   const pronto = gerar.data?.relatorio;
   const agendamento = dados.agendamentos[tipo];
   const erro = gerar.error ?? excel.error;
@@ -194,37 +188,7 @@ function FormularioRelatorio({ tipo, dados }: { tipo: TipoRelatorio; dados: Dado
             </Campo>
           </>
         )}
-        <Campo id="rel-fornecedor" rotulo="Fornecedor ou empresa">
-          <Selecao id="rel-fornecedor" value={alvo} onChange={(e) => setAlvo(e.target.value)}>
-            <option value="">Todos</option>
-            {empresas.length > 0 && (
-              <optgroup label="Empresa (todos os CNPJs)">
-                {empresas.map(([raiz, r]) => (
-                  <option key={raiz} value={`r:${raiz}`}>
-                    {r.nome} · {r.total} CNPJs
-                  </option>
-                ))}
-              </optgroup>
-            )}
-            <optgroup label="Fornecedor (por CNPJ)">
-              {dados.opcoes.fornecedores.map((f) => (
-                <option key={f.id} value={`f:${f.id}`}>
-                  {f.razaoSocial} · {formatarCnpj(f.cnpj)}
-                </option>
-              ))}
-            </optgroup>
-          </Selecao>
-        </Campo>
-        <Campo id="rel-filial" rotulo="Filial">
-          <Selecao id="rel-filial" value={filialId} onChange={(e) => setFilialId(e.target.value)}>
-            <option value="">Todas</option>
-            {dados.opcoes.filiais.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.codigo} – {f.nome}
-              </option>
-            ))}
-          </Selecao>
-        </Campo>
+        <CamposFiltroRelatorio id="rel" opcoes={dados.opcoes} valor={filtro} aoMudar={setFiltro} />
       </div>
 
       {dados.modo === 'simulado' && (
