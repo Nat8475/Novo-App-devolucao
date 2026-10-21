@@ -177,22 +177,34 @@ describe('semanas seguidas', () => {
     expect(semanasSeguidas(new Map(), agora)).toBe(0);
   });
 
-  it('para na semana não cumprida; semana sem movimento não quebra', () => {
+  it('para na semana não cumprida', () => {
     const agora = dia(2026, 10, 21);
     const s = semanas(
       [dia(2026, 10, 19), true],
-      // 12/10: sem movimento
-      [dia(2026, 10, 5), true],
-      [dia(2026, 9, 28), false],
-      [dia(2026, 9, 21), true],
+      [dia(2026, 10, 12), true],
+      [dia(2026, 10, 5), false],
+      [dia(2026, 9, 28), true],
     );
     expect(semanasSeguidas(s, agora)).toBe(2);
+  });
+
+  it('semana passada sem transferência quebra a sequência', () => {
+    const agora = dia(2026, 10, 21);
+    const s = semanas(
+      [dia(2026, 10, 19), true],
+      // 12/10: sem transferência
+      [dia(2026, 10, 5), true],
+      [dia(2026, 9, 28), true],
+    );
+    expect(semanasSeguidas(s, agora)).toBe(1);
   });
 
   it('a semana atual em andamento não quebra a sequência', () => {
     const agora = dia(2026, 10, 21);
     const s = semanas([dia(2026, 10, 19), false], [dia(2026, 10, 12), true]);
     expect(semanasSeguidas(s, agora)).toBe(1);
+    // Semana atual ainda sem transferência também não zera.
+    expect(semanasSeguidas(semanas([dia(2026, 10, 12), true], [dia(2026, 10, 5), true]), agora)).toBe(2);
   });
 
   it('atravessa a virada do ano', () => {

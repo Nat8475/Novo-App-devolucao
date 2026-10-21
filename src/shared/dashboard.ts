@@ -263,16 +263,16 @@ export const SEMANAS_SEQUENCIA = 52;
 
 /**
  * Semanas seguidas, até a atual, em que a conquista foi cumprida ("3 semanas seguidas"; rodada 5,
- * bloco Conquistas do mês). `semanas` diz, pelo início de cada semana, se cumpriu. Semana sem
- * movimento (fora do mapa) não conta nem quebra; a atual, ainda em andamento, só conta se cumprida.
+ * bloco Conquistas do mês). `semanas` diz, pelo início de cada semana, se cumpriu. Semana passada
+ * sem transferência (fora do mapa) quebra a sequência, como a não cumprida. A atual, ainda em
+ * andamento, só conta se já estiver cumprida e nunca quebra (nem sem transferência ainda).
  */
 export function semanasSeguidas(semanas: Map<number, boolean>, agora: number): number {
   let seguidas = 0;
   let semana = inicioDaSemana(agora);
   for (let i = 0; i < SEMANAS_SEQUENCIA; i++, semana = inicioDaSemana(semana - 1)) {
-    const cumpriu = semanas.get(semana);
-    if (cumpriu) seguidas++;
-    else if (cumpriu === false && i > 0) break;
+    if (semanas.get(semana)) seguidas++;
+    else if (i > 0) break;
   }
   return seguidas;
 }
