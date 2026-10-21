@@ -52,7 +52,13 @@ test('tour no primeiro acesso, painel de ajuda, dicas e o Admin reapresentando o
     await page.getByRole('button', { name: 'Próximo' }).click();
   }
   await expect(passo.getByRole('heading', { name: 'Ajuda' })).toBeVisible();
+  // Espera gravar a conclusão: fechar a dica antes disso regravaria o tour como não concluído
+  // (a tela manda a preferência `tour` inteira) e ele voltaria depois do recarregar.
+  const gravouTour = page.waitForResponse(
+    (r) => r.url().endsWith('/api/perfil/preferencias') && r.request().method() === 'PATCH',
+  );
   await page.getByRole('button', { name: 'Concluir' }).click();
+  await gravouTour;
   await expect(passo).toHaveCount(0);
 
   // Dica da tela, fechável.
@@ -61,8 +67,8 @@ test('tour no primeiro acesso, painel de ajuda, dicas e o Admin reapresentando o
   await dica.getByRole('button', { name: 'Fechar a dica' }).click();
   await expect(dica).toHaveCount(0);
 
-  // Painel de ajuda da tela atual e de outras telas.
-  await page.getByRole('button', { name: 'Ajuda' }).first().click();
+  // Painel de ajuda da tela atual e de outras telas (antes de abrir, a bolinha das novidades).
+  await page.getByRole('button', { name: 'Ajuda (há novidades)' }).first().click();
   const painel = page.getByRole('dialog', { name: 'Ajuda' });
   await expect(painel.getByRole('heading', { name: 'Notas' })).toBeVisible();
   await painel.getByRole('button', { name: 'Conferência' }).click();
