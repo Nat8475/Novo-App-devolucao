@@ -14,6 +14,30 @@ export type Novidade = {
 export const NOVIDADES: Novidade[] = [
   {
     data: '2026-10-20',
+    titulo: 'Tabelas do seu jeito',
+    texto:
+      'Em Meu perfil › Preferências: escolha e ordene as colunas da lista de notas, quantas notas por página, linhas zebradas, cabeçalho e primeira coluna fixos.',
+  },
+  {
+    data: '2026-10-20',
+    titulo: 'Enviar relatório por e-mail',
+    texto:
+      'Na tela Relatórios, use "Enviar por e-mail" para mandar o PDF agora ou numa data e hora. Quem tem a permissão "Gerar e enviar relatórios" vê o botão.',
+  },
+  {
+    data: '2026-10-20',
+    titulo: 'Fale com o administrador pela ajuda',
+    texto:
+      'No painel de ajuda (F1), escreva para o administrador: a mensagem chega no sininho dele. Ali também ficam os atalhos de teclado.',
+  },
+  {
+    data: '2026-10-20',
+    titulo: 'Arraste para mudar a ordem',
+    texto:
+      'Os blocos do Dashboard (Editar painel) agora mudam de ordem arrastando. As setas continuam funcionando.',
+  },
+  {
+    data: '2026-10-20',
     titulo: 'E-mail de boas-vindas para quem é cadastrado',
     texto:
       'Ao cadastrar um usuário, ele recebe um e-mail avisando que já pode entrar com a conta Google.',

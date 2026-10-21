@@ -15,6 +15,7 @@ Os dois leem este arquivo. **As regras daqui valem para os dois e não se decide
 
 1. `npm run check` passando (tipos, lint, formatação e testes).
 2. Atualize `docs/andamento.md`: o que fez, o que falta, decisões novas.
+   - Se o trabalho vai para a `Main` e muda algo que o usuário vê, acrescente a novidade no topo de `src/shared/ajuda/novidades.ts` ("O que há de novo" da ajuda): data, título e texto curtos, na linguagem de quem usa o sistema (tom de `docs/design.md` §16).
 3. Commit e push. **Nada fica só na máquina**: a outra sessão só vê o que está no GitHub.
 
 ## 2. Branches e conflitos
