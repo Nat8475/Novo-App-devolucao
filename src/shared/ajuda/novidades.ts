@@ -1,8 +1,11 @@
 /**
  * "O que há de novo" na ajuda (requisitos §19.7). Os desenvolvedores acrescentam um item no topo
  * a cada entrega, na linguagem de quem usa o sistema (glossário e tom de design.md §16).
- * A data (AAAA-MM-DD) marca o que a pessoa já viu (`preferencias.novidadesVistasEm`).
+ * O que a pessoa já viu é contado por item (`preferencias.novidadesVistas`): como a lista só
+ * cresce no topo, as últimas N são as vistas. Por isso, não tire nem reordene itens antigos.
  */
+
+import type { Preferencias } from '../preferencias';
 
 export type Novidade = {
   data: string;
@@ -74,16 +77,19 @@ export const NOVIDADES: Novidade[] = [
   },
 ];
 
-/** Data da novidade mais recente (`null` sem novidades). */
-export const ultimaNovidade = (novidades: readonly Novidade[] = NOVIDADES) =>
-  novidades[0]?.data ?? null;
+type Vistas = Pick<Preferencias, 'novidadesVistas' | 'novidadesVistasEm'>;
 
-/** A novidade ainda não foi vista: é mais nova que a última data que a pessoa viu. */
-export const novidadeNaoVista = (novidade: Novidade, vistasEm: string | null) =>
-  vistasEm === null || novidade.data > vistasEm;
-
-/** Tem alguma novidade que a pessoa ainda não viu (bolinha "novo"). */
-export const temNovidadeNaoVista = (
-  vistasEm: string | null,
+/**
+ * Quantas novidades a pessoa ainda não viu: as primeiras da lista (marca "Novo"; com alguma, o
+ * botão de ajuda ganha a bolinha). Sem a contagem, converte a preferência antiga: contam como
+ * vistas as novidades com data até `novidadesVistasEm`.
+ */
+export function novidadesNaoVistas(
+  { novidadesVistas, novidadesVistasEm }: Vistas,
   novidades: readonly Novidade[] = NOVIDADES,
-) => novidades.some((n) => novidadeNaoVista(n, vistasEm));
+) {
+  const vistas =
+    novidadesVistas ??
+    (novidadesVistasEm === null ? 0 : novidades.filter((n) => n.data <= novidadesVistasEm).length);
+  return Math.max(0, novidades.length - vistas);
+}
