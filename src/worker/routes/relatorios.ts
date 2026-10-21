@@ -31,10 +31,10 @@ import { montarExportacao } from '../services/exportacao';
 import { lerChavePdfshift, prepararGeradorPdf, SERVICO_PDFSHIFT } from '../services/gerador-pdf';
 import { enderecoLocal } from '../services/gmail';
 import { inicioDoDia, inicioDoMes } from '../services/lancamento';
-import { enderecosDoAlerta } from '../services/alertas';
 import {
+  agendarEnvioUnico,
   assinaturaDoPedido,
-  enviarPorEmail,
+  gerarEEnviarRelatorio,
   gerarRelatorio,
   nomeArquivoPdf,
   relatorioPronto,
@@ -186,8 +186,8 @@ export const rotasRelatorios = new Hono<AppEnv>()
   )
 
   /**
-   * "Enviar por e-mail": gera (ou reaproveita) o PDF e envia agora ou numa data e hora (a
-   * mensagem fica pronta na fila e o cron dos e-mails envia na hora).
+   * "Enviar por e-mail": agora, gera (ou reaproveita) o PDF e envia; numa data e hora, guarda só
+   * o pedido e os destinatários, e o cron gera o PDF e envia na hora marcada.
    */
   .post(
     '/enviar',
@@ -201,32 +201,49 @@ export const rotasRelatorios = new Hono<AppEnv>()
       }
       const db = criarDb(c.env.DB);
       const usuario = c.get('usuario')!;
-      const local = enderecoLocal(c.req.url);
-      const gerado = await gerarRelatorio(db, c.env, pedido, { usuarioId: usuario.id, local });
-      if (!gerado.ok) return c.json({ erro: gerado.erro }, 502);
-      const [para, { agendamentos }] = await Promise.all([
-        enderecosDoAlerta(db, destinatarios, []),
-        lerConfiguracao(db, 'relatorios'),
-      ]);
-      const email = await enviarPorEmail(
+      const ip = c.req.header('cf-connecting-ip') ?? null;
+      if (agendadoPara != null) {
+        const linha = await agendarEnvioUnico(
+          db,
+          { pedido, destinatarios, autorId: usuario.id },
+          agendadoPara,
+        );
+        await registrarAuditoria(db, {
+          ...quem(usuario),
+          acao: 'relatorio.agendado',
+          entidade: 'relatorio',
+          depois: { envio: linha.id, pedido, destinatarios, agendadoPara },
+          ip,
+        });
+        return c.json({ emailId: null, relatorio: null, agendadoPara });
+      }
+      const { agendamentos } = await lerConfiguracao(db, 'relatorios');
+      const r = await gerarEEnviarRelatorio(
         db,
         c.env,
-        gerado.relatorio,
-        para,
+        pedido,
+        destinatarios,
         { id: usuario.id, email: usuario.email, nome: usuario.nome },
         fetch,
-        { modelo: agendamentos[pedido.tipo].modelo, momento: agora, agendadoPara, local },
+        {
+          modelo: agendamentos[pedido.tipo].modelo,
+          momento: agora,
+          usuarioId: usuario.id,
+          local: enderecoLocal(c.req.url),
+        },
       );
+      if (!r.relatorio) return c.json({ erro: r.erro ?? 'O relatório não foi gerado.' }, 502);
+      if (r.emailId == null) return c.json({ erro: r.erro ?? 'O e-mail não saiu.' }, 502);
       await registrarAuditoria(db, {
         ...quem(usuario),
-        acao: agendadoPara ? 'relatorio.agendado' : 'relatorio.enviado',
+        acao: 'relatorio.enviado',
         entidade: 'relatorio',
-        entidadeId: String(gerado.relatorio.id),
-        depois: { relatorio: gerado.relatorio.titulo, para, agendadoPara, erro: email.erro },
-        ip: c.req.header('cf-connecting-ip') ?? null,
+        entidadeId: String(r.relatorio.id),
+        depois: { relatorio: r.relatorio.titulo, destinatarios, erro: r.erro },
+        ip,
       });
-      if (email.erro) return c.json({ erro: email.erro }, 502);
-      return c.json({ emailId: email.emailId, relatorio: resumo(gerado.relatorio), agendadoPara });
+      if (r.erro) return c.json({ erro: r.erro }, 502);
+      return c.json({ emailId: r.emailId, relatorio: resumo(r.relatorio), agendadoPara: null });
     },
   )
 

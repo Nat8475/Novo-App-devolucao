@@ -1,7 +1,12 @@
 import { z } from 'zod';
 import type { FrequenciaAlerta } from './alertas';
 import { alertaSchema, destinatarioAlertaSchema, type AgendaAlerta } from './alertas-config';
-import { pedidoRelatorioSchema, RELATORIOS, type TipoRelatorio } from './relatorios';
+import {
+  filtrosRelatorio,
+  pedidoRelatorioSchema,
+  RELATORIOS,
+  type TipoRelatorio,
+} from './relatorios';
 
 /** Variáveis do assunto e da abertura dos e-mails de relatório. */
 export const VARIAVEIS_RELATORIO = {
@@ -63,7 +68,14 @@ function agendamento(
           abertura: 'Segue o relatório {relatorio}, gerado pelo RMS Transben.',
         },
         VARIAVEIS_RELATORIO,
-      ),
+      )
+        .unwrap()
+        .extend({
+          // Os agendados saíam sempre, mesmo vazios: o padrão continua sendo enviar.
+          enviarVazio: z.boolean().default(true),
+          ...filtrosRelatorio,
+        })
+        .prefault({}),
     )
     .refine(
       (a) => a.destinatarios.every((d) => destinatarioRelatorioSchema.safeParse(d).success),

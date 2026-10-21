@@ -27,6 +27,7 @@ test('envia o relatório por e-mail agora', async ({ page }) => {
   await painel.getByLabel('E-mail avulso').fill('diretoria@exemplo.com');
   await painel.getByRole('button', { name: 'Adicionar', exact: true }).click();
   await painel.getByLabel('Numa data e hora').check();
+  await expect(painel.getByText('O PDF é gerado na hora do envio')).toBeVisible();
   await expect(painel.getByRole('button', { name: 'Agendar envio' })).toBeDisabled();
   await painel.getByLabel('Agora').check();
   await painel.getByRole('button', { name: 'Enviar agora' }).click();
@@ -39,6 +40,10 @@ test('os relatórios agendados ficam em Prazos e alertas', async ({ page }) => {
   await page.getByRole('button', { name: /^Relatório de faltas/ }).click();
   await expect(page.getByRole('heading', { name: 'Relatório de faltas' })).toBeVisible();
   await expect(page.getByText('O e-mail leva o PDF com o mês anterior.')).toBeVisible();
+  // Filtro e "quando vazio" de cada relatório (padrão: todos e enviar mesmo assim).
+  await expect(page.getByLabel('Fornecedor ou empresa')).toHaveValue('');
+  await expect(page.getByLabel('Filial')).toHaveValue('');
+  await expect(page.getByLabel('Quando não houver nada')).toHaveValue('enviar');
   // Diário, semanal e mensal saem na frequência do período.
   await page.getByRole('button', { name: /^Relatório semanal/ }).click();
   await expect(page.getByLabel('Frequência')).toHaveCount(0);

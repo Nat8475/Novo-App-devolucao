@@ -66,6 +66,18 @@ export const MAXIMO_DIAS_RELATORIO = 366;
 
 const dia = z.iso.date('Escolha uma data válida.');
 
+/** Filtros do relatório (tela e agendados): todos = null. */
+export const filtrosRelatorio = {
+  /** Por CNPJ (um fornecedor) ou pela raiz do CNPJ (empresa agrupada). */
+  fornecedorId: z.number().int().positive().nullable().default(null),
+  raizCnpj: z
+    .string()
+    .regex(/^\d{8}$/, 'A raiz do CNPJ tem 8 dígitos.')
+    .nullable()
+    .default(null),
+  filialId: z.number().int().positive().nullable().default(null),
+};
+
 /** Pedido de geração (tela de relatórios e cron). Datas em `AAAA-MM-DD`, no horário de Brasília. */
 export const pedidoRelatorioSchema = z
   .object({
@@ -73,14 +85,7 @@ export const pedidoRelatorioSchema = z
     /** Ignorados no retrato (pendentes). */
     inicio: dia.optional(),
     fim: dia.optional(),
-    /** Por CNPJ (um fornecedor) ou pela raiz do CNPJ (empresa agrupada). */
-    fornecedorId: z.number().int().positive().nullable().default(null),
-    raizCnpj: z
-      .string()
-      .regex(/^\d{8}$/, 'A raiz do CNPJ tem 8 dígitos.')
-      .nullable()
-      .default(null),
-    filialId: z.number().int().positive().nullable().default(null),
+    ...filtrosRelatorio,
     /** Gera outro PDF mesmo havendo um pronto do mesmo período. */
     forcar: z.boolean().default(false),
   })
@@ -245,4 +250,33 @@ export function agendamentoDevido(
     return { periodo: mes.inicio.slice(0, 7), ...mes };
   }
   return { periodo: hoje, inicio: hoje, fim: hoje };
+}
+
+// --- Vazio ---
+
+/**
+ * Indicadores que, todos zerados, deixam o relatório "vazio" ("Não enviar quando vazio" dos
+ * agendados): sem notas lançadas nem saídas no período e filtro; pendentes sem nota pendente;
+ * faltas sem falta lançada nem localizada; frete sem transferência. Os rótulos são os dos
+ * indicadores do PDF (`services/relatorios-dados.ts`).
+ */
+const INDICADORES_DO_VAZIO: Record<TipoRelatorio, readonly string[]> = {
+  diario: ['Lançadas', 'Saídas'],
+  semanal: ['Lançadas', 'Saídas'],
+  mensal: ['Lançadas', 'Saídas'],
+  fornecedor: ['Lançadas', 'Saídas'],
+  'tipo-nota': ['Lançadas', 'Saídas'],
+  'tipo-frete': ['Transferências'],
+  pendentes: ['Pendentes'],
+  faltas: ['Faltas lançadas', 'Localizadas no CD'],
+};
+
+/** O relatório não tem nada a mostrar? Indicador que falta conta como "tem" (o envio sai). */
+export function relatorioVazio(
+  tipo: TipoRelatorio,
+  indicadores: readonly { rotulo: string; valor: unknown }[],
+): boolean {
+  return INDICADORES_DO_VAZIO[tipo].every(
+    (rotulo) => indicadores.find((i) => i.rotulo === rotulo)?.valor === 0,
+  );
 }

@@ -3,16 +3,22 @@ import barlow600 from '@fontsource/barlow/files/barlow-latin-600-normal.woff2?in
 import barlow700 from '@fontsource/barlow/files/barlow-latin-700-normal.woff2?inline';
 import condensada600 from '@fontsource/barlow-condensed/files/barlow-condensed-latin-600-normal.woff2?inline';
 import condensada700 from '@fontsource/barlow-condensed/files/barlow-condensed-latin-700-normal.woff2?inline';
-import { and, asc, desc, eq, isNotNull, isNull, lt } from 'drizzle-orm';
+import { and, asc, desc, eq, isNotNull, isNull, lt, lte } from 'drizzle-orm';
+import { z } from 'zod';
+import { destinatarioAlertaSchema, type DestinatarioAlerta } from '@/shared/alertas-config';
 import { formatarCnpj } from '@/shared/cnpj';
 import { formatarData } from '@/shared/formatacao';
-import { escaparHtml, montarHtmlRelatorio, textoDaCelula } from '@/shared/relatorios-html';
+import { montarHtmlRelatorio, textoDaCelula } from '@/shared/relatorios-html';
 import { parteDeAnexo, paraBase64 } from '@/shared/emails/mime';
-import { aplicarVariaveis, dataBrasilia } from '@/shared/emails/modelo-nfd';
+import { montarEmailRelatorio } from '@/shared/emails/modelo-relatorio';
 import {
   agendamentoDevido,
   chaveDaAssinatura,
+  descreverPeriodo,
+  diaEmBrasilia,
   pedidoRelatorioSchema,
+  RELATORIOS,
+  relatorioVazio,
   TIPOS_RELATORIO,
   tituloRelatorio,
   type PedidoRelatorioValido,
@@ -31,7 +37,7 @@ import { enderecosDoAlerta } from './alertas';
 import { LOGO, receberAnexos, type EnvEmails } from './emails-nfd';
 import { destinos, falhaInicial, gravarMensagens, prepararContas } from './emails-mensagens';
 import { contarPaginas, prepararGeradorPdf } from './gerador-pdf';
-import { dadosDoRelatorio, linhasDoRelatorio } from './relatorios-dados';
+import { dadosDoRelatorio, linhasDoRelatorio, type RelatorioMontado } from './relatorios-dados';
 
 /**
  * Relatórios em PDF (requisitos §12; rodada 5, telas 1 e 2): gera (ou reaproveita) o PDF,
@@ -110,6 +116,10 @@ export async function relatorioPronto(db: Db, assinatura: string) {
     .get();
 }
 
+/** Dados do relatório (tabelas, indicadores e alcance) no momento `agora`. */
+export const montarRelatorio = (db: Db, pedido: PedidoRelatorioValido, agora: number) =>
+  dadosDoRelatorio(db, pedido, (alvo) => tituloRelatorio(pedido, alvo, agora), agora);
+
 export const assinaturaDoPedido = (p: PedidoRelatorioValido, agora = Date.now()) =>
   hash(chaveDaAssinatura(p, agora));
 
@@ -126,6 +136,8 @@ export async function gerarRelatorio(
     local: boolean;
     agora?: number;
     fetcher?: typeof fetch;
+    /** Dados já montados (o envio por e-mail monta antes, para os números e o "vazio"). */
+    montado?: RelatorioMontado;
   },
 ): Promise<ResultadoGeracao> {
   const agora = opcoes.agora ?? Date.now();
@@ -135,7 +147,7 @@ export async function gerarRelatorio(
     if (pronto) return { ok: true, relatorio: pronto, reaproveitado: true };
   }
   const [{ dados, alvo }, config, gerador] = await Promise.all([
-    dadosDoRelatorio(db, pedido, (alvo) => tituloRelatorio(pedido, alvo, agora), agora),
+    opcoes.montado ?? montarRelatorio(db, pedido, agora),
     lerConfiguracao(db, 'relatorios'),
     prepararGeradorPdf(db, env, opcoes.local, opcoes.fetcher),
   ]);
@@ -230,21 +242,30 @@ async function autorDosAgendados(db: Db, env: { ADMIN_INICIAL_EMAIL?: string }) 
     : null;
 }
 
+/** "setembro/2026" ou, no retrato, "Pendentes em 20/10/2026 às 16:00". */
+function periodoDoEmail(pedido: PedidoRelatorioValido, momento: number) {
+  if (RELATORIOS[pedido.tipo].periodo === 'retrato') {
+    const [dia, hora] = momentoBrasilia(momento).split(' ');
+    return `${RELATORIOS[pedido.tipo].nome} em ${dia} às ${hora}`;
+  }
+  return descreverPeriodo(pedido.tipo, pedido.inicio, pedido.fim);
+}
+
 /**
- * Monta e envia o e-mail do relatório com o PDF anexo (agendados e "Enviar por e-mail" da tela).
- * Com `agendadoPara`, a mensagem fica pronta na fila e o cron dos e-mails envia na hora.
+ * Monta e envia o e-mail do relatório com o PDF anexo (agendados e "Enviar por e-mail" da tela),
+ * no desenho dos alertas, com os números principais do relatório.
  */
 export async function enviarPorEmail(
   db: Db,
   env: EnvRelatorios,
   r: LinhaRelatorio,
+  relatorio: { pedido: PedidoRelatorioValido; montado: RelatorioMontado },
   para: string[],
   autor: { id: number; email: string; nome: string },
   fetcher: typeof fetch,
   opcoes: {
     modelo: { assunto: string; abertura: string };
     momento: number;
-    agendadoPara?: number | null;
     local?: boolean;
   },
 ): Promise<{ emailId: number; erro: string | null }> {
@@ -254,9 +275,22 @@ export async function enviarPorEmail(
   const contas = await prepararContas(db, env, opcoes.local ?? false, fetcher);
   const d = destinos(contas, para, []);
   const falha = falhaInicial(contas, d.para, 'O relatório está sem destinatários com e-mail.');
-  const momento = opcoes.agendadoPara ?? opcoes.momento;
-  const variaveis = { relatorio: r.titulo, data: dataBrasilia(momento) };
-  const texto = aplicarVariaveis(opcoes.modelo.abertura, variaveis);
+  const { dados } = relatorio.montado;
+  const montado = montarEmailRelatorio({
+    momento: opcoes.momento,
+    ambienteTestes: contas.testes
+      ? { destinatariosReais: d.reais, redirecionadoPara: d.para }
+      : null,
+    rodape: contas.rodape,
+    logo: 'cid:logo',
+    titulo: r.titulo,
+    nome: `Relatório ${RELATORIOS[relatorio.pedido.tipo].nome.toLowerCase()}`,
+    periodo: periodoDoEmail(relatorio.pedido, opcoes.momento),
+    alcance: dados.alcance,
+    indicadores: dados.indicadores.map((i) => [textoDaCelula(i.valor), i.rotulo]),
+    arquivo: nomeArquivoPdf(r.titulo),
+    modelo: opcoes.modelo,
+  });
   const [criado] = await gravarMensagens(
     db,
     env,
@@ -264,22 +298,12 @@ export async function enviarPorEmail(
       tipo: 'relatorio',
       notaIds: [],
       conversa: null,
-      partes: [
-        {
-          montado: {
-            assunto: aplicarVariaveis(opcoes.modelo.assunto, variaveis),
-            previa: texto,
-            texto,
-            html: `<p>${escaparHtml(texto)}</p>`,
-          },
-          anexos: { fotos: 0, comunicados: 0, danfes: 0, xmls: 0 },
-        },
-      ],
+      partes: [{ montado, anexos: { fotos: 0, comunicados: 0, danfes: 0, xmls: 0 } }],
       para: d.para,
       copia: d.copia,
       reais: d.reais,
       modo: d.modo,
-      agendadoPara: opcoes.agendadoPara ?? null,
+      agendadoPara: null,
       falhaInicial: falha,
     },
     contas,
@@ -310,9 +334,167 @@ export async function enviarPorEmail(
   };
 }
 
+export type ResultadoEnvioRelatorio = {
+  situacao: 'enviado' | 'falhou' | 'vazio';
+  relatorio: LinhaRelatorio | null;
+  emailId: number | null;
+  erro: string | null;
+};
+
 /**
- * Relatórios agendados (cron a cada 5 minutos): grava a execução em `alertas_envios` antes de
- * gerar (o índice único impede repetir no mesmo período), gera o PDF e envia por e-mail.
+ * Monta o relatório agora, gera (ou reaproveita) o PDF e envia por e-mail. Com `pularVazio`, o
+ * relatório sem nada a mostrar não gera nem envia (situação `vazio`).
+ */
+export async function gerarEEnviarRelatorio(
+  db: Db,
+  env: EnvRelatorios,
+  pedido: PedidoRelatorioValido,
+  destinatarios: readonly DestinatarioAlerta[],
+  autor: { id: number; email: string; nome: string },
+  fetcher: typeof fetch,
+  opcoes: {
+    modelo: { assunto: string; abertura: string };
+    momento: number;
+    usuarioId: number | null;
+    local: boolean;
+    pularVazio?: boolean;
+  },
+): Promise<ResultadoEnvioRelatorio> {
+  const montado = await montarRelatorio(db, pedido, opcoes.momento);
+  if (opcoes.pularVazio && relatorioVazio(pedido.tipo, montado.dados.indicadores)) {
+    return { situacao: 'vazio', relatorio: null, emailId: null, erro: null };
+  }
+  const gerado = await gerarRelatorio(db, env, pedido, {
+    usuarioId: opcoes.usuarioId,
+    local: opcoes.local,
+    agora: opcoes.momento,
+    fetcher,
+    montado,
+  });
+  if (!gerado.ok) {
+    return { situacao: 'falhou', relatorio: gerado.relatorio, emailId: null, erro: gerado.erro };
+  }
+  const email = await enviarPorEmail(
+    db,
+    env,
+    gerado.relatorio,
+    { pedido, montado },
+    await enderecosDoAlerta(db, destinatarios, []),
+    autor,
+    fetcher,
+    { modelo: opcoes.modelo, momento: opcoes.momento, local: opcoes.local },
+  );
+  return {
+    situacao: email.erro ? 'falhou' : 'enviado',
+    relatorio: gerado.relatorio,
+    emailId: email.emailId,
+    erro: email.erro,
+  };
+}
+
+/** Pedido guardado de um envio único agendado (`alertas_envios.detalhes`). */
+const envioUnicoSchema = z.object({
+  pedido: pedidoRelatorioSchema,
+  destinatarios: z.array(destinatarioAlertaSchema),
+  autorId: z.number().int(),
+});
+
+/**
+ * "Enviar por e-mail" numa data e hora: guarda só o pedido e os destinatários (situação
+ * `agendado`, `executado_em` = a hora marcada); o cron gera o PDF e envia na hora.
+ */
+export async function agendarEnvioUnico(
+  db: Db,
+  dados: z.input<typeof envioUnicoSchema>,
+  agendadoPara: number,
+) {
+  return db
+    .insert(alertasEnvios)
+    .values({
+      tipo: `relatorio-${dados.pedido.tipo}`,
+      referencia: `envio-${crypto.randomUUID()}`,
+      periodo: diaEmBrasilia(agendadoPara),
+      situacao: 'agendado',
+      detalhes: envioUnicoSchema.parse(dados),
+      executadoEm: new Date(agendadoPara),
+    })
+    .returning({ id: alertasEnvios.id })
+    .get();
+}
+
+/** Envios únicos que chegaram na hora (cron): o retrato (pendentes) é o do momento do envio. */
+async function enviarRelatoriosUnicos(
+  db: Db,
+  env: EnvRelatorios & { ADMIN_INICIAL_EMAIL?: string },
+  momento: number,
+  fetcher: typeof fetch,
+) {
+  const devidos = await db
+    .select({ id: alertasEnvios.id, detalhes: alertasEnvios.detalhes })
+    .from(alertasEnvios)
+    .where(
+      and(
+        eq(alertasEnvios.situacao, 'agendado'),
+        lte(alertasEnvios.executadoEm, new Date(momento)),
+      ),
+    )
+    .orderBy(asc(alertasEnvios.executadoEm))
+    .limit(20)
+    .all();
+  const { agendamentos } = await lerConfiguracao(db, 'relatorios');
+  let enviados = 0;
+  let falhas = 0;
+  for (const linha of devidos) {
+    // Toma o envio só se ainda estiver agendado: duas execuções ao mesmo tempo não repetem.
+    const tomado = await db
+      .update(alertasEnvios)
+      .set({ situacao: 'falhou', erro: 'O envio não terminou.', executadoEm: new Date(momento) })
+      .where(and(eq(alertasEnvios.id, linha.id), eq(alertasEnvios.situacao, 'agendado')))
+      .returning({ id: alertasEnvios.id })
+      .get();
+    if (!tomado) continue;
+    const marcar = (dados: Partial<typeof alertasEnvios.$inferInsert>) =>
+      db.update(alertasEnvios).set(dados).where(eq(alertasEnvios.id, linha.id));
+    try {
+      const { pedido, destinatarios, autorId } = envioUnicoSchema.parse(linha.detalhes);
+      const autor =
+        (await db
+          .select({ id: usuarios.id, email: usuarios.email, nome: usuarios.nome })
+          .from(usuarios)
+          .where(and(eq(usuarios.id, autorId), eq(usuarios.ativo, true)))
+          .get()) ?? (await autorDosAgendados(db, env));
+      if (!autor) throw new Error('Não há usuário para enviar o relatório agendado.');
+      const r = await gerarEEnviarRelatorio(
+        db,
+        env,
+        { ...pedido, forcar: pedido.forcar || RELATORIOS[pedido.tipo].periodo === 'retrato' },
+        destinatarios,
+        autor,
+        fetcher,
+        { modelo: agendamentos[pedido.tipo].modelo, momento, usuarioId: autor.id, local: false },
+      );
+      await marcar({
+        situacao: r.situacao,
+        erro: r.erro,
+        quantidade: 1,
+        relatorioId: r.relatorio?.id,
+        emailId: r.emailId,
+      });
+      if (r.situacao === 'enviado') enviados++;
+      else falhas++;
+    } catch (erro) {
+      await marcar({ erro: erro instanceof Error ? erro.message : String(erro) });
+      throw erro;
+    }
+  }
+  return { enviados, falhas };
+}
+
+/**
+ * Relatórios agendados (cron a cada 5 minutos): os envios únicos que chegaram na hora e os
+ * recorrentes. Cada recorrente grava a execução em `alertas_envios` antes de gerar (o índice
+ * único impede repetir no mesmo período), aplica o filtro e o "quando vazio" da configuração,
+ * gera o PDF e envia por e-mail.
  */
 export async function enviarRelatoriosAgendados(
   db: Db,
@@ -320,9 +502,10 @@ export async function enviarRelatoriosAgendados(
   momento: number,
   fetcher: typeof fetch = fetch,
 ) {
+  const unicos = await enviarRelatoriosUnicos(db, env, momento, fetcher);
   const { agendamentos } = await lerConfiguracao(db, 'relatorios');
-  let enviados = 0;
-  let falhas = 0;
+  let enviados = unicos.enviados;
+  let falhas = unicos.falhas;
   for (const tipo of TIPOS_RELATORIO) {
     const ag = agendamentos[tipo];
     const devido = agendamentoDevido(tipo, ag, momento);
@@ -344,36 +527,32 @@ export async function enviarRelatoriosAgendados(
     try {
       const autor = await autorDosAgendados(db, env);
       if (!autor) throw new Error('Não há usuário para enviar o relatório agendado.');
-      const pedido = pedidoRelatorioSchema.parse({ tipo, inicio: devido.inicio, fim: devido.fim });
-      const gerado = await gerarRelatorio(db, env, pedido, {
+      const pedido = pedidoRelatorioSchema.parse({
+        tipo,
+        inicio: devido.inicio,
+        fim: devido.fim,
+        fornecedorId: ag.fornecedorId,
+        raizCnpj: ag.raizCnpj,
+        filialId: ag.filialId,
+        // O retrato é o do momento do envio, não um PDF tirado antes no mesmo dia.
+        forcar: RELATORIOS[tipo].periodo === 'retrato',
+      });
+      const r = await gerarEEnviarRelatorio(db, env, pedido, ag.destinatarios, autor, fetcher, {
+        modelo: ag.modelo,
+        momento,
         usuarioId: null,
         local: false,
-        agora: momento,
-        fetcher,
+        pularVazio: !ag.enviarVazio,
       });
-      if (!gerado.ok) {
-        await marcar({ situacao: 'falhou', erro: gerado.erro, relatorioId: gerado.relatorio?.id });
-        falhas++;
-        continue;
-      }
-      const email = await enviarPorEmail(
-        db,
-        env,
-        gerado.relatorio,
-        await enderecosDoAlerta(db, ag.destinatarios, []),
-        autor,
-        fetcher,
-        { modelo: ag.modelo, momento },
-      );
       await marcar({
-        situacao: email.erro ? 'falhou' : 'enviado',
-        erro: email.erro,
-        quantidade: 1,
-        relatorioId: gerado.relatorio.id,
-        emailId: email.emailId,
+        situacao: r.situacao,
+        erro: r.erro,
+        quantidade: r.situacao === 'vazio' ? 0 : 1,
+        relatorioId: r.relatorio?.id,
+        emailId: r.emailId,
       });
-      if (email.erro) falhas++;
-      else enviados++;
+      if (r.situacao === 'enviado') enviados++;
+      else if (r.situacao === 'falhou') falhas++;
     } catch (erro) {
       await marcar({
         situacao: 'falhou',
