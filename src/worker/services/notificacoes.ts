@@ -56,11 +56,17 @@ export async function gravarNotificacoes(
 ): Promise<number> {
   const ids = [...new Set(usuarioIds)].filter((id) => id !== n.autorId);
   if (!ids.length) return 0;
-  const pessoas = await db
-    .select({ id: usuarios.id, preferencias: usuarios.preferencias })
-    .from(usuarios)
-    .where(and(inArray(usuarios.id, ids.slice(0, 90)), eq(usuarios.ativo, true)))
-    .all();
+  const pessoas = [];
+  // O D1 aceita até 100 parâmetros por comando: busca em lotes de 90.
+  for (let i = 0; i < ids.length; i += 90) {
+    pessoas.push(
+      ...(await db
+        .select({ id: usuarios.id, preferencias: usuarios.preferencias })
+        .from(usuarios)
+        .where(and(inArray(usuarios.id, ids.slice(i, i + 90)), eq(usuarios.ativo, true)))
+        .all()),
+    );
+  }
   const destino = pessoas.filter((p) => {
     const canal = canalDoTipo(resolverPreferencias(p.preferencias).notificacoes, n.tipo);
     return canal.sistema || canal.email !== 'nao';
@@ -287,12 +293,25 @@ export async function notificarPrazos(db: Db, agora: number) {
     .where(and(eq(notas.status, 'pendente'), isNull(notas.excluidoEm)))
     .all();
   const dias = config.notificacoes.prazoVencendoDias;
-  const vencendo = pendentes.filter((n) => {
-    if (n.alerta.desligado) return false;
-    const faltam =
-      prazoDaNota(n.alerta, n.tipo, prazoDias) - diasDesde(n.criadoEm.getTime(), agora);
-    return faltam >= 0 && faltam < dias;
-  }).length;
+  // Uma vez por dia: se o horário mudar depois do aviso de hoje, não repete.
+  const jaAvisado = await db
+    .select({ id: notificacoes.id })
+    .from(notificacoes)
+    .where(
+      and(
+        eq(notificacoes.tipo, 'prazo-vencendo'),
+        gte(notificacoes.criadoEm, new Date(horarioDeHoje('00:00', agora))),
+      ),
+    )
+    .get();
+  const vencendo = jaAvisado
+    ? 0
+    : pendentes.filter((n) => {
+        if (n.alerta.desligado) return false;
+        const faltam =
+          prazoDaNota(n.alerta, n.tipo, prazoDias) - diasDesde(n.criadoEm.getTime(), agora);
+        return faltam >= 0 && faltam < dias;
+      }).length;
   if (vencendo) {
     gravadas += await gravarNotificacoes(db, await usuariosComPermissao(db, ['consultar']), {
       tipo: 'prazo-vencendo',

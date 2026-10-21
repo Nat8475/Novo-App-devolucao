@@ -4,7 +4,9 @@ import { executarAlertas } from '../services/alertas';
 import {
   apagarNotificacoesVencidas,
   enviarNotificacoesPorEmail,
+  gravarNotificacoes,
   notificarEmailsComFalha,
+  notificarPrazos,
 } from '../services/notificacoes';
 import { criarAmbienteTeste } from '../testes/ambiente';
 
@@ -131,6 +133,43 @@ describe('central de notificações', { timeout: 60_000 }, () => {
 
     // Retenção: 90 dias.
     expect(await apagarNotificacoesVencidas(db, Date.now() + 91 * DIA)).toEqual({ apagadas: 2 });
+  });
+});
+
+describe('bugs do sininho', { timeout: 60_000 }, () => {
+  it('grava para todos os destinatários, mesmo acima de 90', async () => {
+    const valores = Array.from(
+      { length: 95 },
+      (_, i) => `('pessoa${i}@exemplo.com.br', 'Pessoa ${i}', 1)`,
+    ).join(', ');
+    await amb.db.prepare(`insert into usuarios (email, nome, cargo_id) values ${valores}`).run();
+    const ids = (await amb.db.prepare('select id from usuarios').all<{ id: number }>()).results;
+    const db = criarDb(amb.db);
+    const gravadas = await gravarNotificacoes(
+      db,
+      ids.map((u) => u.id),
+      { tipo: 'nfd-nova', texto: 'teste', autorId: adminId },
+    );
+    expect(gravadas).toBe(ids.length - 1);
+  });
+
+  it('prazo vencendo sai uma vez por dia, mesmo se o horário mudar depois', async () => {
+    await enviar('/api/leitura/chave', { chave: CHAVE_FALTA });
+    await enviar('/api/lancamentos', { notas: [{ chave: CHAVE_FALTA }] });
+    const db = criarDb(amb.db);
+    // Nota de 29 dias atrás (prazo padrão 30, aviso 3 dias antes); hoje às 08:00 de Brasília.
+    await amb.db
+      .prepare('update notas set criado_em = ?')
+      .bind(Date.now() - 29 * DIA)
+      .run();
+    const dia = new Date(Date.now() - 3 * 3_600_000).toISOString().slice(0, 10);
+    const oito = Date.parse(`${dia}T08:00:00-03:00`);
+    // Um aviso para cada pessoa que consulta (Ana e Carla).
+    expect(await notificarPrazos(db, oito)).toBe(2);
+    await enviar('/api/configuracoes/alertas', { notificacoes: { horario: '10:00' } }, 'PUT');
+    expect(await notificarPrazos(db, oito + 2 * 3_600_000)).toBe(0);
+    // No dia seguinte, sai de novo.
+    expect(await notificarPrazos(db, oito + DIA + 2 * 3_600_000)).toBe(2);
   });
 });
 
