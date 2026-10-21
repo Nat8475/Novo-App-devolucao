@@ -11,5 +11,7 @@ export default defineConfig({
     environment: 'node',
     // Subir o D1 com todas as migrações (`criarAmbienteTeste`) passa de 10 s com muitos arquivos em paralelo.
     hookTimeout: 30_000,
+    // Pelo mesmo motivo, um teste com várias requisições ao D1 passa dos 5 s padrão.
+    testTimeout: 20_000,
   },
 });
