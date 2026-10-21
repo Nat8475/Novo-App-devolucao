@@ -42,7 +42,7 @@ test('os relatórios agendados ficam em Prazos e alertas', async ({ page }) => {
   await expect(page.getByText('O e-mail leva o PDF com o mês anterior.')).toBeVisible();
   // Filtro e "quando vazio" de cada relatório (padrão: todos e enviar mesmo assim).
   await expect(page.getByLabel('Fornecedor ou empresa')).toHaveValue('');
-  await expect(page.getByLabel('Filial')).toHaveValue('');
+  await expect(page.getByLabel('Filial', { exact: true })).toHaveValue('');
   await expect(page.getByLabel('Quando não houver nada')).toHaveValue('enviar');
   // Diário, semanal e mensal saem na frequência do período.
   await page.getByRole('button', { name: /^Relatório semanal/ }).click();
