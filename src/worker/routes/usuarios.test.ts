@@ -192,7 +192,7 @@ describe('cargos', () => {
     await criarCargo('Conferência', ['conferencia']);
     const [admin, conferencia] = await listarCargos();
     expect(admin).toMatchObject({ nome: 'Administrador', protegido: true, usuarios: 1 });
-    expect(admin.permissoes).toHaveLength(18);
+    expect(admin.permissoes).toHaveLength(19);
     expect(conferencia).toMatchObject({ nome: 'Conferência', usuarios: 0 });
   });
 

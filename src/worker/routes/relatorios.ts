@@ -122,19 +122,27 @@ export const rotasRelatorios = new Hono<AppEnv>()
       lerConfiguracao(db, 'relatorios'),
       prepararGeradorPdf(db, c.env, enderecoLocal(c.req.url)),
     ]);
-    // Opções do seletor de destinatários de "Enviar por e-mail" (as mesmas dos alertas).
+    // Opções do seletor de destinatários de "Enviar por e-mail" (as mesmas dos alertas), só para
+    // quem pode enviar: "Consultar" vê e baixa os gerados, sem a lista de pessoas.
+    const podeGerar = usuario.permissoes.includes('gerenciarRelatorios');
     const [pessoas, listaCargos, fixos] = await Promise.all([
-      db
-        .select({ id: usuarios.id, nome: usuarios.nome, email: usuarios.email })
-        .from(usuarios)
-        .where(eq(usuarios.ativo, true))
-        .orderBy(asc(usuarios.nome)),
-      db.select({ id: cargos.id, nome: cargos.nome }).from(cargos).orderBy(asc(cargos.nome)),
-      db
-        .select({ email: emailsFixos.email })
-        .from(emailsFixos)
-        .where(eq(emailsFixos.ativo, true))
-        .orderBy(asc(emailsFixos.email)),
+      podeGerar
+        ? db
+            .select({ id: usuarios.id, nome: usuarios.nome, email: usuarios.email })
+            .from(usuarios)
+            .where(eq(usuarios.ativo, true))
+            .orderBy(asc(usuarios.nome))
+        : [],
+      podeGerar
+        ? db.select({ id: cargos.id, nome: cargos.nome }).from(cargos).orderBy(asc(cargos.nome))
+        : [],
+      podeGerar
+        ? db
+            .select({ email: emailsFixos.email })
+            .from(emailsFixos)
+            .where(eq(emailsFixos.ativo, true))
+            .orderBy(asc(emailsFixos.email))
+        : [],
     ]);
     return c.json({
       gerados,
@@ -143,6 +151,7 @@ export const rotasRelatorios = new Hono<AppEnv>()
       agendamentos: config.agendamentos,
       podeAgendar: usuario.permissoes.includes('painelAdmin'),
       podeExportar: usuario.permissoes.includes('exportar'),
+      podeGerar,
       modo: gerador.modo,
       hoje: diaEmBrasilia(),
     });
@@ -161,55 +170,65 @@ export const rotasRelatorios = new Hono<AppEnv>()
   )
 
   /** Gera o PDF (ou devolve o pronto do mesmo período). */
-  .post('/', exigirPermissao('consultar'), validarJson(pedidoRelatorioSchema), async (c) => {
-    const db = criarDb(c.env.DB);
-    const r = await gerarRelatorio(db, c.env, c.req.valid('json'), {
-      usuarioId: c.get('usuario')!.id,
-      local: enderecoLocal(c.req.url),
-    });
-    if (!r.ok) return c.json({ erro: r.erro }, 502);
-    return c.json({ relatorio: resumo(r.relatorio), reaproveitado: r.reaproveitado });
-  })
+  .post(
+    '/',
+    exigirPermissao('gerenciarRelatorios'),
+    validarJson(pedidoRelatorioSchema),
+    async (c) => {
+      const db = criarDb(c.env.DB);
+      const r = await gerarRelatorio(db, c.env, c.req.valid('json'), {
+        usuarioId: c.get('usuario')!.id,
+        local: enderecoLocal(c.req.url),
+      });
+      if (!r.ok) return c.json({ erro: r.erro }, 502);
+      return c.json({ relatorio: resumo(r.relatorio), reaproveitado: r.reaproveitado });
+    },
+  )
 
   /**
    * "Enviar por e-mail": gera (ou reaproveita) o PDF e envia agora ou numa data e hora (a
    * mensagem fica pronta na fila e o cron dos e-mails envia na hora).
    */
-  .post('/enviar', exigirPermissao('consultar'), validarJson(envioRelatorioSchema), async (c) => {
-    const { pedido, destinatarios, agendadoPara } = c.req.valid('json');
-    const agora = Date.now();
-    if (agendadoPara != null && agendadoPara <= agora - 60_000) {
-      return c.json({ erro: 'Escolha uma data e hora futuras para o envio.' }, 422);
-    }
-    const db = criarDb(c.env.DB);
-    const usuario = c.get('usuario')!;
-    const local = enderecoLocal(c.req.url);
-    const gerado = await gerarRelatorio(db, c.env, pedido, { usuarioId: usuario.id, local });
-    if (!gerado.ok) return c.json({ erro: gerado.erro }, 502);
-    const [para, { agendamentos }] = await Promise.all([
-      enderecosDoAlerta(db, destinatarios, []),
-      lerConfiguracao(db, 'relatorios'),
-    ]);
-    const email = await enviarPorEmail(
-      db,
-      c.env,
-      gerado.relatorio,
-      para,
-      { id: usuario.id, email: usuario.email, nome: usuario.nome },
-      fetch,
-      { modelo: agendamentos[pedido.tipo].modelo, momento: agora, agendadoPara, local },
-    );
-    await registrarAuditoria(db, {
-      ...quem(usuario),
-      acao: agendadoPara ? 'relatorio.agendado' : 'relatorio.enviado',
-      entidade: 'relatorio',
-      entidadeId: String(gerado.relatorio.id),
-      depois: { relatorio: gerado.relatorio.titulo, para, agendadoPara, erro: email.erro },
-      ip: c.req.header('cf-connecting-ip') ?? null,
-    });
-    if (email.erro) return c.json({ erro: email.erro }, 502);
-    return c.json({ emailId: email.emailId, relatorio: resumo(gerado.relatorio), agendadoPara });
-  })
+  .post(
+    '/enviar',
+    exigirPermissao('gerenciarRelatorios'),
+    validarJson(envioRelatorioSchema),
+    async (c) => {
+      const { pedido, destinatarios, agendadoPara } = c.req.valid('json');
+      const agora = Date.now();
+      if (agendadoPara != null && agendadoPara <= agora - 60_000) {
+        return c.json({ erro: 'Escolha uma data e hora futuras para o envio.' }, 422);
+      }
+      const db = criarDb(c.env.DB);
+      const usuario = c.get('usuario')!;
+      const local = enderecoLocal(c.req.url);
+      const gerado = await gerarRelatorio(db, c.env, pedido, { usuarioId: usuario.id, local });
+      if (!gerado.ok) return c.json({ erro: gerado.erro }, 502);
+      const [para, { agendamentos }] = await Promise.all([
+        enderecosDoAlerta(db, destinatarios, []),
+        lerConfiguracao(db, 'relatorios'),
+      ]);
+      const email = await enviarPorEmail(
+        db,
+        c.env,
+        gerado.relatorio,
+        para,
+        { id: usuario.id, email: usuario.email, nome: usuario.nome },
+        fetch,
+        { modelo: agendamentos[pedido.tipo].modelo, momento: agora, agendadoPara, local },
+      );
+      await registrarAuditoria(db, {
+        ...quem(usuario),
+        acao: agendadoPara ? 'relatorio.agendado' : 'relatorio.enviado',
+        entidade: 'relatorio',
+        entidadeId: String(gerado.relatorio.id),
+        depois: { relatorio: gerado.relatorio.titulo, para, agendadoPara, erro: email.erro },
+        ip: c.req.header('cf-connecting-ip') ?? null,
+      });
+      if (email.erro) return c.json({ erro: email.erro }, 502);
+      return c.json({ emailId: email.emailId, relatorio: resumo(gerado.relatorio), agendadoPara });
+    },
+  )
 
   /** "Excel" da tela de relatórios: as mesmas tabelas do PDF em planilha. */
   .post('/excel', exigirPermissao('exportar'), validarJson(pedidoRelatorioSchema), async (c) => {

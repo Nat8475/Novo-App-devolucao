@@ -234,13 +234,15 @@ function FormularioRelatorio({ tipo, dados }: { tipo: TipoRelatorio; dados: Dado
       )}
 
       <div className="flex flex-wrap gap-2">
-        <Button
-          disabled={!periodoValido || gerar.isPending}
-          onClick={() => gerar.mutate({ ...pedido, forcar: Boolean(existente) })}
-        >
-          <FileText aria-hidden />
-          {gerar.isPending ? 'Gerando…' : existente ? 'Gerar de novo' : 'Gerar PDF'}
-        </Button>
+        {dados.podeGerar && (
+          <Button
+            disabled={!periodoValido || gerar.isPending}
+            onClick={() => gerar.mutate({ ...pedido, forcar: Boolean(existente) })}
+          >
+            <FileText aria-hidden />
+            {gerar.isPending ? 'Gerando…' : existente ? 'Gerar de novo' : 'Gerar PDF'}
+          </Button>
+        )}
         {dados.podeExportar && (
           <Button
             variant="secondary"
@@ -251,10 +253,12 @@ function FormularioRelatorio({ tipo, dados }: { tipo: TipoRelatorio; dados: Dado
             Excel
           </Button>
         )}
-        <Button variant="ghost" disabled={!periodoValido} onClick={() => setEnviando(true)}>
-          <Mail aria-hidden />
-          Enviar por e-mail
-        </Button>
+        {dados.podeGerar && (
+          <Button variant="ghost" disabled={!periodoValido} onClick={() => setEnviando(true)}>
+            <Mail aria-hidden />
+            Enviar por e-mail
+          </Button>
+        )}
       </div>
 
       <p className="text-[0.84rem] text-ink2">

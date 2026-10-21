@@ -221,6 +221,23 @@ describe('enviar por e-mail', () => {
     });
     expect(filial.status).toBe(400);
   });
+
+  it('"Consultar" só vê e baixa: gerar e enviar exigem "Gerar e enviar relatórios"', async () => {
+    await req('POST', '/api/cargos', { nome: 'Leitura', permissoes: ['consultar'] });
+    await req('POST', '/api/usuarios', { email: 'ana@exemplo.com', cargoId: 2 });
+    await entrar('ana@exemplo.com');
+    const tela = await req<{ podeGerar: boolean; destinatarios: { usuarios: unknown[] } }>(
+      'GET',
+      '/api/relatorios',
+    );
+    expect(tela.status).toBe(200);
+    expect(tela.corpo.podeGerar).toBe(false);
+    expect(tela.corpo.destinatarios.usuarios).toEqual([]);
+    expect((await req('POST', '/api/relatorios', pedido)).status).toBe(403);
+    expect((await req('POST', '/api/relatorios/enviar', { pedido, destinatarios })).status).toBe(
+      403,
+    );
+  });
 });
 
 describe('integração PDFShift', () => {

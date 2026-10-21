@@ -15,6 +15,7 @@ export const GRUPOS_PERMISSOES = [
       baixaVenda: 'Baixa para venda',
       reabertura: 'Reabertura',
       lixeira: 'Excluir e restaurar da lixeira',
+      gerenciarRelatorios: 'Gerar e enviar relatórios',
     },
   },
   {
