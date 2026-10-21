@@ -2,7 +2,7 @@ import { Lightbulb, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useLocation } from 'react-router';
 import { ajudaDaTela } from '@/shared/ajuda/conteudo';
-import { temNovidadeNaoVista, ultimaNovidade } from '@/shared/ajuda/novidades';
+import { NOVIDADES, novidadesNaoVistas } from '@/shared/ajuda/novidades';
 import type { Preferencias } from '@/shared/preferencias';
 import type { UsuarioLogado } from '@/client/features/acesso/usar-sessao';
 import { useSalvarPreferencias } from '@/client/features/perfil/usar-preferencias';
@@ -23,8 +23,8 @@ export function Ajuda({ usuario }: { usuario: UsuarioLogado }) {
   const { mutate: salvar } = useSalvarPreferencias();
   const tour: Preferencias['tour'] = usuario.preferencias.tour;
   const [painelAberto, setPainelAberto] = useState(false);
-  const vistasEm = usuario.preferencias.novidadesVistasEm;
-  const [vistasAoAbrir, setVistasAoAbrir] = useState(vistasEm);
+  const naoVistas = novidadesNaoVistas(usuario.preferencias);
+  const [naoVistasAoAbrir, setNaoVistasAoAbrir] = useState(naoVistas);
   const [etapa, setEtapa] = useState<Etapa>(() =>
     tour.concluidoEm === null && !navegadorAutomatizado() ? 'boas-vindas' : null,
   );
@@ -36,10 +36,10 @@ export function Ajuda({ usuario }: { usuario: UsuarioLogado }) {
   const iniciar = useCallback(() => setEtapa('boas-vindas'), []);
   // Abrir a ajuda marca as novidades como vistas; a marca "Novo" fica até fechar o painel.
   const abrir = useCallback(() => {
-    setVistasAoAbrir(vistasEm);
+    setNaoVistasAoAbrir(naoVistas);
     setPainelAberto(true);
-    if (temNovidadeNaoVista(vistasEm)) salvar({ novidadesVistasEm: ultimaNovidade() });
-  }, [salvar, vistasEm]);
+    if (naoVistas > 0) salvar({ novidadesVistas: NOVIDADES.length });
+  }, [salvar, naoVistas]);
   useEffect(() => ouvirAjuda(abrir, iniciar), [abrir, iniciar]);
 
   // Concluir ou pular grava a data; o tour só volta pelo botão de ajuda ou pelo Admin.
@@ -62,7 +62,7 @@ export function Ajuda({ usuario }: { usuario: UsuarioLogado }) {
         aoReverTour={iniciar}
         dicasFechadas={tour.dicasFechadas.length}
         aoLigarDicas={() => salvar({ tour: { ...tour, dicasFechadas: [] } })}
-        novidadesVistasEm={vistasAoAbrir}
+        novidadesNaoVistas={naoVistasAoAbrir}
       />
       {etapa === 'boas-vindas' && (
         <BoasVindas nome={usuario.nome} aoComecar={comecar} aoPular={concluir} />

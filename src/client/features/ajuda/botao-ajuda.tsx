@@ -1,5 +1,5 @@
 import { CircleHelp } from 'lucide-react';
-import { temNovidadeNaoVista } from '@/shared/ajuda/novidades';
+import { novidadesNaoVistas } from '@/shared/ajuda/novidades';
 import { useSessao } from '@/client/features/acesso/usar-sessao';
 import { cn } from '@/client/lib/utils';
 import { abrirAjuda } from './eventos';
@@ -16,7 +16,7 @@ export function BotaoAjuda({
   classeIcone?: string;
 }) {
   const { data: usuario } = useSessao();
-  const novidade = usuario ? temNovidadeNaoVista(usuario.preferencias.novidadesVistasEm) : false;
+  const novidade = usuario ? novidadesNaoVistas(usuario.preferencias) > 0 : false;
   return (
     <button
       type="button"
