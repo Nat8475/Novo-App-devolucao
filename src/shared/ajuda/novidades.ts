@@ -16,6 +16,24 @@ export type Novidade = {
 /** Da mais recente para a mais antiga. */
 export const NOVIDADES: Novidade[] = [
   {
+    data: '2026-10-21',
+    titulo: 'Sininho em dia',
+    texto:
+      'Os avisos chegam no sininho e na tela Avisos sem precisar recarregar a página, e o número de não lidos acompanha o que você abre.',
+  },
+  {
+    data: '2026-10-21',
+    titulo: 'Relatório por e-mail com resumo',
+    texto:
+      'O e-mail do relatório mostra o período e os números principais, com o PDF anexo. O PDF é gerado na hora do envio, com os dados daquele momento.',
+  },
+  {
+    data: '2026-10-21',
+    titulo: 'Metas no Modo TV',
+    texto:
+      'O painel Mês atual mostra a meta do tempo médio, e as metas que estão perto de serem cumpridas aparecem com "falta pouco".',
+  },
+  {
     data: '2026-10-20',
     titulo: 'Tabelas do seu jeito',
     texto:

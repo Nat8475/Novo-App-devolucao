@@ -10,12 +10,11 @@ Nenhuma tarefa rodando.
 
 ## O que falta
 
-A lista de 20/10 entrou toda (ver "Pronto", 20/10 · PC, pendências). Sobras menores:
-- Colunas e itens por página só na lista de notas (as outras tabelas recebem zebra, cabeçalho fixo, quebra e primeira coluna fixa).
-- Destaques e Listas editáveis ainda ordenam só com setas (`useListaOrdenavel` já existe).
-- Relatórios agendados: "não enviar quando vazio" e filtro por fornecedor/filial; o e-mail do relatório é texto simples com o PDF.
-- Modo TV: "meta ≤ 20 dias ✓" no Tempo médio e "falta pouco" nas barras (estão no protótipo).
-- Anonimização: não alcança e-mails e PDFs já guardados no R2, comentários livres e nomes que só existem na auditoria.
+As listas de 20/10 entraram (ver "Pronto", 21/10 e 20/10 · PC). Sobras menores:
+- Colunas e itens por página só na lista de notas (decisão do usuário: ok assim).
+- Anonimização: não alcança e-mails e PDFs já guardados no R2, comentários livres e nomes que só existem na auditoria (revisão jurídica antes da produção).
+- A aba "Agendados" do histórico de e-mails não tem cancelar (nem para e-mails nem para relatórios; não foi pedido).
+- "Falta pouco" só no Modo TV (o protótipo do dashboard não tem); a regra pura `faltaPouco()` já existe.
 
 ## Configuração e decisões pendentes
 
@@ -31,6 +30,14 @@ A lista de 20/10 entrou toda (ver "Pronto", 20/10 · PC, pendências). Sobras me
 
 ## Pronto
 
+- **21/10/2026 · PC** — **Rodada 2 das pendências** (4 subagentes, juntados na branch `local/integracao-rodada-2`). Sem migração.
+  - **Respostas do usuário (20/10)** às decisões a confirmar: atalhos com padrão do sistema, sem padrão do Admin (requisitos §16.3 atualizado); "lançamento no mesmo dia" pela emissão da NFD, conteúdo dos painéis da TV, 12 eventos de webhook, filtro de texto por "contém", tabelas desligadas com 50 por página, F1 e nome/e-mail no aviso ao administrador: confirmados como estão. Quem recebe os avisos do sininho: padrão pela permissão e Admin pode trocar (requisitos §11.3 atualizado).
+  - **Sininho (§11.3):** causas corrigidas: `gravarNotificacoes` só gravava para os 90 primeiros destinatários (limite de parâmetros do D1; agora em lotes); a lista só era buscada ao abrir e a contagem a cada 60 s (agora as duas a cada 15 s, e a lista atualiza a contagem); "prazo vencendo" sem trava por dia saía de novo se o horário mudasse (agora uma vez por dia de Brasília). Quem causa o aviso não recebe o próprio aviso (testar com dois usuários). No computador local o cron não roda: prazo vencendo, transferência vencida e e-mail com falha só aparecem publicados. Admin › Prazos e alertas › "Quem recebe cada aviso" (`avisosSininho`, `src/shared/avisos-sininho.ts`): por tipo, padrão ou lista de usuários e cargos; menção sempre para o mencionado.
+  - **Relatórios:** envio único agendado guarda o pedido (`alertas_envios.detalhes`, situação `agendado`) e o cron gera o PDF na hora do envio; aparece na aba "Agendados" do histórico de e-mails (`relatoriosAgendados`). "Quando não houver nada" nos agendados (`relatorioVazio`; padrão "enviar mesmo assim"). Filtro de fornecedor/empresa e filial por tipo agendado. E-mail no desenho dos alertas (`src/shared/emails/modelo-relatorio.ts`) com período e 4 números.
+  - **Metas e Modo TV:** semana passada sem transferência quebra a sequência de "semanas seguidas" (a atual, em andamento, nunca quebra); "meta ≤ N dias ✓" no Mês atual; "falta pouco" nas barras do painel Metas (`faltaPoucoPercentual` na configuração `metas`, padrão 30%).
+  - **Arrastar** em Destaques e Listas editáveis. **Novidades contadas por item** (`preferencias.novidadesVistas`; quem tinha `novidadesVistasEm` é convertido): só acrescentar no topo de `novidades.ts` (regra no CLAUDE.md §1).
+  - **Preferências aplicadas na hora** (`useSalvarPreferencias`, `onMutate`): concluir o tour e fechar a dica logo em seguida fazia o tour voltar.
+  - **Decisões a confirmar:** sininho a cada 15 s; textos das regras padrão (`PADRAO_AVISOS_SININHO`); com lista escolhida, "e-mail com falha" e "transferência vencida" vão para a lista em vez de quem enviou/criou; relatórios: o que é "vazio" por tipo e padrão "enviar mesmo assim"; envio único reaproveita PDF pronto do mesmo período (menos pendentes) e ignora o "quando vazio"; "falta pouco" a 30% da meta.
 - **20/10/2026 · PC** — **Pendências da Fase 3 e LGPD** (7 subagentes em paralelo, juntados na branch `local/integracao-pendencias`). Sem migração.
   - **Relatórios (§11.1, §12):** os 8 tipos agendáveis como os alertas (ligado, destinatários usuário/cargo/fixo/avulso, frequência, dia, horário, modelo), em Painel Admin › Prazos e alertas › "Relatórios agendados"; `alertaSchema` e `enderecosDoAlerta` são os mesmos dos alertas. A configuração antiga (`destinatarios: string[]`) é convertida ao ler. Na tela Relatórios, "Enviar por e-mail": agora ou numa data e hora (`POST /api/relatorios/enviar`, usa `emails.agendadoPara`). Visual dos documentos › "PDF dos relatórios" (cabeçalho, rodapé, cor, logo).
   - **Anonimizar motorista ou recebedor (§19.4):** cartão "Pedido de exclusão" em Painel Admin › Retenção; `GET/POST /api/anonimizacao` (`painelAdmin`), troca em transferências, confirmações da filial e no antes/depois da auditoria, num `db.batch()`; a auditoria da ação não guarda o nome.
