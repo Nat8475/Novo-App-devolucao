@@ -247,6 +247,16 @@ describe('quem recebe cada aviso', { timeout: 60_000 }, () => {
     await gravarNotificacoes(criarDb(amb.db), [carlaId], { tipo: 'nfd-nova', texto: 'x' });
     expect(await recebidas('nfd-nova')).toEqual([carlaId]);
   });
+
+  it('e-mail com falha: a lista do Admin recebe junto com quem enviou', async () => {
+    await enviar(
+      '/api/configuracoes/avisosSininho',
+      { 'email-falha': [{ tipo: 'usuario', id: adminId }] },
+      'PUT',
+    );
+    await gravarNotificacoes(criarDb(amb.db), [carlaId], { tipo: 'email-falha', texto: 'x' });
+    expect(await recebidas('email-falha')).toEqual([adminId, carlaId].sort((a, b) => a - b));
+  });
 });
 
 describe('alertas por tipo', { timeout: 60_000 }, () => {

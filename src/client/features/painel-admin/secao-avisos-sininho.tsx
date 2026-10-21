@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  AVISOS_LISTA_SOMA,
   PADRAO_AVISOS_SININHO,
   TIPOS_AVISO_CONFIGURAVEIS,
   type AvisosSininho,
@@ -67,10 +68,16 @@ export function QuemRecebeAvisos({ opcoes }: { opcoes: OpcoesDestinatarios }) {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h4 className="font-semibold text-ink">{TIPOS_NOTIFICACAO[tipo]}</h4>
-                  {!lista && (
+                  {!lista ? (
                     <p className="text-[0.84rem] text-ink3">
                       Padrão: {PADRAO_AVISOS_SININHO[tipo]}.
                     </p>
+                  ) : (
+                    AVISOS_LISTA_SOMA.includes(tipo) && (
+                      <p className="text-[0.84rem] text-ink3">
+                        Além dos escolhidos, {PADRAO_AVISOS_SININHO[tipo]} continua recebendo.
+                      </p>
+                    )
                   )}
                 </div>
                 <Button

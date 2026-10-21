@@ -18,6 +18,15 @@ export const PADRAO_AVISOS_SININHO = {
 
 export type TipoAvisoConfiguravel = keyof typeof PADRAO_AVISOS_SININHO;
 
+/**
+ * Tipos em que a lista do Admin recebe junto com o padrão, em vez de substituí-lo: quem enviou o
+ * e-mail ou criou a transferência continua sabendo (decisão do usuário, 21/10/2026).
+ */
+export const AVISOS_LISTA_SOMA: readonly TipoAvisoConfiguravel[] = [
+  'email-falha',
+  'transferencia-vencida',
+];
+
 export const TIPOS_AVISO_CONFIGURAVEIS = Object.keys(PADRAO_AVISOS_SININHO) as [
   TipoAvisoConfiguravel,
   ...TipoAvisoConfiguravel[],

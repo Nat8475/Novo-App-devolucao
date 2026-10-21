@@ -1,6 +1,6 @@
 import { and, asc, eq, gte, inArray, isNull, lt, notInArray } from 'drizzle-orm';
 import { horarioDeHoje, naJanelaDoHorario } from '@/shared/alertas-config';
-import type { TipoAvisoConfiguravel } from '@/shared/avisos-sininho';
+import { AVISOS_LISTA_SOMA, type TipoAvisoConfiguravel } from '@/shared/avisos-sininho';
 import type { EntidadeComentario } from '@/shared/comentarios';
 import { montarEmailNotificacoes } from '@/shared/emails/modelo-alertas';
 import { rotuloNotaEmail } from '@/shared/emails/modelo-nfd';
@@ -80,7 +80,10 @@ export async function gravarNotificacoes(
   n: NovaNotificacao,
 ): Promise<number> {
   const escolhidos = n.tipo === 'mencao' ? null : await destinatariosEscolhidos(db, n.tipo);
-  const ids = [...new Set(escolhidos ?? usuarioIds)].filter((id) => id !== n.autorId);
+  const soma = escolhidos && (AVISOS_LISTA_SOMA as readonly string[]).includes(n.tipo);
+  const ids = [
+    ...new Set(soma ? [...usuarioIds, ...escolhidos] : (escolhidos ?? usuarioIds)),
+  ].filter((id) => id !== n.autorId);
   if (!ids.length) return 0;
   const pessoas = [];
   // O D1 aceita até 100 parâmetros por comando: busca em lotes de 90.
