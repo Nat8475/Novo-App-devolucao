@@ -3,7 +3,7 @@ import barlow600 from '@fontsource/barlow/files/barlow-latin-600-normal.woff2?in
 import barlow700 from '@fontsource/barlow/files/barlow-latin-700-normal.woff2?inline';
 import condensada600 from '@fontsource/barlow-condensed/files/barlow-condensed-latin-600-normal.woff2?inline';
 import condensada700 from '@fontsource/barlow-condensed/files/barlow-condensed-latin-700-normal.woff2?inline';
-import { and, asc, desc, eq, isNotNull, isNull, lt, lte } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, lte } from 'drizzle-orm';
 import { z } from 'zod';
 import { destinatarioAlertaSchema, type DestinatarioAlerta } from '@/shared/alertas-config';
 import { formatarCnpj } from '@/shared/cnpj';
@@ -420,6 +420,44 @@ export async function agendarEnvioUnico(
     })
     .returning({ id: alertasEnvios.id })
     .get();
+}
+
+/**
+ * Envios únicos ainda por sair, para a aba "Agendados" do histórico de e-mails: o e-mail só
+ * existe na hora do envio, então eles aparecem a partir daqui.
+ */
+export async function relatoriosAgendados(db: Db) {
+  const linhas = await db
+    .select({
+      id: alertasEnvios.id,
+      detalhes: alertasEnvios.detalhes,
+      executadoEm: alertasEnvios.executadoEm,
+    })
+    .from(alertasEnvios)
+    .where(eq(alertasEnvios.situacao, 'agendado'))
+    .orderBy(asc(alertasEnvios.executadoEm))
+    .all();
+  const envios = linhas.flatMap((l) => {
+    const d = envioUnicoSchema.safeParse(l.detalhes);
+    return d.success ? [{ id: l.id, agendadoPara: l.executadoEm.getTime(), ...d.data }] : [];
+  });
+  const autores = envios.length
+    ? await db
+        .select({ id: usuarios.id, nome: usuarios.nome, email: usuarios.email })
+        .from(usuarios)
+        .where(inArray(usuarios.id, [...new Set(envios.map((e) => e.autorId))]))
+        .all()
+    : [];
+  return envios.map((e) => {
+    const autor = autores.find((a) => a.id === e.autorId);
+    return {
+      id: e.id,
+      agendadoPara: e.agendadoPara,
+      relatorio: RELATORIOS[e.pedido.tipo].nome,
+      por: autor ? autor.nome || autor.email : '—',
+      destinatarios: e.destinatarios.length,
+    };
+  });
 }
 
 /** Envios únicos que chegaram na hora (cron): o retrato (pendentes) é o do momento do envio. */

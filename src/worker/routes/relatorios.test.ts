@@ -270,6 +270,15 @@ describe('enviar por e-mail', () => {
     const db = criarDb(amb.env.DB);
     expect(await db.select().from(relatorios).all()).toEqual([]);
     expect(await db.select().from(emails).all()).toEqual([]);
+    // Aparece na aba "Agendados" do histórico de e-mails até sair.
+    const historico = await req<{
+      contadores: { agendados: number };
+      relatoriosAgendados: { agendadoPara: number; relatorio: string; destinatarios: number }[];
+    }>('GET', '/api/emails?aba=agendados');
+    expect(historico.corpo.contadores.agendados).toBe(1);
+    expect(historico.corpo.relatoriosAgendados).toEqual([
+      expect.objectContaining({ agendadoPara: quando, destinatarios: 1 }),
+    ]);
     expect(await db.select().from(alertasEnvios).get()).toMatchObject({
       tipo: 'relatorio-pendentes',
       situacao: 'agendado',

@@ -35,6 +35,7 @@ import {
   prepararEmailTransferencia,
 } from '../services/emails-transferencia';
 import { enderecoLocal, prepararGmail } from '../services/gmail';
+import { relatoriosAgendados } from '../services/relatorios';
 import { prepararMeuDanfe } from '../services/meu-danfe';
 import type { AppEnv } from '../tipos';
 import { validarJson } from '../validacao';
@@ -133,8 +134,8 @@ export const rotasEmails = new Hono<AppEnv>()
           : aba === 'agendados'
             ? eq(emails.situacao, 'agendado')
             : undefined;
-      const [linhas, [contadores], enviadosHoje, { limiteDiario }, ultimaFalha] = await Promise.all(
-        [
+      const [linhas, [contadores], enviadosHoje, { limiteDiario }, ultimaFalha, relatorios] =
+        await Promise.all([
           consultaEmails(db)
             .where(filtro)
             .orderBy(desc(emails.id))
@@ -156,11 +157,13 @@ export const rotasEmails = new Hono<AppEnv>()
             .where(eq(emails.situacao, 'falhou'))
             .orderBy(desc(emails.id))
             .get(),
-        ],
-      );
+          relatoriosAgendados(db),
+        ]);
       return c.json({
         emails: linhas.map(paraTela),
-        contadores,
+        contadores: { ...contadores, agendados: contadores.agendados + relatorios.length },
+        /** Envios únicos de relatório (o e-mail só é montado na hora; aba "Agendados"). */
+        relatoriosAgendados: relatorios,
         enviadosHoje,
         limiteDiario,
         ultimaFalha: ultimaFalha ?? null,

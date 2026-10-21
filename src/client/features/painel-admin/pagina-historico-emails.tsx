@@ -131,6 +131,35 @@ export function PaginaHistoricoEmails() {
             </tr>
           </thead>
           <tbody>
+            {aba === 'agendados' &&
+              data?.relatoriosAgendados.map((r) => (
+                <tr key={`relatorio-${r.id}`} className="h-row border-b border-line2 last:border-0">
+                  <td className="px-(--cell-x) py-2 text-[0.86rem] whitespace-nowrap tabular-nums">
+                    {new Date(r.agendadoPara).toLocaleDateString('pt-BR', {
+                      day: '2-digit',
+                      month: '2-digit',
+                    })}{' '}
+                    {formatarHora(r.agendadoPara)}
+                  </td>
+                  <td className="px-(--cell-x) py-2">
+                    <Etiqueta tom="neutro">Relatório</Etiqueta>
+                  </td>
+                  <td className="px-(--cell-x) py-2 text-[0.88rem]">
+                    <span className="font-semibold">{r.relatorio}</span>
+                    <span className="mt-0.5 block text-[0.8rem] text-ink3">
+                      O PDF é gerado na hora do envio.
+                    </span>
+                  </td>
+                  <td className="px-(--cell-x) py-2 text-[0.86rem]">{r.por}</td>
+                  <td className="px-(--cell-x) py-2 text-[0.86rem] tabular-nums">
+                    {r.destinatarios}
+                  </td>
+                  <td className="px-(--cell-x) py-2">
+                    <Etiqueta tom="neutro">Agendado</Etiqueta>
+                  </td>
+                  <td />
+                </tr>
+              ))}
             {data?.emails.map((email) => (
               <tr key={email.id} className="h-row border-b border-line2 last:border-0">
                 <td className="px-(--cell-x) py-2 text-[0.86rem] whitespace-nowrap tabular-nums">
@@ -195,38 +224,40 @@ export function PaginaHistoricoEmails() {
                 </td>
               </tr>
             ))}
-            {data && !data.emails.length && (
-              <tr>
-                <td colSpan={7}>
-                  {aba === 'falharam' ? (
-                    <EstadoVazio tom="ok" titulo="Nenhum e-mail falhou">
-                      Todos os e-mails saíram ou estão agendados.
-                    </EstadoVazio>
-                  ) : aba === 'agendados' ? (
-                    <EstadoVazio titulo="Nenhum e-mail agendado">
-                      Os e-mails agendados ficam aqui até a hora de sair.
-                    </EstadoVazio>
-                  ) : (
-                    <EstadoVazio
-                      titulo="Nenhum e-mail enviado ainda"
-                      acoes={
-                        podeLancar && (
-                          <Button asChild>
-                            <Link to="/lancamento">
-                              <ScanBarcode aria-hidden />
-                              Novo lançamento
-                            </Link>
-                          </Button>
-                        )
-                      }
-                    >
-                      Os e-mails das NFDs aparecem aqui assim que saem, no lançamento ou pela lista
-                      de notas.
-                    </EstadoVazio>
-                  )}
-                </td>
-              </tr>
-            )}
+            {data &&
+              !data.emails.length &&
+              !(aba === 'agendados' && data.relatoriosAgendados.length) && (
+                <tr>
+                  <td colSpan={7}>
+                    {aba === 'falharam' ? (
+                      <EstadoVazio tom="ok" titulo="Nenhum e-mail falhou">
+                        Todos os e-mails saíram ou estão agendados.
+                      </EstadoVazio>
+                    ) : aba === 'agendados' ? (
+                      <EstadoVazio titulo="Nenhum e-mail agendado">
+                        Os e-mails agendados ficam aqui até a hora de sair.
+                      </EstadoVazio>
+                    ) : (
+                      <EstadoVazio
+                        titulo="Nenhum e-mail enviado ainda"
+                        acoes={
+                          podeLancar && (
+                            <Button asChild>
+                              <Link to="/lancamento">
+                                <ScanBarcode aria-hidden />
+                                Novo lançamento
+                              </Link>
+                            </Button>
+                          )
+                        }
+                      >
+                        Os e-mails das NFDs aparecem aqui assim que saem, no lançamento ou pela
+                        lista de notas.
+                      </EstadoVazio>
+                    )}
+                  </td>
+                </tr>
+              )}
           </tbody>
         </table>
         {isPending && <CarregandoTabela rotulo="Carregando os e-mails…" colunas={6} linhas={4} />}
