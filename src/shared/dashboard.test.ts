@@ -224,7 +224,9 @@ describe('semanas seguidas', () => {
     const s = semanas([dia(2026, 10, 19), false], [dia(2026, 10, 12), true]);
     expect(semanasSeguidas(s, agora)).toBe(1);
     // Semana atual ainda sem transferência também não zera.
-    expect(semanasSeguidas(semanas([dia(2026, 10, 12), true], [dia(2026, 10, 5), true]), agora)).toBe(2);
+    expect(
+      semanasSeguidas(semanas([dia(2026, 10, 12), true], [dia(2026, 10, 5), true]), agora),
+    ).toBe(2);
   });
 
   it('atravessa a virada do ano', () => {
