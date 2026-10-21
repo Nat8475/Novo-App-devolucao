@@ -6,6 +6,7 @@ import { configuracoesSchema, type Configuracao } from '@/shared/configuracoes';
 import { CONTRASTE_MINIMO, REGEX_COR_HEX, formatarContraste } from '@/shared/contraste';
 import { classificarNfd } from '@/shared/nfe/padroes-classificacao';
 import { STATUS_NOTA, type StatusNota } from '@/shared/notas';
+import { moverItem } from '@/shared/ordem';
 import {
   OPCOES_COR_STATUS,
   ROTULOS_TEMA,
@@ -19,6 +20,7 @@ import { Situacao, TOM_STATUS_NOTA } from '@/client/components/situacao';
 import { Button } from '@/client/components/ui/button';
 import { Entrada, Selecao } from '@/client/components/ui/campo';
 import { Interruptor } from '@/client/components/ui/interruptor';
+import { AlcaArrastar, useListaOrdenavel } from '@/client/components/ui/lista-ordenavel';
 import { CHAVE_SESSAO } from '@/client/features/acesso/usar-sessao';
 import { cn } from '@/client/lib/utils';
 import { useConfiguracao, useSalvarConfiguracao } from './usar-admin';
@@ -27,14 +29,7 @@ type TipoFrete = Configuracao<'tiposFrete'>['tipos'][number];
 type Classificacao = Configuracao<'classificacaoNotas'>;
 type ItemStatus = StatusConfig['notas'][StatusNota];
 
-/** Move um item da lista uma posição para cima (-1) ou para baixo (+1). */
-function mover<T>(lista: T[], i: number, passo: -1 | 1): T[] {
-  const j = i + passo;
-  if (j < 0 || j >= lista.length) return lista;
-  const nova = [...lista];
-  [nova[i], nova[j]] = [nova[j], nova[i]];
-  return nova;
-}
+type Ordenavel = ReturnType<typeof useListaOrdenavel>;
 
 /**
  * Painel Admin › Listas editáveis (requisitos §17; rodada 3c, "Listas e campos"): motivos da
@@ -58,6 +53,8 @@ export function PaginaListasEditaveis() {
     Classificacao,
     'padroesFalta' | 'padroesAvaria'
   > | null>(null);
+  const arrastarMotivos = useListaOrdenavel();
+  const arrastarFretes = useListaOrdenavel();
 
   const erroLeitura = motivos.error ?? fretes.error ?? status.error ?? classificacao.error;
   if (erroLeitura) {
@@ -184,7 +181,8 @@ export function PaginaListasEditaveis() {
               rotulo={`Motivo ${i + 1}`}
               total={listaMotivos.length}
               indice={i}
-              aoMover={(passo) => setRascunhoMotivos(mover(listaMotivos, i, passo))}
+              arrastar={arrastarMotivos}
+              aoMover={(de, para) => setRascunhoMotivos(moverItem(listaMotivos, de, para))}
               aoRemover={() => setRascunhoMotivos(listaMotivos.filter((_, k) => k !== i))}
             >
               <Entrada
@@ -213,7 +211,8 @@ export function PaginaListasEditaveis() {
               rotulo={`Tipo de frete ${i + 1}`}
               total={listaFretes.length}
               indice={i}
-              aoMover={(passo) => setRascunhoFretes(mover(listaFretes, i, passo))}
+              arrastar={arrastarFretes}
+              aoMover={(de, para) => setRascunhoFretes(moverItem(listaFretes, de, para))}
               aoRemover={() => setRascunhoFretes(listaFretes.filter((_, k) => k !== i))}
             >
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -394,6 +393,7 @@ function ListaPadroes({
   lista: string[];
   aoMudar: (lista: string[]) => void;
 }) {
+  const arrastar = useListaOrdenavel();
   return (
     <li className="border-b border-line2 py-2.5 last:border-b-0">
       <div className="flex items-center justify-between gap-3">
@@ -410,7 +410,8 @@ function ListaPadroes({
             rotulo={`Texto de ${tipo.toLowerCase()} ${i + 1}`}
             total={lista.length}
             indice={i}
-            aoMover={(passo) => aoMudar(mover(lista, i, passo))}
+            arrastar={arrastar}
+            aoMover={(de, para) => aoMudar(moverItem(lista, de, para))}
             aoRemover={() => aoMudar(lista.filter((_, k) => k !== i))}
           >
             <Entrada
@@ -498,6 +499,7 @@ function Linha({
   rotulo,
   indice,
   total,
+  arrastar,
   aoMover,
   aoRemover,
   children,
@@ -505,21 +507,29 @@ function Linha({
   rotulo: string;
   indice: number;
   total: number;
-  aoMover: (passo: -1 | 1) => void;
+  arrastar: Ordenavel;
+  aoMover: (de: number, para: number) => void;
   aoRemover: () => void;
   children: ReactNode;
 }) {
   const classeIcone =
     'grid size-ctl-s shrink-0 place-items-center rounded-m text-ink3 hover:bg-surface2 hover:text-ink disabled:opacity-40 disabled:hover:bg-transparent';
   return (
-    <li className="flex items-center gap-2 border-b border-line2 py-2.5 last:border-b-0">
+    <li
+      {...arrastar.item(
+        indice,
+        aoMover,
+        'flex items-center gap-2 border-b border-line2 py-2.5 last:border-b-0',
+      )}
+    >
+      <AlcaArrastar rotulo={rotulo.toLowerCase()} />
       <div className="min-w-0 flex-1">{children}</div>
       <button
         type="button"
         aria-label={`Subir ${rotulo.toLowerCase()}`}
         className={classeIcone}
         disabled={indice === 0}
-        onClick={() => aoMover(-1)}
+        onClick={() => aoMover(indice, indice - 1)}
       >
         <ArrowUp aria-hidden className="size-4" />
       </button>
@@ -528,7 +538,7 @@ function Linha({
         aria-label={`Descer ${rotulo.toLowerCase()}`}
         className={classeIcone}
         disabled={indice === total - 1}
-        onClick={() => aoMover(1)}
+        onClick={() => aoMover(indice, indice + 1)}
       >
         <ArrowDown aria-hidden className="size-4" />
       </button>

@@ -28,3 +28,25 @@ test('Admin › Modo TV: arrastar um painel muda a ordem, como as setas', async 
   await expect.poll(nomes).toEqual(antes);
   await page.getByRole('button', { name: 'Desfazer' }).click();
 });
+
+test('Admin › Listas editáveis: arrastar um motivo muda a ordem, sem gravar', async ({ page }) => {
+  await entrar(page);
+  await page.goto('/painel-admin/listas-editaveis');
+  const cartao = page.getByRole('region', { name: 'Motivos de venda' });
+  const campos = cartao.getByRole('textbox');
+  await expect(campos.nth(1)).toBeVisible();
+  const valores = async () => Promise.all((await campos.all()).map((c) => c.inputValue()));
+  const antes = await valores();
+
+  const segundo = cartao.getByRole('listitem').nth(1);
+  const caixa = (await segundo.boundingBox())!;
+  await cartao
+    .getByRole('img', { name: /^Arrastar / })
+    .first()
+    .dragTo(segundo, { targetPosition: { x: caixa.width / 2, y: caixa.height - 4 } });
+  await expect.poll(valores).toEqual([antes[1], antes[0], ...antes.slice(2)]);
+
+  // Desfazer: nada foi salvo.
+  await page.getByRole('button', { name: 'Desfazer' }).click();
+  await expect.poll(valores).toEqual(antes);
+});
