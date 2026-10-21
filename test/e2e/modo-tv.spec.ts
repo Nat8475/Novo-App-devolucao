@@ -64,6 +64,8 @@ test('a TV mostra as metas do mês e a conquista no painel do mês', async ({ pa
     await expect(tv.getByText(/^meta ≤ /).first()).toBeVisible();
     await expect(tv.getByRole('heading', { name: /^Mês de / })).toBeVisible({ timeout: 10_000 });
     await expect(tv.getByText('Conquista do mês')).toBeVisible();
+    // Meta do tempo médio (configuração `metas`) embaixo do Tempo médio.
+    await expect(tv.getByText(/^meta ≤ [\d,]+ dias/)).toBeVisible();
   } finally {
     await contexto.close();
     await configurar({ paineis: ['situacao', 'mes', 'fornecedores', 'metas'], trocarSegundos: 20 });
