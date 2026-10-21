@@ -34,6 +34,7 @@ import { Campo, Entrada, Selecao } from '@/client/components/ui/campo';
 import { Interruptor } from '@/client/components/ui/interruptor';
 import { api, lerResposta } from '@/client/lib/api';
 import { cn } from '@/client/lib/utils';
+import { QuemRecebeAvisos } from './secao-avisos-sininho';
 import { useConfiguracao, useSalvarConfiguracao } from './usar-admin';
 
 type ConfigAlertas = Configuracao<'alertas'>;
@@ -305,6 +306,7 @@ export function PaginaPrazosEAlertas() {
               </Campo>
             </div>
           </div>
+          <QuemRecebeAvisos opcoes={dados.opcoes} />
         </div>
       </div>
 

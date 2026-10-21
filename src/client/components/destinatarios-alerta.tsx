@@ -34,6 +34,7 @@ export function DestinatariosAlerta({
   comFornecedor = false,
   vazio = 'Nenhum: o alerta não sai.',
   dica,
+  soUsuariosECargos = false,
 }: {
   valor: DestinatarioAlerta[];
   aoMudar: (lista: DestinatarioAlerta[]) => void;
@@ -41,6 +42,8 @@ export function DestinatariosAlerta({
   comFornecedor?: boolean;
   vazio?: string;
   dica?: string;
+  /** Só usuários e cargos (ex.: avisos do sininho). */
+  soUsuariosECargos?: boolean;
 }) {
   const [novoTipo, setNovoTipo] = useState<DestinatarioAlerta['tipo']>('usuario');
   const [novoValor, setNovoValor] = useState('');
@@ -66,8 +69,10 @@ export function DestinatariosAlerta({
     if (!valor.some((d) => chave(d) === chave(novo))) aoMudar([...valor, novo]);
   }
 
-  const tipos = (Object.keys(ROTULOS_DESTINATARIO) as DestinatarioAlerta['tipo'][]).filter(
-    (t) => comFornecedor || (t !== 'comerciais' && t !== 'filial'),
+  const tipos = (Object.keys(ROTULOS_DESTINATARIO) as DestinatarioAlerta['tipo'][]).filter((t) =>
+    soUsuariosECargos
+      ? t === 'usuario' || t === 'cargo'
+      : comFornecedor || (t !== 'comerciais' && t !== 'filial'),
   );
   return (
     <div className="flex flex-col gap-1.5">
@@ -158,7 +163,9 @@ export function DestinatariosAlerta({
         </p>
       ) : (
         <p className="text-[0.8rem] text-ink3">
-          Combine usuários, cargos, e-mails fixos e avulsos
+          {soUsuariosECargos
+            ? 'Combine usuários e cargos'
+            : 'Combine usuários, cargos, e-mails fixos e avulsos'}
           {comFornecedor ? ', comerciais e filial do fornecedor' : ''}.{dica && ` ${dica}`}
         </p>
       )}

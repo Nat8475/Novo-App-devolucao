@@ -1,5 +1,6 @@
 import { and, asc, eq, gte, inArray, isNull, lt, notInArray } from 'drizzle-orm';
 import { horarioDeHoje, naJanelaDoHorario } from '@/shared/alertas-config';
+import type { TipoAvisoConfiguravel } from '@/shared/avisos-sininho';
 import type { EntidadeComentario } from '@/shared/comentarios';
 import { montarEmailNotificacoes } from '@/shared/emails/modelo-alertas';
 import { rotuloNotaEmail } from '@/shared/emails/modelo-nfd';
@@ -48,19 +49,50 @@ export type NovaNotificacao = {
   dados?: Record<string, unknown>;
 };
 
-/** Grava o aviso para quem quer o tipo. Devolve quantos foram gravados. */
+/**
+ * Usuários e cargos escolhidos no Painel Admin para o tipo (`avisosSininho`), ou null quando o
+ * tipo segue a regra padrão de quem chama.
+ */
+async function destinatariosEscolhidos(db: Db, tipo: TipoAvisoConfiguravel) {
+  const lista = (await lerConfiguracao(db, 'avisosSininho'))[tipo];
+  if (!lista) return null;
+  const cargoIds = lista.flatMap((d) => (d.tipo === 'cargo' ? [d.id] : []));
+  const doCargo = cargoIds.length
+    ? await db
+        .select({ id: usuarios.id })
+        .from(usuarios)
+        .where(and(inArray(usuarios.cargoId, cargoIds), eq(usuarios.ativo, true)))
+        .all()
+    : [];
+  return [
+    ...lista.flatMap((d) => (d.tipo === 'usuario' ? [d.id] : [])),
+    ...doCargo.map((u) => u.id),
+  ];
+}
+
+/**
+ * Grava o aviso para quem quer o tipo. `usuarioIds` é a regra padrão; o Admin pode trocá-la por
+ * tipo (`avisosSininho`), menos na menção. Devolve quantos foram gravados.
+ */
 export async function gravarNotificacoes(
   db: Db,
   usuarioIds: readonly number[],
   n: NovaNotificacao,
 ): Promise<number> {
-  const ids = [...new Set(usuarioIds)].filter((id) => id !== n.autorId);
+  const escolhidos = n.tipo === 'mencao' ? null : await destinatariosEscolhidos(db, n.tipo);
+  const ids = [...new Set(escolhidos ?? usuarioIds)].filter((id) => id !== n.autorId);
   if (!ids.length) return 0;
-  const pessoas = await db
-    .select({ id: usuarios.id, preferencias: usuarios.preferencias })
-    .from(usuarios)
-    .where(and(inArray(usuarios.id, ids.slice(0, 90)), eq(usuarios.ativo, true)))
-    .all();
+  const pessoas = [];
+  // O D1 aceita até 100 parâmetros por comando: busca em lotes de 90.
+  for (let i = 0; i < ids.length; i += 90) {
+    pessoas.push(
+      ...(await db
+        .select({ id: usuarios.id, preferencias: usuarios.preferencias })
+        .from(usuarios)
+        .where(and(inArray(usuarios.id, ids.slice(i, i + 90)), eq(usuarios.ativo, true)))
+        .all()),
+    );
+  }
   const destino = pessoas.filter((p) => {
     const canal = canalDoTipo(resolverPreferencias(p.preferencias).notificacoes, n.tipo);
     return canal.sistema || canal.email !== 'nao';
@@ -287,12 +319,25 @@ export async function notificarPrazos(db: Db, agora: number) {
     .where(and(eq(notas.status, 'pendente'), isNull(notas.excluidoEm)))
     .all();
   const dias = config.notificacoes.prazoVencendoDias;
-  const vencendo = pendentes.filter((n) => {
-    if (n.alerta.desligado) return false;
-    const faltam =
-      prazoDaNota(n.alerta, n.tipo, prazoDias) - diasDesde(n.criadoEm.getTime(), agora);
-    return faltam >= 0 && faltam < dias;
-  }).length;
+  // Uma vez por dia: se o horário mudar depois do aviso de hoje, não repete.
+  const jaAvisado = await db
+    .select({ id: notificacoes.id })
+    .from(notificacoes)
+    .where(
+      and(
+        eq(notificacoes.tipo, 'prazo-vencendo'),
+        gte(notificacoes.criadoEm, new Date(horarioDeHoje('00:00', agora))),
+      ),
+    )
+    .get();
+  const vencendo = jaAvisado
+    ? 0
+    : pendentes.filter((n) => {
+        if (n.alerta.desligado) return false;
+        const faltam =
+          prazoDaNota(n.alerta, n.tipo, prazoDias) - diasDesde(n.criadoEm.getTime(), agora);
+        return faltam >= 0 && faltam < dias;
+      }).length;
   if (vencendo) {
     gravadas += await gravarNotificacoes(db, await usuariosComPermissao(db, ['consultar']), {
       tipo: 'prazo-vencendo',
