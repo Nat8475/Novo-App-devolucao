@@ -118,8 +118,8 @@ test('Prazos e alertas: destinatário avulso e último envio', async ({ page }) 
   await page.getByRole('button', { name: 'Adicionar', exact: true }).click();
   const chips = page.getByRole('list', { name: 'Destinatários' });
   await expect(chips).toContainText('diretoria@transben.com.br');
-  await page.getByRole('button', { name: 'Salvar' }).click();
-  await expect(page.getByRole('button', { name: 'Salvar' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Salvar', exact: true })).toBeDisabled();
 
   await page.reload();
   await expect(page.getByRole('list', { name: 'Destinatários' })).toContainText(
@@ -131,4 +131,32 @@ test('Prazos e alertas: destinatário avulso e último envio', async ({ page }) 
   await expect(page.getByRole('list', { name: 'Destinatários' })).toContainText('Nenhum');
 
   await api(page, 'put', '/api/configuracoes/alertas', {});
+});
+
+test('Prazos e alertas: quem recebe cada aviso do sininho', async ({ page }) => {
+  await entrar(page);
+  await api(page, 'put', '/api/configuracoes/avisosSininho', {});
+  await page.goto('/painel-admin/prazos-e-alertas');
+  const avisos = page.getByRole('list', { name: 'Avisos do sininho' });
+  const nfd = avisos.getByRole('listitem').filter({ hasText: 'NFD nova lançada' }).first();
+  await expect(nfd).toContainText('Padrão: quem consulta notas, menos quem lançou.');
+  await expect(avisos).not.toContainText('Quando me mencionarem');
+  const salvar = page.getByRole('button', { name: 'Salvar destinatários' });
+
+  await nfd.getByRole('button', { name: /Escolher destinatários/ }).click();
+  await expect(salvar).toBeDisabled();
+  const tipo = nfd.getByLabel('Tipo de destinatário');
+  await expect(tipo.locator('option')).toHaveCount(2);
+  await tipo.selectOption({ label: 'Cargo' });
+  await nfd.getByLabel('Destinatário', { exact: true }).selectOption({ label: 'Administrador' });
+  await nfd.getByRole('button', { name: 'Adicionar', exact: true }).click();
+  await salvar.click();
+  await expect(salvar).toBeDisabled();
+
+  await page.reload();
+  await expect(nfd.getByRole('list', { name: 'Destinatários' })).toContainText('Administrador');
+  await nfd.getByRole('button', { name: /Voltar ao padrão/ }).click();
+  await salvar.click();
+  await expect(salvar).toBeDisabled();
+  await expect(nfd).toContainText('Padrão: quem consulta notas');
 });
