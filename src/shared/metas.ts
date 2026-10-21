@@ -134,6 +134,15 @@ export const metasSchema = z.object({
     .min(0, 'Use de 0 a 100%.')
     .max(100, 'Use de 0 a 100%.')
     .default(80),
+  /**
+   * Barras de meta: meta fora mas a até esta porcentagem do alvo mostra "falta pouco" (rodada 7,
+   * Modo TV: 128 notas para uma meta de ≤ 100 é "falta pouco"; 17 para ≤ 10 não é).
+   */
+  faltaPoucoPercentual: z
+    .number({ error: 'Informe a porcentagem.' })
+    .min(1, 'Use de 1 a 100%.')
+    .max(100, 'Use de 1 a 100%.')
+    .default(30),
 });
 
 export type ConfigMetas = z.output<typeof metasSchema>;
@@ -152,6 +161,20 @@ export function avaliarMeta(
   if (!cumprida && meta.comparacao === 'max') return { cumprida, progresso: 1 };
   const progresso = meta.valor > 0 ? Math.min(1, atual / meta.valor) : 1;
   return { cumprida, progresso };
+}
+
+/**
+ * Meta fora, mas perto: no "no máximo", até `percentual`% acima do alvo; no "no mínimo", até
+ * `percentual`% abaixo.
+ */
+export function faltaPouco(
+  meta: Pick<Meta, 'comparacao' | 'valor'>,
+  atual: number | null,
+  percentual: number,
+): boolean {
+  if (atual == null || avaliarMeta(meta, atual).cumprida) return false;
+  const margem = (meta.valor * percentual) / 100;
+  return meta.comparacao === 'max' ? atual <= meta.valor + margem : atual >= meta.valor - margem;
 }
 
 /** "18,4 de ≤ 20 dias", "86% de ≥ 80%". */

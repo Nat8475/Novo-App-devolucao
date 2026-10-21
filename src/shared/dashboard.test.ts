@@ -13,7 +13,7 @@ import {
   preferenciaDosBlocos,
   variacaoPercentual,
 } from './dashboard';
-import { avaliarMeta, descreverMeta, metasSchema } from './metas';
+import { avaliarMeta, descreverMeta, faltaPouco, metasSchema } from './metas';
 
 // 10/10/2026 09:40 em Brasília.
 const AGORA = Date.parse('2026-10-10T12:40:00Z');
@@ -114,6 +114,8 @@ describe('metas', () => {
     expect(padrao.prazoCumpridoMinimo).toBe(80);
     expect(metasSchema.safeParse({ prazoCumpridoMinimo: 101 }).success).toBe(false);
     expect(metasSchema.safeParse({ prazoCumpridoMinimo: -1 }).success).toBe(false);
+    expect(padrao.faltaPoucoPercentual).toBe(30);
+    expect(metasSchema.safeParse({ faltaPoucoPercentual: 0 }).success).toBe(false);
     expect(padrao.conquistas['mesmo-dia'].valor).toBe(95);
     const repetida = metasSchema.safeParse({
       metas: [
@@ -150,6 +152,24 @@ describe('metas', () => {
     expect(descreverMeta({ indicador: 'conferidas', comparacao: 'min', valor: 80 }, 86)).toBe(
       '86% de ≥ 80%',
     );
+  });
+});
+
+describe('falta pouco', () => {
+  it('meta fora a até N% do alvo (rodada 7)', () => {
+    const max = { comparacao: 'max' as const, valor: 100 };
+    expect(faltaPouco(max, 128, 30)).toBe(true);
+    expect(faltaPouco(max, 130, 30)).toBe(true);
+    expect(faltaPouco(max, 131, 30)).toBe(false);
+    expect(faltaPouco({ comparacao: 'max', valor: 10 }, 17, 30)).toBe(false);
+    const min = { comparacao: 'min' as const, valor: 80 };
+    expect(faltaPouco(min, 60, 30)).toBe(true);
+    expect(faltaPouco(min, 50, 30)).toBe(false);
+  });
+
+  it('meta cumprida ou sem valor não é "falta pouco"', () => {
+    expect(faltaPouco({ comparacao: 'max', valor: 100 }, 90, 30)).toBe(false);
+    expect(faltaPouco({ comparacao: 'min', valor: 80 }, null, 30)).toBe(false);
   });
 });
 
