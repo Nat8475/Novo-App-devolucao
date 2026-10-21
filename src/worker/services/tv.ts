@@ -2,6 +2,7 @@ import { and, desc, eq, isNull, sql, type SQLWrapper } from 'drizzle-orm';
 import { avisoVisivel } from '@/shared/aviso-geral';
 import { intervaloDoMes } from '@/shared/dashboard';
 import { filtrosNotasSchema } from '@/shared/lista-notas';
+import { faltaPouco } from '@/shared/metas';
 import {
   FAIXAS_ARMAZENAGEM,
   inicioDoDia,
@@ -189,7 +190,10 @@ async function contextoDoMes(db: Db, agora: number) {
 
 /** Metas ligadas no Admin, com o valor do mês (rodada 7, painel Metas). */
 async function painelMetas(db: Db, agora: number) {
-  const { metas } = await CALCULOS_ANALISE.metas(await contextoDoMes(db, agora));
+  const [{ metas }, { faltaPoucoPercentual }] = await Promise.all([
+    CALCULOS_ANALISE.metas(await contextoDoMes(db, agora)),
+    lerConfiguracao(db, 'metas'),
+  ]);
   return metas.map((m) => ({
     indicador: m.indicador,
     comparacao: m.comparacao,
@@ -197,6 +201,7 @@ async function painelMetas(db: Db, agora: number) {
     rotulo: m.rotulo,
     atual: m.atual,
     cumprida: m.cumprida,
+    faltaPouco: faltaPouco(m, m.atual, faltaPoucoPercentual),
   }));
 }
 
@@ -315,7 +320,7 @@ async function painelMes(db: Db, agora: number) {
   const inicioMes = inicioDoMes(agora);
   const inicioAnterior = inicioDoMes(agora, -1);
   const naoExcluida = isNull(notas.excluidoEm);
-  const [entradas, saidas, resumo, conquistas] = await Promise.all([
+  const [entradas, saidas, resumo, conquistas, configMetas] = await Promise.all([
     db
       .select({ mes: mesDe(notas.criadoEm), n: sql<number>`count(*)` })
       .from(notas)
@@ -340,7 +345,9 @@ async function painelMes(db: Db, agora: number) {
       .where(naoExcluida)
       .get(),
     conquistasDoMes(db, agora),
+    lerConfiguracao(db, 'metas'),
   ]);
+  const meta = configMetas.metas.find((m) => m.indicador === 'tempo-medio' && m.ligada);
   const porMes = (lista: { mes: string; n: number }[]) =>
     Object.fromEntries(lista.map((l) => [l.mes, Number(l.n)]));
   const e = porMes(entradas);
@@ -353,6 +360,8 @@ async function painelMes(db: Db, agora: number) {
     devolvidas: Number(resumo?.devolvidas ?? 0),
     devolvidasAnterior: Number(resumo?.devolvidasAnterior ?? 0),
     tempoMedioDias: resumo?.tempoMedio == null ? null : Number(resumo.tempoMedio),
+    /** Meta do tempo médio ligada no Admin ("meta ≤ 20 dias ✓", rodada 5). */
+    metaTempoMedio: meta ? { comparacao: meta.comparacao, valor: meta.valor } : null,
     conquistas,
   };
 }

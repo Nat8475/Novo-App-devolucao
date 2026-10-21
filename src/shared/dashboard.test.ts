@@ -13,7 +13,7 @@ import {
   preferenciaDosBlocos,
   variacaoPercentual,
 } from './dashboard';
-import { avaliarMeta, descreverMeta, metasSchema } from './metas';
+import { avaliarMeta, descreverMeta, faltaPouco, metasSchema } from './metas';
 
 // 10/10/2026 09:40 em Brasília.
 const AGORA = Date.parse('2026-10-10T12:40:00Z');
@@ -114,6 +114,8 @@ describe('metas', () => {
     expect(padrao.prazoCumpridoMinimo).toBe(80);
     expect(metasSchema.safeParse({ prazoCumpridoMinimo: 101 }).success).toBe(false);
     expect(metasSchema.safeParse({ prazoCumpridoMinimo: -1 }).success).toBe(false);
+    expect(padrao.faltaPoucoPercentual).toBe(30);
+    expect(metasSchema.safeParse({ faltaPoucoPercentual: 0 }).success).toBe(false);
     expect(padrao.conquistas['mesmo-dia'].valor).toBe(95);
     const repetida = metasSchema.safeParse({
       metas: [
@@ -153,6 +155,24 @@ describe('metas', () => {
   });
 });
 
+describe('falta pouco', () => {
+  it('meta fora a até N% do alvo (rodada 7)', () => {
+    const max = { comparacao: 'max' as const, valor: 100 };
+    expect(faltaPouco(max, 128, 30)).toBe(true);
+    expect(faltaPouco(max, 130, 30)).toBe(true);
+    expect(faltaPouco(max, 131, 30)).toBe(false);
+    expect(faltaPouco({ comparacao: 'max', valor: 10 }, 17, 30)).toBe(false);
+    const min = { comparacao: 'min' as const, valor: 80 };
+    expect(faltaPouco(min, 60, 30)).toBe(true);
+    expect(faltaPouco(min, 50, 30)).toBe(false);
+  });
+
+  it('meta cumprida ou sem valor não é "falta pouco"', () => {
+    expect(faltaPouco({ comparacao: 'max', valor: 100 }, 90, 30)).toBe(false);
+    expect(faltaPouco({ comparacao: 'min', valor: 80 }, null, 30)).toBe(false);
+  });
+});
+
 describe('semanas seguidas', () => {
   const FUSO = 3 * 3_600_000;
   /** Meia-noite de Brasília de uma data (mês de 1 a 12). */
@@ -177,22 +197,36 @@ describe('semanas seguidas', () => {
     expect(semanasSeguidas(new Map(), agora)).toBe(0);
   });
 
-  it('para na semana não cumprida; semana sem movimento não quebra', () => {
+  it('para na semana não cumprida', () => {
     const agora = dia(2026, 10, 21);
     const s = semanas(
       [dia(2026, 10, 19), true],
-      // 12/10: sem movimento
-      [dia(2026, 10, 5), true],
-      [dia(2026, 9, 28), false],
-      [dia(2026, 9, 21), true],
+      [dia(2026, 10, 12), true],
+      [dia(2026, 10, 5), false],
+      [dia(2026, 9, 28), true],
     );
     expect(semanasSeguidas(s, agora)).toBe(2);
+  });
+
+  it('semana passada sem transferência quebra a sequência', () => {
+    const agora = dia(2026, 10, 21);
+    const s = semanas(
+      [dia(2026, 10, 19), true],
+      // 12/10: sem transferência
+      [dia(2026, 10, 5), true],
+      [dia(2026, 9, 28), true],
+    );
+    expect(semanasSeguidas(s, agora)).toBe(1);
   });
 
   it('a semana atual em andamento não quebra a sequência', () => {
     const agora = dia(2026, 10, 21);
     const s = semanas([dia(2026, 10, 19), false], [dia(2026, 10, 12), true]);
     expect(semanasSeguidas(s, agora)).toBe(1);
+    // Semana atual ainda sem transferência também não zera.
+    expect(
+      semanasSeguidas(semanas([dia(2026, 10, 12), true], [dia(2026, 10, 5), true]), agora),
+    ).toBe(2);
   });
 
   it('atravessa a virada do ano', () => {

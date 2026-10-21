@@ -2,7 +2,7 @@ import { Megaphone, Trophy } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router';
 import { formatarHora, formatarMoeda } from '@/shared/formatacao';
-import { INDICADORES_META, SIMBOLOS_COMPARACAO } from '@/shared/metas';
+import { avaliarMeta, INDICADORES_META, SIMBOLOS_COMPARACAO } from '@/shared/metas';
 import { barraMeta, ROTULOS_PAINEL_TV, variacao, type PainelTv } from '@/shared/modo-tv';
 import { cn } from '@/client/lib/utils';
 import { linkInexistente, useDadosTv, type DadosTv } from './usar-tv';
@@ -399,7 +399,13 @@ function PainelMes({ m, agora }: { m: Mes; agora: Date }) {
             </>
           )
         }
-        detalhe="da entrada à saída, notas que saíram no mês"
+        detalhe={
+          m.metaTempoMedio ? (
+            <MetaTempoMedio meta={m.metaTempoMedio} atual={m.tempoMedioDias} />
+          ) : (
+            'da entrada à saída, notas que saíram no mês'
+          )
+        }
       />
       <Cartao className="col-span-2">
         <span className="text-[1.3rem] font-semibold text-ink2">Conquista do mês</span>
@@ -431,6 +437,20 @@ function PainelMes({ m, agora }: { m: Mes; agora: Date }) {
         )}
       </Cartao>
     </div>
+  );
+}
+
+type MetaTempo = NonNullable<NonNullable<DadosTv['paineis']['mes']>['metaTempoMedio']>;
+
+/** "meta ≤ 20 dias ✓" embaixo do Tempo médio (rodada 5): verde se cumprida, vermelha se não. */
+function MetaTempoMedio({ meta, atual }: { meta: MetaTempo; atual: number | null }) {
+  const { cumprida } = avaliarMeta(meta, atual);
+  return (
+    <span className={cumprida == null ? undefined : cumprida ? 'text-ok' : 'text-err'}>
+      meta {SIMBOLOS_COMPARACAO[meta.comparacao]}{' '}
+      {meta.valor.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} dias
+      {cumprida && ' ✓'}
+    </span>
   );
 }
 
@@ -489,9 +509,12 @@ function PainelMetas({ metas }: { metas: Metas }) {
                 style={{ left: `${barra.marca * 100}%` }}
               />
             </span>
-            <span className="text-[1.05rem] text-ink2">
-              meta {SIMBOLOS_COMPARACAO[m.comparacao]} {fmt(m.valor)}
-              {pct ? '%' : ` ${unidade}`}
+            <span className="flex justify-between gap-3 text-[1.05rem] text-ink2">
+              <span>
+                meta {SIMBOLOS_COMPARACAO[m.comparacao]} {fmt(m.valor)}
+                {pct ? '%' : ` ${unidade}`}
+              </span>
+              {m.faltaPouco && <span>falta pouco</span>}
             </span>
           </Cartao>
         );
