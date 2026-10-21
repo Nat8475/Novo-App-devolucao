@@ -125,7 +125,9 @@ const campos = {
     dicasFechadas: z.array(z.string().max(60)).max(200),
   }),
   // ── Novidades da ajuda (§19.7) ──
-  /** Data (AAAA-MM-DD) da última novidade que a pessoa viu na ajuda; `null` = nenhuma. */
+  /** Quantas novidades da ajuda a pessoa já viu (a lista cresce no topo); `null` = nunca abriu. */
+  novidadesVistas: z.number().int().min(0).max(100_000).nullable(),
+  /** Antiga (antes da contagem): data (AAAA-MM-DD) da última novidade vista. Só é lida. */
   novidadesVistasEm: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -170,6 +172,7 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   resumoHorario: '07:00',
   dashboard: { blocos: null, periodo: null },
   tour: { concluidoEm: null, dicasFechadas: [] },
+  novidadesVistas: null,
   novidadesVistasEm: null,
 };
 

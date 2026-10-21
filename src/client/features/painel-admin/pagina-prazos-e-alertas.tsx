@@ -24,12 +24,17 @@ import {
 import { configuracoesSchema, type Configuracao } from '@/shared/configuracoes';
 import { formatarMomento } from '@/shared/formatacao';
 import { CarregandoFormulario } from '@/client/components/carregando';
+import {
+  CamposFiltroRelatorio,
+  type FiltroRelatorio,
+} from '@/client/features/relatorios/filtro-relatorio';
 import { DestinatariosAlerta } from '@/client/components/destinatarios-alerta';
 import { Button } from '@/client/components/ui/button';
 import { Campo, Entrada, Selecao } from '@/client/components/ui/campo';
 import { Interruptor } from '@/client/components/ui/interruptor';
 import { api, lerResposta } from '@/client/lib/api';
 import { cn } from '@/client/lib/utils';
+import { QuemRecebeAvisos } from './secao-avisos-sininho';
 import { useConfiguracao, useSalvarConfiguracao } from './usar-admin';
 
 type ConfigAlertas = Configuracao<'alertas'>;
@@ -93,7 +98,8 @@ export function PaginaPrazosEAlertas() {
     const r = tipoDoRelatorio(t);
     return r ? rel.agendamentos[r] : v[t as AlertaConfiguravel];
   };
-  const mudarTipo = (t: TipoAlerta, parte: Partial<AgendaAlerta>) => {
+  // O filtro (fornecedor, empresa, filial) só chega dos relatórios agendados.
+  const mudarTipo = (t: TipoAlerta, parte: Partial<AgendaAlerta & FiltroRelatorio>) => {
     const r = tipoDoRelatorio(t);
     if (r) {
       setRascunhoRel({
@@ -244,6 +250,13 @@ export function PaginaPrazosEAlertas() {
                     }
                   />
                 </Campo>
+              ) : tipoDoRelatorio(tipo) ? (
+                <CamposFiltroRelatorio
+                  id="al-rel"
+                  opcoes={dados.filtrosRelatorio}
+                  valor={rel.agendamentos[tipoDoRelatorio(tipo)!]}
+                  aoMudar={(filtro) => mudarTipo(tipo, filtro)}
+                />
               ) : null
             }
           />
@@ -293,6 +306,7 @@ export function PaginaPrazosEAlertas() {
               </Campo>
             </div>
           </div>
+          <QuemRecebeAvisos opcoes={dados.opcoes} />
         </div>
       </div>
 
@@ -423,18 +437,20 @@ function CartaoAlerta({
               onChange={(e) => mudar({ horario: e.target.value })}
             />
           </Campo>
-          {!relatorio && (
-            <Campo id="al-vazio" rotulo="Quando não houver nada">
-              <Selecao
-                id="al-vazio"
-                value={v.enviarVazio ? 'enviar' : 'nao'}
-                onChange={(e) => mudar({ enviarVazio: e.target.value === 'enviar' })}
-              >
-                <option value="nao">Não enviar</option>
-                <option value="enviar">Enviar mesmo assim</option>
-              </Selecao>
-            </Campo>
-          )}
+          <Campo
+            id="al-vazio"
+            rotulo="Quando não houver nada"
+            dica={relatorio ? 'Vazio: nada no período e no filtro escolhidos.' : undefined}
+          >
+            <Selecao
+              id="al-vazio"
+              value={v.enviarVazio ? 'enviar' : 'nao'}
+              onChange={(e) => mudar({ enviarVazio: e.target.value === 'enviar' })}
+            >
+              <option value="nao">Não enviar</option>
+              <option value="enviar">Enviar mesmo assim</option>
+            </Selecao>
+          </Campo>
         </div>
       )}
 

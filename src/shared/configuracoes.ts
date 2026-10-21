@@ -14,6 +14,7 @@ import {
   repetidoNosPadroes,
 } from './nfe/padroes-classificacao';
 import { alertasSchema } from './alertas-config';
+import { avisosSininhoSchema } from './avisos-sininho';
 import { metasSchema } from './metas';
 import { modoTvSchema } from './modo-tv';
 import { relatoriosConfigSchema } from './relatorios-config';
@@ -444,6 +445,9 @@ export const configuracoesSchema = {
 
   /** Alertas por tipo (requisitos §11.1 e §11.2). Ver `alertas-config.ts`. */
   alertas: alertasSchema,
+
+  /** Quem recebe cada aviso do sininho (padrão por permissão ou lista). Ver `avisos-sininho.ts`. */
+  avisosSininho: avisosSininhoSchema,
 
   /** Metas e conquistas (requisitos §13.4). Ver `metas.ts`. */
   metas: metasSchema,

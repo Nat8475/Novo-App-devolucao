@@ -86,6 +86,33 @@ describe('Modo TV', () => {
     expect(paineis.mes.conquistas.map((c) => c.titulo)).toContain('Zero notas paradas');
   });
 
+  it('mostra a meta do tempo médio e o "falta pouco" da configuração de metas', async () => {
+    await req('/api/leitura/chave', 'POST', { chave: CHAVE_FALTA });
+    await req('/api/lancamentos', 'POST', { notas: [{ chave: CHAVE_FALTA }] });
+    // 1 nota pendente para "no máximo 0,8": fora, mas a menos de 30% (padrão) da meta.
+    const metas = [
+      { indicador: 'tempo-medio', comparacao: 'max', valor: 12, ligada: true },
+      { indicador: 'pendentes', comparacao: 'max', valor: 0.8, ligada: true },
+    ];
+    expect((await req('/api/configuracoes/metas', 'PUT', { metas })).status).toBe(200);
+    const token = await gerar();
+    const { paineis } = (await req(`/api/tv/${token}`)).corpo as {
+      paineis: {
+        metas: { indicador: string; cumprida: boolean | null; faltaPouco: boolean }[];
+        mes: { metaTempoMedio: { comparacao: string; valor: number } | null };
+      };
+    };
+    expect(paineis.metas.find((m) => m.indicador === 'pendentes')).toMatchObject({
+      cumprida: false,
+      faltaPouco: true,
+    });
+    expect(paineis.mes.metaTempoMedio).toEqual({ comparacao: 'max', valor: 12 });
+
+    await req('/api/configuracoes/metas', 'PUT', { metas: [], faltaPoucoPercentual: 10 });
+    const sem = (await req(`/api/tv/${token}`)).corpo.paineis as typeof paineis;
+    expect(sem.mes.metaTempoMedio).toBeNull();
+  });
+
   it('esconde os valores quando o Admin desliga', async () => {
     await req('/api/configuracoes/modoTv', 'PUT', { mostrarValores: false });
     const token = await gerar();

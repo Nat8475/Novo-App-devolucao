@@ -1,7 +1,7 @@
 import { ChevronLeft, Compass, Keyboard, Lightbulb, Mail } from 'lucide-react';
 import { useState } from 'react';
 import { TELAS_AJUDA, type TelaAjuda } from '@/shared/ajuda/conteudo';
-import { NOVIDADES, novidadeNaoVista } from '@/shared/ajuda/novidades';
+import { NOVIDADES } from '@/shared/ajuda/novidades';
 import { formatarData } from '@/shared/formatacao';
 import { Button } from '@/client/components/ui/button';
 import { PainelLateral } from '@/client/components/ui/painel-lateral';
@@ -21,7 +21,7 @@ export function PainelAjuda({
   aoReverTour,
   dicasFechadas,
   aoLigarDicas,
-  novidadesVistasEm,
+  novidadesNaoVistas,
 }: {
   aberto: boolean;
   aoFechar: () => void;
@@ -29,8 +29,8 @@ export function PainelAjuda({
   aoReverTour: () => void;
   dicasFechadas: number;
   aoLigarDicas: () => void;
-  /** Última novidade vista antes de abrir: as mais novas ganham a marca "Novo". */
-  novidadesVistasEm: string | null;
+  /** Novidades não vistas antes de abrir: as primeiras da lista ganham a marca "Novo". */
+  novidadesNaoVistas: number;
 }) {
   const [escolhida, setEscolhida] = useState<TelaAjuda | null>(null);
   const [escrevendo, setEscrevendo] = useState(false);
@@ -138,13 +138,13 @@ export function PainelAjuda({
               O que há de novo
             </h3>
             <ul className="mt-2 flex flex-col gap-2">
-              {NOVIDADES.map((n) => (
+              {NOVIDADES.map((n, i) => (
                 <li
                   key={`${n.data}-${n.titulo}`}
                   className="rounded-m border-(length:--border_w) border-line bg-surface2 px-3.5 py-2.5 text-[0.86rem] text-ink2"
                 >
                   <p className="flex items-center gap-2 font-semibold text-ink">
-                    {novidadeNaoVista(n, novidadesVistasEm) && (
+                    {i < novidadesNaoVistas && (
                       <span className="inline-flex items-center gap-1 text-[0.74rem] font-bold text-primary">
                         <span aria-hidden className="size-2 rounded-full bg-primary" />
                         Novo

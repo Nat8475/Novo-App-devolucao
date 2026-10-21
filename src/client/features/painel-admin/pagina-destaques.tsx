@@ -15,12 +15,14 @@ import {
   type RegraDestaque,
 } from '@/shared/destaques';
 import { STATUS_NOTA, type StatusNota } from '@/shared/notas';
+import { moverItem } from '@/shared/ordem';
 import { useNomesStatus } from '@/client/features/status/usar-status';
 import { Placa } from '@/client/components/placa';
 import { SituacaoNota } from '@/client/components/situacao';
 import { Button } from '@/client/components/ui/button';
 import { Campo, Entrada, Selecao } from '@/client/components/ui/campo';
 import { Interruptor } from '@/client/components/ui/interruptor';
+import { AlcaArrastar, useListaOrdenavel } from '@/client/components/ui/lista-ordenavel';
 import { PainelLateral } from '@/client/components/ui/painel-lateral';
 import { CLASSES_DESTAQUE, destaqueDaLinha } from '@/client/features/notas/destaque';
 import { cn } from '@/client/lib/utils';
@@ -69,7 +71,7 @@ const EXEMPLOS: {
 /**
  * Painel Admin › Destaques globais (requisitos §17; rodada 7, "Visões e destaques"): regras de
  * cor na lista de notas, iguais para todos. A primeira regra ativa que bater vale; a ordem se
- * muda pelas setas. Salvar grava todas de uma vez.
+ * muda arrastando ou pelas setas. Salvar grava todas de uma vez.
  */
 export function PaginaDestaques() {
   const nomes = useNomesStatus();
@@ -79,6 +81,7 @@ export function PaginaDestaques() {
   const [rascunho, setRascunho] = useState<RegraDestaque[] | null>(null);
   /** Regra aberta no painel: índice, `'nova'` ou nada. */
   const [editando, setEditando] = useState<number | 'nova' | null>(null);
+  const arrastar = useListaOrdenavel();
 
   if (config.error) {
     return (
@@ -96,12 +99,7 @@ export function PaginaDestaques() {
     setRascunho(novas);
   }
 
-  function mover(indice: number, passo: -1 | 1) {
-    const novas = [...regras];
-    const [regra] = novas.splice(indice, 1);
-    novas.splice(indice + passo, 0, regra);
-    mudar(novas);
-  }
+  const mover = (de: number, para: number) => mudar(moverItem(regras, de, para));
 
   async function gravar() {
     await salvar.mutateAsync({ regras });
@@ -177,16 +175,21 @@ export function PaginaDestaques() {
                 return (
                   <li
                     key={`${i}-${descricao}-${regra.cor}`}
-                    className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5 border-b border-line2 py-2.5 text-[0.875rem] last:border-b-0"
+                    {...arrastar.item(
+                      i,
+                      mover,
+                      'flex items-center gap-2.5 border-b border-line2 py-2.5 text-[0.875rem] last:border-b-0',
+                    )}
                   >
+                    <AlcaArrastar rotulo={`a regra "${descricao}"`} />
                     <span
                       aria-hidden
                       className={cn(
-                        'size-6.5 rounded-s border border-line',
+                        'size-6.5 shrink-0 rounded-s border border-line',
                         CLASSES_DESTAQUE[regra.cor].fundo,
                       )}
                     />
-                    <span className={cn(!regra.ativa && 'text-ink3')}>
+                    <span className={cn('min-w-0 flex-1', !regra.ativa && 'text-ink3')}>
                       {descricao} → <b>{ROTULOS_CORES_DESTAQUE[regra.cor].toLowerCase()}</b>
                       {!regra.ativa && ' (desligada)'}
                     </span>
@@ -204,7 +207,7 @@ export function PaginaDestaques() {
                         size="icon"
                         aria-label={`Subir a regra "${descricao}"`}
                         disabled={i === 0}
-                        onClick={() => mover(i, -1)}
+                        onClick={() => mover(i, i - 1)}
                       >
                         <ArrowUp />
                       </Button>
@@ -213,7 +216,7 @@ export function PaginaDestaques() {
                         size="icon"
                         aria-label={`Descer a regra "${descricao}"`}
                         disabled={i === regras.length - 1}
-                        onClick={() => mover(i, 1)}
+                        onClick={() => mover(i, i + 1)}
                       >
                         <ArrowDown />
                       </Button>

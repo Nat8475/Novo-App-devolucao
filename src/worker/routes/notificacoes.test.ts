@@ -4,7 +4,9 @@ import { executarAlertas } from '../services/alertas';
 import {
   apagarNotificacoesVencidas,
   enviarNotificacoesPorEmail,
+  gravarNotificacoes,
   notificarEmailsComFalha,
+  notificarPrazos,
 } from '../services/notificacoes';
 import { criarAmbienteTeste } from '../testes/ambiente';
 
@@ -131,6 +133,129 @@ describe('central de notificações', { timeout: 60_000 }, () => {
 
     // Retenção: 90 dias.
     expect(await apagarNotificacoesVencidas(db, Date.now() + 91 * DIA)).toEqual({ apagadas: 2 });
+  });
+});
+
+describe('bugs do sininho', { timeout: 60_000 }, () => {
+  it('grava para todos os destinatários, mesmo acima de 90', async () => {
+    const valores = Array.from(
+      { length: 95 },
+      (_, i) => `('pessoa${i}@exemplo.com.br', 'Pessoa ${i}', 1)`,
+    ).join(', ');
+    await amb.db.prepare(`insert into usuarios (email, nome, cargo_id) values ${valores}`).run();
+    const ids = (await amb.db.prepare('select id from usuarios').all<{ id: number }>()).results;
+    const db = criarDb(amb.db);
+    const gravadas = await gravarNotificacoes(
+      db,
+      ids.map((u) => u.id),
+      { tipo: 'nfd-nova', texto: 'teste', autorId: adminId },
+    );
+    expect(gravadas).toBe(ids.length - 1);
+  });
+
+  it('prazo vencendo sai uma vez por dia, mesmo se o horário mudar depois', async () => {
+    await enviar('/api/leitura/chave', { chave: CHAVE_FALTA });
+    await enviar('/api/lancamentos', { notas: [{ chave: CHAVE_FALTA }] });
+    const db = criarDb(amb.db);
+    // Nota de 29 dias atrás (prazo padrão 30, aviso 3 dias antes); hoje às 08:00 de Brasília.
+    await amb.db
+      .prepare('update notas set criado_em = ?')
+      .bind(Date.now() - 29 * DIA)
+      .run();
+    const dia = new Date(Date.now() - 3 * 3_600_000).toISOString().slice(0, 10);
+    const oito = Date.parse(`${dia}T08:00:00-03:00`);
+    // Um aviso para cada pessoa que consulta (Ana e Carla).
+    expect(await notificarPrazos(db, oito)).toBe(2);
+    await enviar('/api/configuracoes/alertas', { notificacoes: { horario: '10:00' } }, 'PUT');
+    expect(await notificarPrazos(db, oito + 2 * 3_600_000)).toBe(0);
+    // No dia seguinte, sai de novo.
+    expect(await notificarPrazos(db, oito + DIA + 2 * 3_600_000)).toBe(2);
+  });
+});
+
+describe('quem recebe cada aviso', { timeout: 60_000 }, () => {
+  async function lancar() {
+    await enviar('/api/leitura/chave', { chave: CHAVE_FALTA });
+    await enviar('/api/lancamentos', { notas: [{ chave: CHAVE_FALTA }] });
+  }
+  const recebidas = async (tipo: string) =>
+    (
+      await amb.db
+        .prepare('select usuario_id from notificacoes where tipo = ? order by usuario_id')
+        .bind(tipo)
+        .all<{ usuario_id: number }>()
+    ).results.map((r) => r.usuario_id);
+
+  it('padrão: NFD nova vai para quem consulta, menos quem lançou', async () => {
+    expect((await get<{ valor: object }>('/api/configuracoes/avisosSininho')).valor).toEqual({});
+    await lancar();
+    expect(await recebidas('nfd-nova')).toEqual([carlaId]);
+  });
+
+  it('o Admin troca por usuários e cargos; a menção segue para o mencionado', async () => {
+    const cargoId = (await amb.db
+      .prepare("insert into cargos (nome, permissoes) values ('Doca', '[]') returning id")
+      .first<{ id: number }>())!.id;
+    const doca = (await amb.db
+      .prepare(
+        "insert into usuarios (email, nome, cargo_id) values ('dani@exemplo.com.br', 'Dani', ?) returning id",
+      )
+      .bind(cargoId)
+      .first<{ id: number }>())!.id;
+    expect(
+      (
+        await enviar(
+          '/api/configuracoes/avisosSininho',
+          { 'nfd-nova': [{ tipo: 'cargo', id: cargoId }], mencao: [{ tipo: 'cargo', id: 1 }] },
+          'PUT',
+        )
+      ).status,
+    ).toBe(400);
+    expect(
+      (await enviar('/api/configuracoes/avisosSininho', { 'nfd-nova': [] }, 'PUT')).status,
+    ).toBe(400);
+    expect(
+      (
+        await enviar(
+          '/api/configuracoes/avisosSininho',
+          {
+            'nfd-nova': [
+              { tipo: 'cargo', id: cargoId },
+              { tipo: 'usuario', id: adminId },
+            ],
+          },
+          'PUT',
+        )
+      ).status,
+    ).toBe(200);
+    await lancar();
+    // Carla (consulta) sai; Dani entra pelo cargo; quem lançou continua sem o próprio aviso.
+    expect(await recebidas('nfd-nova')).toEqual([doca]);
+
+    const notaId = (await amb.db.prepare('select id from notas').first<{ id: number }>())!.id;
+    await enviar('/api/comentarios', {
+      entidade: 'nota',
+      id: notaId,
+      texto: '@Carla Martins veja',
+      mencoes: [carlaId],
+    });
+    expect(await recebidas('mencao')).toEqual([carlaId]);
+
+    // Voltar ao padrão: sem o tipo na configuração.
+    await enviar('/api/configuracoes/avisosSininho', {}, 'PUT');
+    await amb.db.prepare('delete from notificacoes').run();
+    await gravarNotificacoes(criarDb(amb.db), [carlaId], { tipo: 'nfd-nova', texto: 'x' });
+    expect(await recebidas('nfd-nova')).toEqual([carlaId]);
+  });
+
+  it('e-mail com falha: a lista do Admin recebe junto com quem enviou', async () => {
+    await enviar(
+      '/api/configuracoes/avisosSininho',
+      { 'email-falha': [{ tipo: 'usuario', id: adminId }] },
+      'PUT',
+    );
+    await gravarNotificacoes(criarDb(amb.db), [carlaId], { tipo: 'email-falha', texto: 'x' });
+    expect(await recebidas('email-falha')).toEqual([adminId, carlaId].sort((a, b) => a - b));
   });
 });
 

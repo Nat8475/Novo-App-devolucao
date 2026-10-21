@@ -1,8 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { criarDb } from '../db/cliente';
-import { alertasEnvios, emails, relatorios } from '../db/schema';
-import { processarFilaDeEmails } from '../services/emails-nfd';
+import { alertasEnvios, emails, fornecedores, relatorios } from '../db/schema';
 import { apagarPdfsVencidos, enviarRelatoriosAgendados } from '../services/relatorios';
 import { criarAmbienteTeste } from '../testes/ambiente';
 
@@ -128,7 +127,8 @@ describe('agendados', () => {
     });
     expect(salvo.status).toBe(200);
     const db = criarDb(amb.env.DB);
-    const agora = Date.now();
+    // Meio-dia: os 5 minutos seguintes não passam para outro dia.
+    const agora = Date.parse(`${hoje()}T12:00:00-03:00`);
     expect(await enviarRelatoriosAgendados(db, amb.env, agora)).toEqual({ enviados: 1, falhas: 0 });
     expect(await enviarRelatoriosAgendados(db, amb.env, agora + 300_000)).toEqual({
       enviados: 0,
@@ -167,8 +167,76 @@ describe('agendados', () => {
     const envio = await db.select().from(alertasEnvios).get();
     expect(envio).toMatchObject({ tipo: 'relatorio-faltas', situacao: 'enviado' });
     const email = await db.select().from(emails).where(eq(emails.id, envio!.emailId!)).get();
-    expect(email?.assunto).toMatch(/^Faltas: Faltas · /);
+    // Ambiente de testes: o assunto leva [TESTE], como nos alertas.
+    expect(email?.assunto).toMatch(/^\[TESTE\] Faltas: Faltas · /);
     expect(email?.destinatariosReais).toEqual(['admin@exemplo.com.br']);
+  });
+
+  it('"não enviar quando vazio": registra "Nada a avisar" sem gerar nem enviar', async () => {
+    const salvo = await req('PUT', '/api/configuracoes/relatorios', {
+      agendamentos: {
+        pendentes: {
+          ligado: true,
+          frequencia: 'diario',
+          horario: '00:00',
+          enviarVazio: false,
+          destinatarios: ['gestao@exemplo.com'],
+        },
+      },
+    });
+    expect(salvo.status).toBe(200);
+    const db = criarDb(amb.env.DB);
+    expect(await enviarRelatoriosAgendados(db, amb.env, Date.now())).toEqual({
+      enviados: 0,
+      falhas: 0,
+    });
+    expect(await db.select().from(alertasEnvios).get()).toMatchObject({
+      tipo: 'relatorio-pendentes',
+      situacao: 'vazio',
+      quantidade: 0,
+      relatorioId: null,
+      emailId: null,
+    });
+    expect(await db.select().from(relatorios).all()).toEqual([]);
+    expect(await db.select().from(emails).all()).toEqual([]);
+  });
+
+  it('aplica o filtro de fornecedor e filial da configuração', async () => {
+    await lancarExemplos();
+    const db = criarDb(amb.env.DB);
+    const filtrar = (filtro: object) =>
+      req('PUT', '/api/configuracoes/relatorios', {
+        agendamentos: {
+          pendentes: {
+            ligado: true,
+            frequencia: 'diario',
+            horario: '00:00',
+            enviarVazio: false,
+            destinatarios: ['gestao@exemplo.com'],
+            ...filtro,
+          },
+        },
+      });
+    // Filtro por um fornecedor sem notas: vazio.
+    expect((await filtrar({ fornecedorId: 999 })).status).toBe(200);
+    await enviarRelatoriosAgendados(db, amb.env, Date.now());
+    expect(await db.select().from(alertasEnvios).get()).toMatchObject({ situacao: 'vazio' });
+
+    // Pela raiz do CNPJ do fornecedor das notas: sai, e o PDF guarda o filtro.
+    await db.delete(alertasEnvios);
+    const { raizCnpj } = (await db.select().from(fornecedores).get())!;
+    expect((await filtrar({ raizCnpj })).status).toBe(200);
+    expect(await enviarRelatoriosAgendados(db, amb.env, Date.now())).toEqual({
+      enviados: 1,
+      falhas: 0,
+    });
+    const envio = await db.select().from(alertasEnvios).get();
+    const r = await db
+      .select()
+      .from(relatorios)
+      .where(eq(relatorios.id, envio!.relatorioId!))
+      .get();
+    expect(r?.filtros).toMatchObject({ raizCnpj, fornecedorId: null });
   });
 });
 
@@ -190,21 +258,65 @@ describe('enviar por e-mail', () => {
     expect(auditoria.corpo.registros.some((x) => x.acao === 'relatorio.enviado')).toBe(true);
   });
 
-  it('agenda para data e hora e o cron dos e-mails envia na hora', async () => {
+  it('agendar não gera o PDF; o cron gera na hora marcada, com o retrato daquele momento', async () => {
     const quando = Date.now() + 3_600_000;
-    const r = await req<{ emailId: number }>('POST', '/api/relatorios/enviar', {
+    const r = await req<{ emailId: null; agendadoPara: number }>('POST', '/api/relatorios/enviar', {
       pedido,
       destinatarios,
       agendadoPara: quando,
     });
     expect(r.status).toBe(200);
+    expect(r.corpo).toMatchObject({ emailId: null, agendadoPara: quando });
     const db = criarDb(amb.env.DB);
-    const ler = () => db.select().from(emails).where(eq(emails.id, r.corpo.emailId)).get();
-    expect(await ler()).toMatchObject({ situacao: 'agendado' });
-    await processarFilaDeEmails(db, amb.env, quando - 60_000);
-    expect(await ler()).toMatchObject({ situacao: 'agendado' });
-    await processarFilaDeEmails(db, amb.env, quando + 1);
-    expect(await ler()).toMatchObject({ situacao: 'enviado' });
+    expect(await db.select().from(relatorios).all()).toEqual([]);
+    expect(await db.select().from(emails).all()).toEqual([]);
+    // Aparece na aba "Agendados" do histórico de e-mails até sair.
+    const historico = await req<{
+      contadores: { agendados: number };
+      relatoriosAgendados: { agendadoPara: number; relatorio: string; destinatarios: number }[];
+    }>('GET', '/api/emails?aba=agendados');
+    expect(historico.corpo.contadores.agendados).toBe(1);
+    expect(historico.corpo.relatoriosAgendados).toEqual([
+      expect.objectContaining({ agendadoPara: quando, destinatarios: 1 }),
+    ]);
+    expect(await db.select().from(alertasEnvios).get()).toMatchObject({
+      tipo: 'relatorio-pendentes',
+      situacao: 'agendado',
+    });
+    // A tela não mostra o agendado como "último envio".
+    const tela = await req<{ envios: unknown[] }>('GET', '/api/alertas');
+    expect(tela.corpo.envios).toEqual([]);
+
+    // Antes da hora, nada; nota lançada depois de agendar entra no retrato.
+    expect(await enviarRelatoriosAgendados(db, amb.env, quando - 60_000)).toEqual({
+      enviados: 0,
+      falhas: 0,
+    });
+    await lancarExemplos();
+    expect(await enviarRelatoriosAgendados(db, amb.env, quando + 1)).toEqual({
+      enviados: 1,
+      falhas: 0,
+    });
+    expect(await enviarRelatoriosAgendados(db, amb.env, quando + 300_000)).toEqual({
+      enviados: 0,
+      falhas: 0,
+    });
+    const envio = await db.select().from(alertasEnvios).get();
+    expect(envio).toMatchObject({ situacao: 'enviado', erro: null });
+    const r2 = await db
+      .select()
+      .from(relatorios)
+      .where(eq(relatorios.id, envio!.relatorioId!))
+      .get();
+    expect(r2).toMatchObject({ situacao: 'pronto', criadoPor: 1 });
+    expect(r2!.criadoEm.getTime()).toBe(quando + 1);
+    const email = await db.select().from(emails).where(eq(emails.id, envio!.emailId!)).get();
+    expect(email).toMatchObject({ tipo: 'relatorio', situacao: 'enviado' });
+    expect(email?.destinatariosReais).toEqual(['diretoria@exemplo.com']);
+    // E-mail no desenho dos alertas, com os números do momento do envio (2 notas pendentes).
+    const html = await (await amb.env.ARQUIVOS.get(`emails/${email!.id}/corpo.html`))!.text();
+    expect(html).toContain('Relatório pendentes');
+    expect(html).toMatch(/>2<\/div><div[^>]*>Pendentes</);
   });
 
   it('recusa data passada e destinatário de fornecedor', async () => {

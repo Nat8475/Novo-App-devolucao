@@ -545,6 +545,7 @@ Cada tipo tem configuração própria no Painel Admin.
 ### 11.3 Central de notificações (por usuário)
 
 - Sininho no sistema. Cada usuário escolhe sobre o que quer ser avisado (NFD nova, e-mail com falha, prazo vencendo…) e se quer receber também por e-mail ou num resumo diário.
+- **Quem recebe cada tipo de aviso:** o sistema define um padrão pela permissão (ex.: NFD nova para quem consulta); o Admin pode trocar, por tipo, por cargos e usuários escolhidos. Menções vão sempre para o mencionado (decisão do usuário, 20/10/2026).
 
 ---
 
@@ -748,7 +749,7 @@ Preferências salvas **na conta** (valem em qualquer computador). O Admin define
 
 ### 16.3 Atalhos globais
 
-Funcionam em **qualquer tela**. Valores iniciais (cada usuário pode alterar; o Admin define o padrão):
+Funcionam em **qualquer tela**. Valores iniciais definidos pelo sistema; cada usuário altera os seus a seu gosto (sem padrão do Admin; decisão do usuário, 20/10/2026):
 
 | Atalho | Ação |
 |---|---|

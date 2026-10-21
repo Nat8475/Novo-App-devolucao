@@ -54,6 +54,8 @@ test('Painel Admin: metas e conquistas, produtividade e consumo', async ({ page 
   await expect(page.getByLabel('Valor · Notas pendentes')).toHaveValue(valor);
   // Limite do "Prazo cumprido" da ficha do fornecedor, sem valor fixo no código.
   await expect(page.getByLabel(/Prazo cumprido/)).toHaveValue(/^\d+$/);
+  // Limite do "falta pouco" das barras de meta do Modo TV.
+  await expect(page.getByLabel(/Falta pouco/)).toHaveValue(/^\d+$/);
 
   await page.goto('/painel-admin/produtividade-e-consumo');
   await expect(page.getByRole('heading', { name: 'Produtividade e consumo' })).toBeVisible();

@@ -16,11 +16,20 @@ export function useSalvarPreferencias() {
       if ('erro' in dados) throw new Error(dados.erro);
       return dados.preferencias;
     },
+    // Aplica na hora: a próxima gravação (ex.: fechar a dica logo depois de concluir o tour) já
+    // parte do valor novo, em vez de mandar de volta o antigo. `null` (padrão) espera o servidor.
+    onMutate: (alteracao) => {
+      const mudancas = Object.fromEntries(Object.entries(alteracao).filter(([, v]) => v !== null));
+      queryClient.setQueryData<UsuarioLogado | null>(CHAVE_SESSAO, (usuario) =>
+        usuario ? { ...usuario, preferencias: { ...usuario.preferencias, ...mudancas } } : usuario,
+      );
+    },
     onSuccess: (preferencias) => {
       queryClient.setQueryData<UsuarioLogado | null>(CHAVE_SESSAO, (usuario) =>
         usuario ? { ...usuario, preferencias } : usuario,
       );
     },
+    onError: () => queryClient.invalidateQueries({ queryKey: CHAVE_SESSAO }),
   });
 }
 
