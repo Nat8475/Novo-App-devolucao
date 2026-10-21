@@ -5,6 +5,7 @@ import {
   descreverPeriodo,
   mesDe,
   pedidoRelatorioSchema,
+  relatorioVazio,
   semanaDe,
   semanaIso,
   tituloRelatorio,
@@ -155,6 +156,73 @@ describe('agendados', () => {
     expect(envio([{ tipo: 'avulso', email: 'a@b.com' }])).toBe(true);
     expect(envio([{ tipo: 'comerciais' }])).toBe(false);
     expect(envio([])).toBe(false);
+  });
+
+  it('filtro e "quando vazio": padrão todos e enviar; aceita fornecedor, empresa e filial', () => {
+    const { agendamentos: a } = relatoriosConfigSchema.parse({
+      agendamentos: { pendentes: { enviarVazio: false, raizCnpj: '79379491', filialId: 3 } },
+    });
+    expect(a.diario).toMatchObject({
+      enviarVazio: true,
+      fornecedorId: null,
+      raizCnpj: null,
+      filialId: null,
+    });
+    expect(a.pendentes).toMatchObject({ enviarVazio: false, raizCnpj: '79379491', filialId: 3 });
+    const errado = relatoriosConfigSchema.safeParse({
+      agendamentos: { pendentes: { raizCnpj: '123' } },
+    });
+    expect(errado.success).toBe(false);
+  });
+});
+
+describe('relatório vazio', () => {
+  const ind = (pares: [string, unknown][]) => pares.map(([rotulo, valor]) => ({ rotulo, valor }));
+
+  it('movimento: sem lançadas nem saídas, mesmo com pendentes no fim', () => {
+    const vazio = ind([
+      ['Lançadas', 0],
+      ['Saídas', 0],
+      ['Tempo médio', null],
+      ['Pendentes no fim', 5],
+    ]);
+    for (const tipo of ['diario', 'semanal', 'mensal', 'fornecedor', 'tipo-nota'] as const) {
+      expect(relatorioVazio(tipo, vazio)).toBe(true);
+    }
+    expect(
+      relatorioVazio(
+        'mensal',
+        ind([
+          ['Lançadas', 0],
+          ['Saídas', 1],
+        ]),
+      ),
+    ).toBe(false);
+  });
+
+  it('pendentes, faltas e frete pelos seus números; indicador que falta não é vazio', () => {
+    expect(relatorioVazio('pendentes', ind([['Pendentes', 0]]))).toBe(true);
+    expect(relatorioVazio('pendentes', ind([['Pendentes', 2]]))).toBe(false);
+    expect(
+      relatorioVazio(
+        'faltas',
+        ind([
+          ['Faltas lançadas', 0],
+          ['Localizadas no CD', 1],
+        ]),
+      ),
+    ).toBe(false);
+    expect(
+      relatorioVazio(
+        'faltas',
+        ind([
+          ['Faltas lançadas', 0],
+          ['Localizadas no CD', 0],
+        ]),
+      ),
+    ).toBe(true);
+    expect(relatorioVazio('tipo-frete', ind([['Transferências', 0]]))).toBe(true);
+    expect(relatorioVazio('tipo-frete', [])).toBe(false);
   });
 });
 
