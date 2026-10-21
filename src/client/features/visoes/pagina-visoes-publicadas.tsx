@@ -36,7 +36,7 @@ export function PaginaVisoesPublicadas() {
       </div>
 
       <div className="mt-5 overflow-x-auto rounded-l border-(length:--border_w) border-line bg-surface">
-        <table className="w-full border-collapse text-[0.9rem]">
+        <table data-tabela className="w-full border-collapse text-[0.9rem]">
           <thead>
             <tr className="border-b border-line bg-surface2">
               <th className={classeTh}>Visão</th>

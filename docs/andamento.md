@@ -10,14 +10,12 @@ Nenhuma tarefa rodando.
 
 ## O que falta
 
-Da lista de 19/10, tudo entrou (ver "Pronto", 20/10), menos:
-- **Tabelas** das preferências (§16.2: colunas, itens por página, zebra, cabeçalho fixo).
-- Editar cabeçalho, rodapé, cor e logo do PDF dos relatórios (os valores existem na configuração `relatorios`; falta a tela em "Visual dos documentos").
-- Painel **Metas** e "Conquista do mês" no Modo TV.
-- "Falar com o administrador" e "O que há de novo" na ajuda (os documentos não definem o canal nem a fonte).
-- Campos personalizados no detalhe da nota do celular, nos filtros do celular e no lançamento manual.
-- Atalho de teclado para abrir a ajuda (`abrirAjuda()` em `src/client/features/ajuda/eventos.ts`).
-- Ordenar arrastando (painéis da TV, blocos do dashboard, campos personalizados): por enquanto, setas.
+A lista de 20/10 entrou toda (ver "Pronto", 20/10 · PC, pendências). Sobras menores:
+- Colunas e itens por página só na lista de notas (as outras tabelas recebem zebra, cabeçalho fixo, quebra e primeira coluna fixa).
+- Destaques e Listas editáveis ainda ordenam só com setas (`useListaOrdenavel` já existe).
+- Relatórios agendados: "não enviar quando vazio" e filtro por fornecedor/filial; o e-mail do relatório é texto simples com o PDF.
+- Modo TV: "meta ≤ 20 dias ✓" no Tempo médio e "falta pouco" nas barras (estão no protótipo).
+- Anonimização: não alcança e-mails e PDFs já guardados no R2, comentários livres e nomes que só existem na auditoria.
 
 ## Configuração e decisões pendentes
 
@@ -33,6 +31,23 @@ Da lista de 19/10, tudo entrou (ver "Pronto", 20/10), menos:
 
 ## Pronto
 
+- **20/10/2026 · PC** — **Pendências da Fase 3 e LGPD** (7 subagentes em paralelo, juntados na branch `local/integracao-pendencias`). Sem migração.
+  - **Relatórios (§11.1, §12):** os 8 tipos agendáveis como os alertas (ligado, destinatários usuário/cargo/fixo/avulso, frequência, dia, horário, modelo), em Painel Admin › Prazos e alertas › "Relatórios agendados"; `alertaSchema` e `enderecosDoAlerta` são os mesmos dos alertas. A configuração antiga (`destinatarios: string[]`) é convertida ao ler. Na tela Relatórios, "Enviar por e-mail": agora ou numa data e hora (`POST /api/relatorios/enviar`, usa `emails.agendadoPara`). Visual dos documentos › "PDF dos relatórios" (cabeçalho, rodapé, cor, logo).
+  - **Anonimizar motorista ou recebedor (§19.4):** cartão "Pedido de exclusão" em Painel Admin › Retenção; `GET/POST /api/anonimizacao` (`painelAdmin`), troca em transferências, confirmações da filial e no antes/depois da auditoria, num `db.batch()`; a auditoria da ação não guarda o nome.
+  - **Preferências das tabelas (§16.2):** colunas e ordem (setas) e 25/50/100 por página na lista de notas; zebra, cabeçalho fixo, quebra de texto e primeira coluna fixa em todas as tabelas com `data-tabela` (atributos no `<html>`, CSS em `global.css`). **F1** abre a ajuda.
+  - **Metas e conquistas:** "Prazo cumprido" saiu do código para a configuração `metas` (`prazoCumpridoMinimo`, padrão 80); "N semanas seguidas" na conquista "100% conferidas"; painel **Metas do mês** no Modo TV e a conquista do mês no painel "Mês atual" (como no protótipo).
+  - **Campos personalizados:** no detalhe e na gaveta de filtros do celular e no lançamento manual (obrigatório vazio bloqueia o lançamento manual, como na transferência).
+  - **Ordenar arrastando:** `useListaOrdenavel`/`AlcaArrastar` (`components/ui/lista-ordenavel.tsx`, arrastar nativo do HTML5) nos painéis da TV, blocos do dashboard e campos personalizados; as setas continuam (teclado e toque).
+  - **Ajuda:** "Falar com o administrador" vira aviso no sininho de quem tem `gerenciarUsuarios` (uma mensagem por minuto; decisão do usuário, 20/10); "O que há de novo" lido de `src/shared/ajuda/novidades.ts` (atualize a cada entrega), com bolinha até abrir; botão "Atalhos de teclado" abre a lista do `?`.
+  - Testes de tela no PC: o `.dev.vars` precisa de `LOGIN_MODO=simulado` (sem ele, todos os testes esperam 30 s no login) e, se o Chromium do Playwright não estiver baixado, `PLAYWRIGHT_CHROMIUM` apontando para o instalado.
+  - **Respostas do usuário (20/10):** "Consultar" só vê e baixa relatórios; gerar e enviar exigem a permissão nova **Gerar e enviar relatórios** (`gerenciarRelatorios`, requisitos §5.2 atualizado), e só ela recebe a lista de destinatários. Campo obrigatório vazio bloqueia o lançamento manual: confirmado. Conquista do mês dentro de "Mês atual": segue o protótipo. Regra nova no CLAUDE.md §1: entrega que vai para a `Main` e muda o que o usuário vê acrescenta a novidade em `src/shared/ajuda/novidades.ts`.
+  - **Decisões a confirmar:**
+    - **Relatórios:** diário/semanal/mensal com frequência fixa do período; tipos novos mensais, dia 1, 07:30; envio único gera o PDF na hora de agendar; relatórios não aceitam comerciais/filial; na semana da publicação, o de pendentes pode sair uma vez a mais (o período passou de dia para semana).
+    - **Anonimização:** cartão em Retenção (sem tela no protótipo); permissão `painelAdmin`.
+    - **Tabelas:** tudo desligado e 50 por página por padrão; cabeçalho fixo limita a tabela a 75% da altura; colunas sem padrão/trava do Admin; zebra não aparece no alto contraste.
+    - **Metas:** padrão da TV passa a situação, mês, fornecedores e metas; semana sem transferência não conta nem quebra a sequência, a atual só conta se cumprida, até 52 semanas.
+    - **Ajuda:** o aviso mostra nome e e-mail de quem escreveu; sem outro admin ativo, recusa; usuário novo vê todas as novidades como "Novo"; textos de `novidades.ts` para revisar.
+    - **Arrastar:** textos "Arraste ou use as setas…".
 - **20/10/2026 · Nuvem** — **E-mail "Acesso liberado"** (rodada 6, `email-acesso-liberado.html`; branch `claude/eager-fermi-6077ac`). Sem migração.
   - Ao cadastrar um usuário (`POST /api/usuarios`), sai o e-mail avisando que ele já pode entrar com a conta Google: quem liberou, conta, cargo, endereço do sistema e botão "Entrar com Google". Modelo puro em `src/shared/emails/modelo-acesso.ts`; envio em `src/worker/services/email-acesso.ts`, pelo mesmo caminho dos alertas (`enviarEmailDoSistema`), com o tipo novo `acesso` na tabela `emails` (aparece no Histórico de e-mails).
   - Quem cadastrou fica como autor: se o e-mail não sair, recebe o aviso de "e-mail com falha" e o painel "Novo usuário" fica aberto dizendo que o cadastro foi feito mas o e-mail não saiu. O e-mail nunca impede o cadastro.

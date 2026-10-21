@@ -1,29 +1,80 @@
 import { z } from 'zod';
-import { listaEmailsSchema } from './emails';
+import type { FrequenciaAlerta } from './alertas';
+import { alertaSchema, destinatarioAlertaSchema, type AgendaAlerta } from './alertas-config';
+import { pedidoRelatorioSchema, RELATORIOS, type TipoRelatorio } from './relatorios';
 
-const horario = (padrao: string) =>
-  z
-    .string()
-    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use o horário no formato 08:00.')
-    .default(padrao);
-
-const diaSemana = (padrao: number) => z.number().int().min(0).max(6).default(padrao);
-
-/** Agendamento de um relatório por e-mail (rodada 5, "Agendar envio"; horários de Brasília). */
-const agendamento = (padraoHorario: string) =>
-  z.object({
-    ligado: z.boolean().default(false),
-    horario: horario(padraoHorario),
-    destinatarios: listaEmailsSchema.default([]),
-  });
-
-const comDestinatario = (a: { ligado: boolean; destinatarios: string[] }) =>
-  !a.ligado || a.destinatarios.length > 0;
-const SEM_DESTINATARIO = { error: 'Informe pelo menos um destinatário para o envio agendado.' };
+/** Variáveis do assunto e da abertura dos e-mails de relatório. */
+export const VARIAVEIS_RELATORIO = {
+  relatorio: 'Título do relatório (Mensal · setembro/2026)',
+  data: 'Data do envio (19/10/2026)',
+} as const;
 
 /**
- * Relatórios em PDF (requisitos §12): cabeçalho, rodapé e cor do PDF e os envios agendados.
- * Os padrões dos horários vêm do protótipo (rodada 5, Painel Admin › Alertas). Agendados
+ * Relatórios de período fixo saem na frequência do período (o diário todo dia, o semanal toda
+ * semana, o mensal todo mês); os demais escolhem a frequência.
+ */
+export const FREQUENCIA_FIXA: Partial<Record<TipoRelatorio, FrequenciaAlerta>> = {
+  diario: 'diario',
+  semanal: 'semanal',
+  mensal: 'mensal',
+};
+
+/** Destinatários de relatório: sem "comerciais" e "filial", que dependem de um fornecedor. */
+export const destinatarioRelatorioSchema = destinatarioAlertaSchema.refine(
+  (d) => d.tipo !== 'comerciais' && d.tipo !== 'filial',
+  'Relatório não tem fornecedor: escolha usuários, cargos ou e-mails.',
+);
+
+/**
+ * Formato gravado até a fase 3: destinatários só por e-mail (`string[]`). Vira "avulso". A
+ * frequência dos de período fixo é sempre a do período.
+ */
+function converterAntigo(tipo: TipoRelatorio, valor: unknown) {
+  if (!valor || typeof valor !== 'object') return valor;
+  const a = valor as Record<string, unknown>;
+  const fixa = FREQUENCIA_FIXA[tipo];
+  return {
+    ...a,
+    ...(Array.isArray(a.destinatarios) && {
+      destinatarios: a.destinatarios.map((d) =>
+        typeof d === 'string' ? { tipo: 'avulso', email: d } : d,
+      ),
+    }),
+    ...(fixa && { frequencia: fixa }),
+  };
+}
+
+const comDestinatario = (a: AgendaAlerta) => !a.ligado || a.destinatarios.length > 0;
+const SEM_DESTINATARIO = { error: 'Informe pelo menos um destinatário para o envio agendado.' };
+
+/** Agenda de um tipo de relatório: a mesma de um alerta (Painel Admin › Prazos e alertas). */
+function agendamento(
+  tipo: TipoRelatorio,
+  padrao: { horario: string; frequencia: FrequenciaAlerta; diaSemana?: number },
+) {
+  return z
+    .preprocess(
+      (v) => converterAntigo(tipo, v),
+      alertaSchema(
+        {
+          ...padrao,
+          ligado: false,
+          assunto: 'Relatório {relatorio}',
+          abertura: 'Segue o relatório {relatorio}, gerado pelo RMS Transben.',
+        },
+        VARIAVEIS_RELATORIO,
+      ),
+    )
+    .refine(
+      (a) => a.destinatarios.every((d) => destinatarioRelatorioSchema.safeParse(d).success),
+      'Relatório não tem fornecedor: escolha usuários, cargos ou e-mails.',
+    )
+    .refine(comDestinatario, SEM_DESTINATARIO);
+}
+
+/**
+ * Relatórios em PDF (requisitos §12): cabeçalho, rodapé e cor do PDF e o envio agendado de cada
+ * tipo. Os padrões dos horários vêm do protótipo (rodada 5, Painel Admin › Alertas). Agendados
  * começam desligados.
  */
 export const relatoriosConfigSchema = z.object({
@@ -42,23 +93,40 @@ export const relatoriosConfigSchema = z.object({
   reservaLigada: z.boolean().default(true),
   agendamentos: z
     .object({
-      diario: agendamento('18:30').refine(comDestinatario, SEM_DESTINATARIO).prefault({}),
-      semanal: agendamento('07:30')
-        .extend({ diaSemana: diaSemana(1) })
-        .refine(comDestinatario, SEM_DESTINATARIO)
-        .prefault({}),
-      mensal: agendamento('07:30')
-        .extend({
-          diaMes: z.number().int().min(1).max(28, 'Escolha um dia de 1 a 28.').default(1),
-        })
-        .refine(comDestinatario, SEM_DESTINATARIO)
-        .prefault({}),
-      pendentes: agendamento('16:00')
-        .extend({ diaSemana: diaSemana(5) })
-        .refine(comDestinatario, SEM_DESTINATARIO)
-        .prefault({}),
-    })
+      diario: agendamento('diario', { horario: '18:30', frequencia: 'diario' }),
+      semanal: agendamento('semanal', { horario: '07:30', frequencia: 'semanal', diaSemana: 1 }),
+      mensal: agendamento('mensal', { horario: '07:30', frequencia: 'mensal' }),
+      fornecedor: agendamento('fornecedor', { horario: '07:30', frequencia: 'mensal' }),
+      'tipo-nota': agendamento('tipo-nota', { horario: '07:30', frequencia: 'mensal' }),
+      'tipo-frete': agendamento('tipo-frete', { horario: '07:30', frequencia: 'mensal' }),
+      pendentes: agendamento('pendentes', {
+        horario: '16:00',
+        frequencia: 'semanal',
+        diaSemana: 5,
+      }),
+      faltas: agendamento('faltas', { horario: '07:30', frequencia: 'mensal' }),
+    } satisfies Record<TipoRelatorio, unknown>)
     .prefault({}),
 });
 
 export type ConfigRelatorios = z.output<typeof relatoriosConfigSchema>;
+
+/** Período que o agendado cobre, dito na tela: "o dia do envio", "a semana anterior"… */
+export function coberturaDoAgendado(tipo: TipoRelatorio, frequencia: FrequenciaAlerta): string {
+  if (RELATORIOS[tipo].periodo === 'retrato') return 'as pendentes no momento do envio';
+  if (frequencia === 'semanal') return 'a semana anterior (segunda a domingo)';
+  if (frequencia === 'mensal') return 'o mês anterior';
+  return 'o dia do envio';
+}
+
+/** Envio de um relatório por e-mail pela tela Relatórios: agora ou numa data e hora. */
+export const envioRelatorioSchema = z.object({
+  /** O relatório (o PDF pronto do mesmo período é reaproveitado). */
+  pedido: pedidoRelatorioSchema,
+  destinatarios: z
+    .array(destinatarioRelatorioSchema)
+    .min(1, 'Escolha pelo menos um destinatário.')
+    .max(50, 'Use no máximo 50 destinatários.'),
+  /** Milissegundos; null = enviar agora. */
+  agendadoPara: z.number().int().positive().nullable().default(null),
+});

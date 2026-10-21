@@ -2,6 +2,7 @@ import { and, asc, desc, eq, isNull, ne, sql } from 'drizzle-orm';
 import { intervaloDoPeriodo } from '@/shared/dashboard';
 import { codigoTransferencia, msParaDia } from '@/shared/transferencias';
 import type { Db } from '../db/cliente';
+import { lerConfiguracao } from '../db/configuracoes';
 import {
   comerciais,
   filiais,
@@ -53,6 +54,7 @@ export async function fichaDoFornecedor(db: Db, id: number, agora = Date.now()) 
     produtos,
     recentes,
     unidades,
+    { prazoCumpridoMinimo },
   ] = await Promise.all([
     db
       .select({
@@ -105,6 +107,7 @@ export async function fichaDoFornecedor(db: Db, id: number, agora = Date.now()) 
       .where(and(eq(fornecedores.raizCnpj, fornecedor.raizCnpj), ne(fornecedores.id, id)))
       .orderBy(asc(fornecedores.cnpj))
       .all(),
+    lerConfiguracao(db, 'metas'),
   ]);
 
   const linha = ranking.fornecedores[0];
@@ -128,6 +131,7 @@ export async function fichaDoFornecedor(db: Db, id: number, agora = Date.now()) 
     tempoMedioDias: tempo.totalDias,
     tempoMedioGeralDias: tempoGeral.totalDias,
     prazoCumprido: linha?.noPrazo ?? null,
+    prazoCumpridoMinimo,
     devolucoesPorMes: tendencia.meses.map((m) => ({ rotulo: m.rotulo, notas: m.saidas })),
     motivos: [...motivos.avaria, ...motivos.venda].sort((a, b) => b.notas - a.notas).slice(0, 5),
     produtos: produtos.produtos.slice(0, 5),

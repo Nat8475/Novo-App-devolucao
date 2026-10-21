@@ -129,4 +129,30 @@ describe('lançamento manual', () => {
     await post('/api/auth/simulado', { email: 'op@exemplo.com' });
     expect((await manual()).status).toBe(403);
   });
+
+  it('grava os campos personalizados da nota e cobra o obrigatório', async () => {
+    const doca = (
+      await post('/api/campos-personalizados', {
+        entidade: 'nota',
+        nome: 'Doca',
+        tipo: 'numero',
+        obrigatorio: true,
+      })
+    ).corpo.id as number;
+    const sem = await manual();
+    expect(sem.status).toBe(422);
+    expect(sem.corpo.erro).toBe('Preencha o campo "Doca".');
+    expect(await amb.db.prepare('select count(*) n from lancamentos').first('n')).toBe(0);
+
+    const errado = await manual({ camposPersonalizados: { [doca]: 'abc' } });
+    expect(errado.status).toBe(422);
+
+    expect((await manual({ camposPersonalizados: { [doca]: 4, 999: 'ignorado' } })).status).toBe(
+      201,
+    );
+    const nota = await amb.db
+      .prepare('select campos_personalizados v from notas')
+      .first<string>('v');
+    expect(JSON.parse(nota!)).toEqual({ [doca]: 4 });
+  });
 });

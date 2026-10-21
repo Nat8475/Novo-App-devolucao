@@ -66,6 +66,26 @@ describe('Modo TV', () => {
     expect(depois.abertoEm).toEqual(expect.any(Number));
   });
 
+  it('mostra as metas e a conquista do mês com os cálculos do dashboard', async () => {
+    await req('/api/leitura/chave', 'POST', { chave: CHAVE_FALTA });
+    await req('/api/lancamentos', 'POST', { notas: [{ chave: CHAVE_FALTA }] });
+    const token = await gerar();
+    amb.cookies.clear();
+    const { paineis } = (await req(`/api/tv/${token}`)).corpo as {
+      paineis: {
+        metas: { indicador: string; atual: number | null; cumprida: boolean | null }[];
+        mes: { conquistas: { titulo: string; detalhe: string }[] };
+      };
+    };
+    // Padrão: 4 metas ligadas; 1 nota pendente fica dentro de "no máximo 100".
+    expect(paineis.metas).toHaveLength(4);
+    expect(paineis.metas.find((m) => m.indicador === 'pendentes')).toMatchObject({
+      atual: 1,
+      cumprida: true,
+    });
+    expect(paineis.mes.conquistas.map((c) => c.titulo)).toContain('Zero notas paradas');
+  });
+
   it('esconde os valores quando o Admin desliga', async () => {
     await req('/api/configuracoes/modoTv', 'PUT', { mostrarValores: false });
     const token = await gerar();

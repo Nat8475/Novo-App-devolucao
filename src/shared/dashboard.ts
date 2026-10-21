@@ -251,6 +251,32 @@ export function intervaloDoMes(agora = Date.now()) {
   return intervaloDoPeriodo('mes-atual', agora);
 }
 
+/** Segunda-feira (meia-noite de Brasília) da semana de `ms`. */
+export function inicioDaSemana(ms: number): number {
+  const local = new Date(ms - FUSO);
+  const desdeSegunda = (local.getUTCDay() + 6) % 7;
+  return meiaNoite(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() - desdeSegunda);
+}
+
+/** Até quantas semanas para trás a sequência das conquistas é procurada. */
+export const SEMANAS_SEQUENCIA = 52;
+
+/**
+ * Semanas seguidas, até a atual, em que a conquista foi cumprida ("3 semanas seguidas"; rodada 5,
+ * bloco Conquistas do mês). `semanas` diz, pelo início de cada semana, se cumpriu. Semana sem
+ * movimento (fora do mapa) não conta nem quebra; a atual, ainda em andamento, só conta se cumprida.
+ */
+export function semanasSeguidas(semanas: Map<number, boolean>, agora: number): number {
+  let seguidas = 0;
+  let semana = inicioDaSemana(agora);
+  for (let i = 0; i < SEMANAS_SEQUENCIA; i++, semana = inicioDaSemana(semana - 1)) {
+    const cumpriu = semanas.get(semana);
+    if (cumpriu) seguidas++;
+    else if (cumpriu === false && i > 0) break;
+  }
+  return seguidas;
+}
+
 // ---------------------------------------------------------------------------------------------
 // Filtros (requisitos §13: período, fornecedor ou empresa, filial e tipo)
 // ---------------------------------------------------------------------------------------------

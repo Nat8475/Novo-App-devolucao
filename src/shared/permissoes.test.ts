@@ -11,8 +11,8 @@ import {
 } from './permissoes';
 
 describe('permissões', () => {
-  it('tem as 18 permissões (16 dos requisitos + 2 do protótipo aprovado)', () => {
-    expect(TODAS_PERMISSOES).toHaveLength(18);
+  it('tem as 19 permissões (16 dos requisitos + 2 do protótipo aprovado + relatórios, 20/10)', () => {
+    expect(TODAS_PERMISSOES).toHaveLength(19);
     expect(PERMISSOES.exportar).toBe('Exportar dados');
   });
 

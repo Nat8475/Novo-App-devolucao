@@ -8,6 +8,7 @@ import { registrarAuditoria } from '../db/auditoria';
 import type { Db } from '../db/cliente';
 import { lerConfiguracao } from '../db/configuracoes';
 import { arquivos, fornecedores, lancamentos, notas, usuarios } from '../db/schema';
+import { validarCampos } from './campos-personalizados';
 import { conferirArquivosEnviados, type ResultadoLancamento } from './lancamento';
 import { emitirWebhook, eventosPorNota } from './webhooks';
 
@@ -97,6 +98,10 @@ export async function lancarManual(
   const problemaArquivos = await conferirArquivosEnviados(db, usuario.id, [dados]);
   if (problemaArquivos) return falha(problemaArquivos.erro);
 
+  // Lançar pelo formulário é salvar: o obrigatório vale aqui (como na transferência).
+  const campos = await validarCampos(db, 'nota', dados.camposPersonalizados);
+  if (!campos.ok) return falha(campos.erro);
+
   const lancamento = await db
     .insert(lancamentos)
     .values({ usuarioId: usuario.id })
@@ -141,6 +146,7 @@ export async function lancarManual(
     valorCentavos,
     pallets: dados.pallets,
     observacoes: dados.observacoes,
+    camposPersonalizados: campos.valores,
     manual: true,
     criadoPor: usuario.id,
   };

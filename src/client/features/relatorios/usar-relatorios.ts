@@ -7,6 +7,7 @@ import {
   type SelecaoExportacao,
 } from '@/shared/exportacao';
 import { pedidoRelatorioSchema, type PedidoRelatorio } from '@/shared/relatorios';
+import { envioRelatorioSchema } from '@/shared/relatorios-config';
 import { api, ErroApi, lerResposta } from '@/client/lib/api';
 
 /** Valida na tela com o mesmo schema da API (erro com a mensagem pronta). */
@@ -43,6 +44,18 @@ export function useGerarRelatorio() {
   return useMutation({
     mutationFn: async (pedido: PedidoRelatorio) =>
       lerResposta(await api.relatorios.$post({ json: validar(pedidoRelatorioSchema, pedido) })),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['relatorios'] }),
+  });
+}
+
+/** "Enviar por e-mail": agora ou numa data e hora. */
+export function useEnviarRelatorio() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (envio: z.input<typeof envioRelatorioSchema>) =>
+      lerResposta(
+        await api.relatorios.enviar.$post({ json: validar(envioRelatorioSchema, envio) }),
+      ),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['relatorios'] }),
   });
 }

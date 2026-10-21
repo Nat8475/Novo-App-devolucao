@@ -1,18 +1,20 @@
 import { useQuery } from '@tanstack/react-query';
-import { Pencil, X } from 'lucide-react';
+import { Pencil } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import {
   ALERTAS_COM_FORNECEDOR,
   ALERTAS_CONFIGURAVEIS,
   NOMES_DIAS_SEMANA,
-  ROTULOS_DESTINATARIO,
   ROTULOS_SITUACAO_ALERTA,
   TIPOS_ALERTA,
   resumoAgenda,
+  type AgendaAlerta,
   type AlertaConfiguravel,
-  type DestinatarioAlerta,
+  type TipoAlerta,
 } from '@/shared/alertas-config';
+import { TIPOS_RELATORIO, type TipoRelatorio } from '@/shared/relatorios';
+import { coberturaDoAgendado, FREQUENCIA_FIXA } from '@/shared/relatorios-config';
 import {
   FREQUENCIAS_ALERTA,
   ROTULOS_FREQUENCIA,
@@ -20,9 +22,9 @@ import {
   TIPOS_NOTA,
 } from '@/shared/alertas';
 import { configuracoesSchema, type Configuracao } from '@/shared/configuracoes';
-import { ehEmailValido } from '@/shared/emails';
 import { formatarMomento } from '@/shared/formatacao';
 import { CarregandoFormulario } from '@/client/components/carregando';
+import { DestinatariosAlerta } from '@/client/components/destinatarios-alerta';
 import { Button } from '@/client/components/ui/button';
 import { Campo, Entrada, Selecao } from '@/client/components/ui/campo';
 import { Interruptor } from '@/client/components/ui/interruptor';
@@ -32,6 +34,10 @@ import { useConfiguracao, useSalvarConfiguracao } from './usar-admin';
 
 type ConfigAlertas = Configuracao<'alertas'>;
 type ConfigNotaParada = Configuracao<'alertaNotaParada'>;
+type ConfigRelatorios = Configuracao<'relatorios'>;
+
+const tipoDoRelatorio = (t: TipoAlerta) =>
+  t.startsWith('relatorio-') ? (t.slice('relatorio-'.length) as TipoRelatorio) : null;
 
 function useAlertas() {
   return useQuery({
@@ -51,12 +57,15 @@ const capitalizar = (texto: string) => texto.charAt(0).toUpperCase() + texto.sli
 export function PaginaPrazosEAlertas() {
   const { data: alertas, error } = useConfiguracao('alertas');
   const { data: notaParada } = useConfiguracao('alertaNotaParada');
+  const { data: relatorios } = useConfiguracao('relatorios');
   const { data: dados } = useAlertas();
   const salvarAlertas = useSalvarConfiguracao('alertas');
   const salvarNotaParada = useSalvarConfiguracao('alertaNotaParada');
+  const salvarRelatorios = useSalvarConfiguracao('relatorios');
   const [rascunho, setRascunho] = useState<ConfigAlertas | null>(null);
   const [rascunhoNp, setRascunhoNp] = useState<ConfigNotaParada | null>(null);
-  const [tipo, setTipo] = useState<AlertaConfiguravel>('nota-parada');
+  const [rascunhoRel, setRascunhoRel] = useState<ConfigRelatorios | null>(null);
+  const [tipo, setTipo] = useState<TipoAlerta>('nota-parada');
 
   if (error) {
     return (
@@ -65,26 +74,73 @@ export function PaginaPrazosEAlertas() {
       </p>
     );
   }
-  if (!alertas || !notaParada || !dados) {
+  if (!alertas || !notaParada || !relatorios || !dados) {
     return <CarregandoFormulario rotulo="Carregando os alertas…" campos={6} />;
   }
 
   const v = rascunho ?? alertas;
   const np = rascunhoNp ?? notaParada;
+  const rel = rascunhoRel ?? relatorios;
   const validado = configuracoesSchema.alertas.safeParse(v);
   const validadoNp = configuracoesSchema.alertaNotaParada.safeParse(np);
-  const mudou = rascunho != null || rascunhoNp != null;
-  const salvando = salvarAlertas.isPending || salvarNotaParada.isPending;
-  const mudarTipo = (t: AlertaConfiguravel, parte: Partial<ConfigAlertas[AlertaConfiguravel]>) =>
-    setRascunho({ ...v, [t]: { ...v[t], ...parte } });
+  const validadoRel = configuracoesSchema.relatorios.safeParse(rel);
+  const valido = validado.success && validadoNp.success && validadoRel.success;
+  const mudou = rascunho != null || rascunhoNp != null || rascunhoRel != null;
+  const salvando =
+    salvarAlertas.isPending || salvarNotaParada.isPending || salvarRelatorios.isPending;
+  const erroSalvar = salvarAlertas.error ?? salvarNotaParada.error ?? salvarRelatorios.error;
+  const agenda = (t: TipoAlerta): AgendaAlerta => {
+    const r = tipoDoRelatorio(t);
+    return r ? rel.agendamentos[r] : v[t as AlertaConfiguravel];
+  };
+  const mudarTipo = (t: TipoAlerta, parte: Partial<AgendaAlerta>) => {
+    const r = tipoDoRelatorio(t);
+    if (r) {
+      setRascunhoRel({
+        ...rel,
+        agendamentos: { ...rel.agendamentos, [r]: { ...rel.agendamentos[r], ...parte } },
+      });
+    } else {
+      const a = t as AlertaConfiguravel;
+      setRascunho({ ...v, [a]: { ...v[a], ...parte } });
+    }
+  };
 
   async function salvar() {
-    if (!validado.success || !validadoNp.success) return;
+    if (!validado.success || !validadoNp.success || !validadoRel.success) return;
     if (rascunho) await salvarAlertas.mutateAsync(validado.data);
     if (rascunhoNp) await salvarNotaParada.mutateAsync(validadoNp.data);
+    if (rascunhoRel) await salvarRelatorios.mutateAsync(validadoRel.data);
     setRascunho(null);
     setRascunhoNp(null);
+    setRascunhoRel(null);
   }
+
+  const itemDaLista = (t: TipoAlerta) => {
+    const a = agenda(t);
+    return (
+      <li key={t}>
+        <button
+          type="button"
+          aria-current={t === tipo}
+          onClick={() => setTipo(t)}
+          className={cn(
+            'flex w-full items-center justify-between gap-2 rounded-m px-3 py-2 text-left',
+            t === tipo ? 'bg-surface2' : 'hover:bg-surface2',
+          )}
+        >
+          <span>
+            <span className="block font-semibold text-ink">{TIPOS_ALERTA[t]}</span>
+            <small className="text-[0.8rem] text-ink3">
+              {a.ligado
+                ? resumoAgenda(t, t === 'nota-parada' ? { ...a, frequencia: 'diario' } : a)
+                : 'Desligado'}
+            </small>
+          </span>
+        </button>
+      </li>
+    );
+  };
 
   return (
     <section>
@@ -102,13 +158,14 @@ export function PaginaPrazosEAlertas() {
               onClick={() => {
                 setRascunho(null);
                 setRascunhoNp(null);
+                setRascunhoRel(null);
               }}
             >
               Desfazer
             </Button>
           )}
           <Button
-            disabled={!mudou || !validado.success || !validadoNp.success || salvando}
+            disabled={!mudou || !valido || salvando}
             onClick={() => void salvar().catch(() => null)}
           >
             {salvando ? 'Salvando…' : 'Salvar'}
@@ -121,41 +178,16 @@ export function PaginaPrazosEAlertas() {
           aria-label="Tipos de alerta"
           className="flex flex-col gap-0.5 self-start rounded-l border-(length:--border_w) border-line bg-surface p-2"
         >
-          {ALERTAS_CONFIGURAVEIS.map((t) => (
-            <li key={t}>
-              <button
-                type="button"
-                aria-current={t === tipo}
-                onClick={() => setTipo(t)}
-                className={cn(
-                  'flex w-full items-center justify-between gap-2 rounded-m px-3 py-2 text-left',
-                  t === tipo ? 'bg-surface2' : 'hover:bg-surface2',
-                )}
-              >
-                <span>
-                  <span className="block font-semibold text-ink">{TIPOS_ALERTA[t]}</span>
-                  <small className="text-[0.8rem] text-ink3">
-                    {v[t].ligado
-                      ? resumoAgenda(
-                          t,
-                          t === 'nota-parada' ? { ...v[t], frequencia: 'diario' } : v[t],
-                        )
-                      : 'Desligado'}
-                  </small>
-                </span>
-              </button>
-            </li>
-          ))}
-          <li className="px-3 pt-2 pb-1 text-[0.8rem] text-ink3">
-            Os relatórios agendados são configurados em Relatórios.
-          </li>
+          {ALERTAS_CONFIGURAVEIS.map(itemDaLista)}
+          <li className="t-label px-3 pt-3 pb-1 text-ink3">Relatórios agendados</li>
+          {TIPOS_RELATORIO.map((t) => itemDaLista(`relatorio-${t}`))}
         </ul>
 
         <div className="flex min-w-0 flex-col gap-4">
           <CartaoAlerta
             key={tipo}
             tipo={tipo}
-            v={v[tipo]}
+            v={agenda(tipo)}
             mudar={(parte) => mudarTipo(tipo, parte)}
             dados={dados}
             extra={
@@ -264,14 +296,15 @@ export function PaginaPrazosEAlertas() {
         </div>
       </div>
 
-      {(!validado.success || !validadoNp.success) && (
+      {!valido && (
         <p role="alert" className="mt-3 text-[0.9rem] font-medium text-err">
-          {(validado.error ?? validadoNp.error)?.issues[0]?.message ?? 'Confira os valores.'}
+          {(validado.error ?? validadoNp.error ?? validadoRel.error)?.issues[0]?.message ??
+            'Confira os valores.'}
         </p>
       )}
-      {(salvarAlertas.error || salvarNotaParada.error) && (
+      {erroSalvar && (
         <p role="alert" className="mt-3 text-[0.9rem] font-medium text-err">
-          {(salvarAlertas.error ?? salvarNotaParada.error)?.message}
+          {erroSalvar.message}
         </p>
       )}
     </section>
@@ -285,14 +318,17 @@ function CartaoAlerta({
   dados,
   extra,
 }: {
-  tipo: AlertaConfiguravel;
-  v: ConfigAlertas[AlertaConfiguravel];
-  mudar: (parte: Partial<ConfigAlertas[AlertaConfiguravel]>) => void;
+  tipo: TipoAlerta;
+  v: AgendaAlerta;
+  mudar: (parte: Partial<AgendaAlerta>) => void;
   dados: DadosAlertas;
   extra: ReactNode;
 }) {
   const envio = dados.envios.find((e) => e.tipo === tipo);
+  const relatorio = tipoDoRelatorio(tipo);
   const periodico = tipo !== 'falhas-sistema' && tipo !== 'nota-parada';
+  // Relatório diário, semanal e mensal saem na frequência do período.
+  const escolheFrequencia = periodico && !(relatorio && FREQUENCIA_FIXA[relatorio]);
   return (
     <div className="flex flex-col gap-3 rounded-l border-(length:--border_w) border-line bg-surface p-4.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -311,25 +347,32 @@ function CartaoAlerta({
         {envio ? (
           <>
             <b>{formatarMomento(envio.executadoEm)}</b> · {ROTULOS_SITUACAO_ALERTA[envio.situacao]}
-            {envio.situacao !== 'vazio' && ` · ${envio.quantidade} itens`}
+            {!relatorio && envio.situacao !== 'vazio' && ` · ${envio.quantidade} itens`}
             {envio.situacao === 'falhou' && envio.erro && ` · ${envio.erro}`}
           </>
         ) : (
           'nunca'
         )}
       </p>
+      {relatorio && (
+        <p className="text-[0.84rem] text-ink2">
+          O e-mail leva o PDF com {coberturaDoAgendado(relatorio, v.frequencia)}.
+        </p>
+      )}
 
-      <Destinatarios
-        tipo={tipo}
+      <DestinatariosAlerta
         valor={v.destinatarios}
         aoMudar={(destinatarios) => mudar({ destinatarios })}
         opcoes={dados.opcoes}
+        comFornecedor={ALERTAS_COM_FORNECEDOR.includes(tipo as AlertaConfiguravel)}
+        vazio={relatorio ? 'Nenhum: o relatório não sai.' : undefined}
+        dica={tipo === 'nota-parada' ? 'Iguais para todos os fornecedores.' : undefined}
       />
 
       {tipo !== 'falhas-sistema' && (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {extra}
-          {periodico && (
+          {escolheFrequencia && (
             <Campo id="al-freq" rotulo="Frequência">
               <Selecao
                 id="al-freq"
@@ -380,16 +423,18 @@ function CartaoAlerta({
               onChange={(e) => mudar({ horario: e.target.value })}
             />
           </Campo>
-          <Campo id="al-vazio" rotulo="Quando não houver nada">
-            <Selecao
-              id="al-vazio"
-              value={v.enviarVazio ? 'enviar' : 'nao'}
-              onChange={(e) => mudar({ enviarVazio: e.target.value === 'enviar' })}
-            >
-              <option value="nao">Não enviar</option>
-              <option value="enviar">Enviar mesmo assim</option>
-            </Selecao>
-          </Campo>
+          {!relatorio && (
+            <Campo id="al-vazio" rotulo="Quando não houver nada">
+              <Selecao
+                id="al-vazio"
+                value={v.enviarVazio ? 'enviar' : 'nao'}
+                onChange={(e) => mudar({ enviarVazio: e.target.value === 'enviar' })}
+              >
+                <option value="nao">Não enviar</option>
+                <option value="enviar">Enviar mesmo assim</option>
+              </Selecao>
+            </Campo>
+          )}
         </div>
       )}
 
@@ -401,7 +446,11 @@ function CartaoAlerta({
           <Campo
             id="al-assunto"
             rotulo="Assunto"
-            dica="Variáveis: {quantidade} (quantos itens) e {data} (data do envio)."
+            dica={
+              relatorio
+                ? 'Variáveis: {relatorio} (título do relatório) e {data} (data do envio).'
+                : 'Variáveis: {quantidade} (quantos itens) e {data} (data do envio).'
+            }
           >
             <Entrada
               id="al-assunto"
@@ -418,156 +467,6 @@ function CartaoAlerta({
           </Campo>
         </div>
       </details>
-    </div>
-  );
-}
-
-function rotuloDestinatario(d: DestinatarioAlerta, opcoes: DadosAlertas['opcoes']): string {
-  if (d.tipo === 'usuario')
-    return opcoes.usuarios.find((u) => u.id === d.id)?.nome ?? 'Usuário removido';
-  if (d.tipo === 'cargo') return opcoes.cargos.find((c) => c.id === d.id)?.nome ?? 'Cargo removido';
-  if (d.tipo === 'fixo' || d.tipo === 'avulso') return d.email;
-  return 'do fornecedor';
-}
-
-function chave(d: DestinatarioAlerta) {
-  return 'id' in d ? `${d.tipo}:${d.id}` : 'email' in d ? `${d.tipo}:${d.email}` : d.tipo;
-}
-
-/** Destinatários combinados em chips (rodada 5): tipo + quem. */
-function Destinatarios({
-  tipo,
-  valor,
-  aoMudar,
-  opcoes,
-}: {
-  tipo: AlertaConfiguravel;
-  valor: DestinatarioAlerta[];
-  aoMudar: (lista: DestinatarioAlerta[]) => void;
-  opcoes: DadosAlertas['opcoes'];
-}) {
-  const comFornecedor = ALERTAS_COM_FORNECEDOR.includes(tipo);
-  const [novoTipo, setNovoTipo] = useState<DestinatarioAlerta['tipo']>('usuario');
-  const [novoValor, setNovoValor] = useState('');
-  const [erro, setErro] = useState<string | null>(null);
-
-  function adicionar() {
-    let novo: DestinatarioAlerta | null = null;
-    if (novoTipo === 'usuario' || novoTipo === 'cargo') {
-      if (novoValor) novo = { tipo: novoTipo, id: Number(novoValor) };
-    } else if (novoTipo === 'fixo' || novoTipo === 'avulso') {
-      const email = novoValor.trim().toLowerCase();
-      if (!ehEmailValido(email)) {
-        setErro('E-mail inválido.');
-        return;
-      }
-      novo = { tipo: novoTipo, email };
-    } else {
-      novo = { tipo: novoTipo };
-    }
-    if (!novo) return;
-    setErro(null);
-    setNovoValor('');
-    if (!valor.some((d) => chave(d) === chave(novo))) aoMudar([...valor, novo]);
-  }
-
-  const tipos = (Object.keys(ROTULOS_DESTINATARIO) as DestinatarioAlerta['tipo'][]).filter(
-    (t) => comFornecedor || (t !== 'comerciais' && t !== 'filial'),
-  );
-  return (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-[0.84rem] font-semibold text-ink2">Destinatários</span>
-      <ul aria-label="Destinatários" className="flex flex-wrap gap-1.5">
-        {valor.map((d) => (
-          <li
-            key={chave(d)}
-            className="inline-flex items-center gap-1.5 rounded-full bg-surface2 py-1 pr-1.5 pl-2.5 text-[0.84rem] text-ink"
-          >
-            <span className="text-[0.74rem] font-semibold text-ink3 uppercase">
-              {ROTULOS_DESTINATARIO[d.tipo]}
-            </span>
-            {rotuloDestinatario(d, opcoes)}
-            <button
-              type="button"
-              aria-label={`Remover ${rotuloDestinatario(d, opcoes)}`}
-              onClick={() => aoMudar(valor.filter((x) => chave(x) !== chave(d)))}
-              className="grid size-5 place-items-center rounded-full text-ink3 hover:bg-line2 hover:text-ink"
-            >
-              <X aria-hidden className="size-3.5" />
-            </button>
-          </li>
-        ))}
-        {!valor.length && <li className="text-[0.84rem] text-ink3">Nenhum: o alerta não sai.</li>}
-      </ul>
-      <div className="flex flex-wrap items-center gap-2">
-        <Selecao
-          aria-label="Tipo de destinatário"
-          className="w-36"
-          value={novoTipo}
-          onChange={(e) => {
-            setNovoTipo(e.target.value as DestinatarioAlerta['tipo']);
-            setNovoValor('');
-          }}
-        >
-          {tipos.map((t) => (
-            <option key={t} value={t}>
-              {ROTULOS_DESTINATARIO[t]}
-            </option>
-          ))}
-        </Selecao>
-        {(novoTipo === 'usuario' || novoTipo === 'cargo' || novoTipo === 'fixo') && (
-          <Selecao
-            aria-label="Destinatário"
-            className="w-60"
-            value={novoValor}
-            onChange={(e) => setNovoValor(e.target.value)}
-          >
-            <option value="">Escolha…</option>
-            {novoTipo === 'usuario' &&
-              opcoes.usuarios.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.nome || u.email}
-                </option>
-              ))}
-            {novoTipo === 'cargo' &&
-              opcoes.cargos.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nome}
-                </option>
-              ))}
-            {novoTipo === 'fixo' &&
-              opcoes.fixos.map((email) => (
-                <option key={email} value={email}>
-                  {email}
-                </option>
-              ))}
-          </Selecao>
-        )}
-        {novoTipo === 'avulso' && (
-          <Entrada
-            aria-label="E-mail avulso"
-            type="email"
-            className="w-60"
-            placeholder="nome@empresa.com.br"
-            value={novoValor}
-            onChange={(e) => setNovoValor(e.target.value)}
-          />
-        )}
-        <Button variant="secondary" size="sm" onClick={adicionar}>
-          Adicionar
-        </Button>
-      </div>
-      {erro ? (
-        <p role="alert" className="text-[0.8rem] font-medium text-err">
-          {erro}
-        </p>
-      ) : (
-        <p className="text-[0.8rem] text-ink3">
-          Combine usuários, cargos, e-mails fixos e avulsos
-          {comFornecedor ? ', comerciais e filial do fornecedor' : ''}.
-          {tipo === 'nota-parada' && ' Iguais para todos os fornecedores.'}
-        </p>
-      )}
     </div>
   );
 }

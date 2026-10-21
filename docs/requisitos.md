@@ -178,6 +178,7 @@ O texto das informações complementares também traz um código junto do nome d
 | Lançar NFDs e enviar e-mail de NFD |
 | **Lançamento manual** (sem XML) |
 | Consultar NFDs, transferências e relatórios |
+| **Gerar e enviar relatórios** (gerar o PDF, enviar por e-mail agora ou agendado) |
 | Criar, reagendar e cancelar transferências |
 | **Registrar entrega** (baixa da transferência) |
 | Baixa para venda |
@@ -193,6 +194,7 @@ O texto das informações complementares também traz um código junto do nome d
 | Auditoria |
 
 - **Consultar** também abre os cadastros (fornecedores, filiais e comerciais) **só para ver**, com o aviso "Somente leitura"; cadastrar e alterar exige a permissão de cadastro (decisão do usuário, 13/10/2026).
+- Nos relatórios, **Consultar** só vê e baixa os PDFs já gerados; gerar, enviar e agendar o envio exigem **Gerar e enviar relatórios** (decisão do usuário, 20/10/2026).
 
 ---
 

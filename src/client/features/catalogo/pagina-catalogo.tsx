@@ -161,7 +161,7 @@ export function PaginaCatalogo() {
       </Aviso>
 
       <div className="mt-4 overflow-x-auto rounded-l border-(length:--border_w) border-line bg-surface">
-        <table className="w-full min-w-230 border-collapse">
+        <table data-tabela className="w-full min-w-230 border-collapse">
           <thead>
             <tr className="border-b-(length:--border_w) border-line">
               <th scope="col" className={classeTh}>

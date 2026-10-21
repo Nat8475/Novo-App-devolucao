@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  inicioDaSemana,
+  semanasSeguidas,
   BLOCOS_DASHBOARD,
   blocosDoUsuario,
   faixaArmazenagem,
@@ -109,6 +111,9 @@ describe('metas', () => {
     const padrao = metasSchema.parse({});
     expect(padrao.metas.length).toBeGreaterThan(0);
     expect(padrao.prazoVencendoDias).toBe(3);
+    expect(padrao.prazoCumpridoMinimo).toBe(80);
+    expect(metasSchema.safeParse({ prazoCumpridoMinimo: 101 }).success).toBe(false);
+    expect(metasSchema.safeParse({ prazoCumpridoMinimo: -1 }).success).toBe(false);
     expect(padrao.conquistas['mesmo-dia'].valor).toBe(95);
     const repetida = metasSchema.safeParse({
       metas: [
@@ -145,5 +150,62 @@ describe('metas', () => {
     expect(descreverMeta({ indicador: 'conferidas', comparacao: 'min', valor: 80 }, 86)).toBe(
       '86% de ≥ 80%',
     );
+  });
+});
+
+describe('semanas seguidas', () => {
+  const FUSO = 3 * 3_600_000;
+  /** Meia-noite de Brasília de uma data (mês de 1 a 12). */
+  const dia = (a: number, m: number, d: number) => Date.UTC(a, m - 1, d) + FUSO;
+  const semanas = (...lista: [number, boolean][]) => new Map(lista);
+
+  it('a semana começa na segunda-feira de Brasília', () => {
+    // Quarta, 21/10/2026, 23h de Brasília (já é quinta em UTC).
+    expect(inicioDaSemana(dia(2026, 10, 21) + 23 * 3_600_000)).toBe(dia(2026, 10, 19));
+    expect(inicioDaSemana(dia(2026, 10, 19))).toBe(dia(2026, 10, 19));
+    expect(inicioDaSemana(dia(2026, 10, 19) - 1)).toBe(dia(2026, 10, 12));
+  });
+
+  it('conta as semanas cumpridas até a atual', () => {
+    const agora = dia(2026, 10, 21);
+    const s = semanas(
+      [dia(2026, 10, 19), true],
+      [dia(2026, 10, 12), true],
+      [dia(2026, 10, 5), true],
+    );
+    expect(semanasSeguidas(s, agora)).toBe(3);
+    expect(semanasSeguidas(new Map(), agora)).toBe(0);
+  });
+
+  it('para na semana não cumprida; semana sem movimento não quebra', () => {
+    const agora = dia(2026, 10, 21);
+    const s = semanas(
+      [dia(2026, 10, 19), true],
+      // 12/10: sem movimento
+      [dia(2026, 10, 5), true],
+      [dia(2026, 9, 28), false],
+      [dia(2026, 9, 21), true],
+    );
+    expect(semanasSeguidas(s, agora)).toBe(2);
+  });
+
+  it('a semana atual em andamento não quebra a sequência', () => {
+    const agora = dia(2026, 10, 21);
+    const s = semanas([dia(2026, 10, 19), false], [dia(2026, 10, 12), true]);
+    expect(semanasSeguidas(s, agora)).toBe(1);
+  });
+
+  it('atravessa a virada do ano', () => {
+    // 28/12/2026 é segunda; a semana vai até 03/01/2027.
+    const agora = dia(2027, 1, 13);
+    expect(inicioDaSemana(dia(2027, 1, 2))).toBe(dia(2026, 12, 28));
+    const s = semanas(
+      [dia(2027, 1, 11), true],
+      [dia(2027, 1, 4), true],
+      [dia(2026, 12, 28), true],
+      [dia(2026, 12, 21), true],
+      [dia(2026, 12, 14), false],
+    );
+    expect(semanasSeguidas(s, agora)).toBe(4);
   });
 });

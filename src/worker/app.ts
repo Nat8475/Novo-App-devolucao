@@ -13,6 +13,7 @@ import { rotasCargos } from './routes/cargos';
 import { rotasComerciais } from './routes/comerciais';
 import { rotasConfiguracoes } from './routes/configuracoes';
 import { rotasRetencao } from './routes/retencao';
+import { rotasAnonimizacao } from './routes/anonimizacao';
 import { rotasEmails } from './routes/emails';
 import { rotasEmailsFixos } from './routes/emails-fixos';
 import { rotasEmpresasEmissoras } from './routes/empresas-emissoras';
@@ -90,6 +91,7 @@ export const app = new Hono<AppEnv>()
   .route('/empresas-emissoras', rotasEmpresasEmissoras)
   .route('/configuracoes', rotasConfiguracoes)
   .route('/retencao', rotasRetencao)
+  .route('/anonimizacao', rotasAnonimizacao)
   .route('/leitura', rotasLeitura)
   .route('/lancamentos', rotasLancamentos)
   .route('/arquivos', rotasArquivos)

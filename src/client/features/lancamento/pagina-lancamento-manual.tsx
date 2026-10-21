@@ -22,6 +22,7 @@ import { Button } from '@/client/components/ui/button';
 import { Campo, Entrada } from '@/client/components/ui/campo';
 import { Etiqueta } from '@/client/components/ui/etiqueta';
 import { useSessao } from '@/client/features/acesso/usar-sessao';
+import { EntradasCampos } from '@/client/features/campos-personalizados/campos-personalizados';
 import { OpcoesEnvioEmail } from '@/client/features/emails/opcoes-envio';
 import {
   agendadoPara,
@@ -131,6 +132,7 @@ function FormularioManual({
       itens: [],
       fotos: [],
       comunicados: [],
+      camposPersonalizados: {},
     },
   });
   const itens = useFieldArray({ control, name: 'itens' });
@@ -515,6 +517,17 @@ function FormularioManual({
               {...register('observacoes')}
             />
           </Campo>
+          <Controller
+            control={control}
+            name="camposPersonalizados"
+            render={({ field }) => (
+              <EntradasCampos
+                entidade="nota"
+                valores={field.value ?? {}}
+                aoMudar={field.onChange}
+              />
+            )}
+          />
 
           <CarregandoConfigLancamento />
           <OpcoesEnvioEmail

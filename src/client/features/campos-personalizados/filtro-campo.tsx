@@ -1,9 +1,14 @@
 import { cn } from '@/client/lib/utils';
 import { useCamposPersonalizados } from './usar-campos';
 
-const classe = (ativo: boolean) =>
+/** `grande`: altura da gaveta do celular (alvo de toque), ocupando a largura. */
+const tamanho = (grande?: boolean) => (grande ? 'h-12 min-w-0 flex-1' : 'h-ctl-s');
+
+const classe = (ativo: boolean, grande?: boolean) =>
   cn(
-    'h-ctl-s max-w-48 rounded-m border-(length:--border_w) px-2.5 text-[0.84rem] font-semibold',
+    'rounded-m border-(length:--border_w) px-2.5 text-[0.84rem] font-semibold',
+    tamanho(grande),
+    !grande && 'max-w-48',
     ativo ? 'border-primary bg-primary text-onprimary' : 'border-line bg-surface text-ink2',
   );
 
@@ -15,10 +20,12 @@ export function FiltroCampo({
   campo,
   valor,
   aoMudar,
+  grande,
 }: {
   campo?: number;
   valor?: string;
   aoMudar: (mudanca: { campo?: number; valorCampo?: string }) => void;
+  grande?: boolean;
 }) {
   const { data } = useCamposPersonalizados('nota');
   const campos = (data ?? []).filter((c) => c.ativo || c.id === campo);
@@ -32,7 +39,7 @@ export function FiltroCampo({
     <span className="flex items-center gap-1.5">
       <select
         aria-label="Campo personalizado"
-        className={classe(ativo)}
+        className={classe(ativo, grande)}
         value={campo ?? ''}
         onChange={(e) =>
           aoMudar({ campo: Number(e.target.value) || undefined, valorCampo: undefined })
@@ -49,7 +56,7 @@ export function FiltroCampo({
         (escolhido.tipo === 'lista' || escolhido.tipo === 'sim-nao' ? (
           <select
             aria-label={`Valor de ${escolhido.nome}`}
-            className={classe(ativo)}
+            className={classe(ativo, grande)}
             value={valor ?? ''}
             onChange={(e) => aplicar(e.target.value)}
           >
@@ -77,7 +84,11 @@ export function FiltroCampo({
               e.currentTarget.value !== (valor ?? '') && aplicar(e.currentTarget.value)
             }
             onKeyDown={(e) => e.key === 'Enter' && aplicar(e.currentTarget.value)}
-            className="h-ctl-s w-36 rounded-m border-(length:--border_w) border-line bg-surface px-2.5 text-[0.84rem] focus-visible:border-focus"
+            className={cn(
+              'rounded-m border-(length:--border_w) border-line bg-surface px-2.5 text-[0.84rem] focus-visible:border-focus',
+              tamanho(grande),
+              !grande && 'w-36',
+            )}
           />
         ))}
     </span>

@@ -4,6 +4,7 @@ import {
   Clock,
   FilePlus,
   MailWarning,
+  MessageSquare,
   Truck,
   type LucideIcon,
 } from 'lucide-react';
@@ -21,6 +22,7 @@ const ICONES: Record<TipoNotificacao, LucideIcon> = {
   'prazo-vencendo': Clock,
   'entrega-confirmada': CircleCheck,
   'transferencia-vencida': Truck,
+  'mensagem-admin': MessageSquare,
 };
 
 /** Itens da central de notificações (rodada 5, tela 4): no sininho e na tela Avisos. */

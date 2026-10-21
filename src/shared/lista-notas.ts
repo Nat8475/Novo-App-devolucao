@@ -68,16 +68,21 @@ export const ROTULOS_COLUNAS_NOTAS: Record<ColunaNotas, string> = {
 };
 
 /**
- * Colunas visíveis (na URL, "tipo,valor"): as desconhecidas são ignoradas e nenhuma ou todas
- * viram `undefined` (todas aparecem). Ficam sempre na ordem da tabela.
+ * Colunas visíveis (na URL, "valor,tipo"), na ordem escolhida: as desconhecidas e as repetidas
+ * são ignoradas e nenhuma vira `undefined` (valem as da preferência da pessoa).
  */
 export function lerColunas(valor: unknown): ColunaNotas[] | undefined {
   const lista = typeof valor === 'string' ? valor.split(',') : Array.isArray(valor) ? valor : [];
-  const colunas = COLUNAS_NOTAS.filter((c) => lista.includes(c));
-  return colunas.length && colunas.length < COLUNAS_NOTAS.length ? colunas : undefined;
+  const colunas = [...new Set(lista)].filter((c): c is ColunaNotas =>
+    COLUNAS_NOTAS.includes(c as ColunaNotas),
+  );
+  return colunas.length ? colunas : undefined;
 }
 
-/** Notas por página na lista. */
+/** Notas por página que a pessoa pode escolher (Meu perfil › Preferências › Tabelas). */
+export const OPCOES_POR_PAGINA = [25, 50, 100] as const;
+
+/** Notas por página quando não vem outra. */
 export const NOTAS_POR_PAGINA = 50;
 
 const idOpcional = z.coerce.number().int().positive().optional().catch(undefined);
@@ -98,6 +103,8 @@ export const filtrosNotasSchema = z.object({
   /** Só muda a tabela na tela; o servidor não usa. */
   colunas: z.unknown().transform(lerColunas).optional(),
   pagina: z.coerce.number().int().min(1).max(10_000).catch(1),
+  /** Vem da preferência da pessoa (não fica na URL nem na visão). */
+  porPagina: z.coerce.number().pipe(z.literal(OPCOES_POR_PAGINA)).catch(NOTAS_POR_PAGINA),
 });
 
 export type FiltrosNotas = z.output<typeof filtrosNotasSchema>;

@@ -52,6 +52,8 @@ test('Painel Admin: metas e conquistas, produtividade e consumo', async ({ page 
   await expect(salvar).toBeDisabled();
   await page.reload();
   await expect(page.getByLabel('Valor · Notas pendentes')).toHaveValue(valor);
+  // Limite do "Prazo cumprido" da ficha do fornecedor, sem valor fixo no código.
+  await expect(page.getByLabel(/Prazo cumprido/)).toHaveValue(/^\d+$/);
 
   await page.goto('/painel-admin/produtividade-e-consumo');
   await expect(page.getByRole('heading', { name: 'Produtividade e consumo' })).toBeVisible();

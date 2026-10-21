@@ -9,7 +9,7 @@ import {
   semanaIso,
   tituloRelatorio,
 } from './relatorios';
-import { relatoriosConfigSchema } from './relatorios-config';
+import { envioRelatorioSchema, relatoriosConfigSchema } from './relatorios-config';
 import { escaparHtml, montarHtmlRelatorio } from './relatorios-html';
 import { crc32, gerarXlsx, nomeColuna } from './xlsx';
 
@@ -84,6 +84,77 @@ describe('agendados', () => {
   it('ligado exige destinatário', () => {
     const r = relatoriosConfigSchema.safeParse({ agendamentos: { diario: { ligado: true } } });
     expect(r.success).toBe(false);
+  });
+
+  it('converte o formato antigo (destinatários só por e-mail)', () => {
+    const antigo = {
+      cor: '#112233',
+      agendamentos: {
+        diario: { ligado: true, horario: '18:00', destinatarios: ['Gestao@Exemplo.com'] },
+        pendentes: { ligado: false, horario: '16:00', destinatarios: [], diaSemana: 5 },
+      },
+    };
+    const { agendamentos: a, cor } = relatoriosConfigSchema.parse(antigo);
+    expect(cor).toBe('#112233');
+    expect(a.diario).toMatchObject({
+      ligado: true,
+      horario: '18:00',
+      frequencia: 'diario',
+      destinatarios: [{ tipo: 'avulso', email: 'gestao@exemplo.com' }],
+      modelo: { assunto: 'Relatório {relatorio}' },
+    });
+    expect(a.pendentes).toMatchObject({ frequencia: 'semanal', diaSemana: 5 });
+    // Os tipos novos chegam com o padrão, desligados.
+    expect(a.faltas).toMatchObject({ ligado: false, frequencia: 'mensal', diaMes: 1 });
+    // Gravar de novo o convertido dá o mesmo valor.
+    expect(relatoriosConfigSchema.parse(relatoriosConfigSchema.parse(antigo))).toEqual(
+      relatoriosConfigSchema.parse(antigo),
+    );
+  });
+
+  it('cada tipo tem a sua agenda; os de período fixo não mudam a frequência', () => {
+    const { agendamentos: a } = relatoriosConfigSchema.parse({
+      agendamentos: {
+        diario: { frequencia: 'mensal' },
+        faltas: {
+          ligado: true,
+          frequencia: 'semanal',
+          diaSemana: 1,
+          horario: '07:00',
+          destinatarios: [{ tipo: 'cargo', id: 2 }],
+        },
+      },
+    });
+    expect(a.diario.frequencia).toBe('diario');
+    // Terça 08:00: a semana anterior; e vale até o fim da semana se o cron perder a hora.
+    const semanaAnterior = { periodo: '2026-W42', inicio: '2026-10-12', fim: '2026-10-18' };
+    expect(agendamentoDevido('faltas', a.faltas, brasilia('2026-10-20', '08:00'))).toEqual(
+      semanaAnterior,
+    );
+    expect(agendamentoDevido('faltas', a.faltas, brasilia('2026-10-25', '23:00'))).toEqual(
+      semanaAnterior,
+    );
+    expect(agendamentoDevido('faltas', a.faltas, brasilia('2026-10-19', '06:59'))).toBe(null);
+    expect(
+      agendamentoDevido(
+        'pendentes',
+        { ...a.pendentes, ligado: true },
+        brasilia('2026-10-23', '16:00'),
+      ),
+    ).toEqual({ periodo: '2026-W43' });
+  });
+
+  it('relatório não aceita comerciais nem filial', () => {
+    const r = relatoriosConfigSchema.safeParse({
+      agendamentos: { mensal: { ligado: true, destinatarios: [{ tipo: 'filial' }] } },
+    });
+    expect(r.success).toBe(false);
+    const pedido = { tipo: 'pendentes' };
+    const envio = (destinatarios: object[]) =>
+      envioRelatorioSchema.safeParse({ pedido, destinatarios }).success;
+    expect(envio([{ tipo: 'avulso', email: 'a@b.com' }])).toBe(true);
+    expect(envio([{ tipo: 'comerciais' }])).toBe(false);
+    expect(envio([])).toBe(false);
   });
 });
 

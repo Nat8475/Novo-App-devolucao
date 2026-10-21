@@ -1,14 +1,18 @@
-import { ChevronLeft, Compass, Lightbulb } from 'lucide-react';
+import { ChevronLeft, Compass, Keyboard, Lightbulb, Mail } from 'lucide-react';
 import { useState } from 'react';
 import { TELAS_AJUDA, type TelaAjuda } from '@/shared/ajuda/conteudo';
+import { NOVIDADES, novidadeNaoVista } from '@/shared/ajuda/novidades';
+import { formatarData } from '@/shared/formatacao';
 import { Button } from '@/client/components/ui/button';
 import { PainelLateral } from '@/client/components/ui/painel-lateral';
+import { abrirAtalhos } from './eventos';
+import { FalarComAdmin } from './falar-com-admin';
 
 const GRUPOS = ['Operação', 'Gestão', 'Cadastros', 'Sistema', 'Painel Admin', 'Conta'] as const;
 
 /**
- * Painel de ajuda (rodada 7, tela 6): como usar a tela atual, rever o tour, religar as dicas e a
- * ajuda de todas as outras telas.
+ * Painel de ajuda (rodada 7, tela 6): como usar a tela atual, rever o tour, religar as dicas,
+ * falar com o administrador, o que há de novo e a ajuda de todas as outras telas.
  */
 export function PainelAjuda({
   aberto,
@@ -17,6 +21,7 @@ export function PainelAjuda({
   aoReverTour,
   dicasFechadas,
   aoLigarDicas,
+  novidadesVistasEm,
 }: {
   aberto: boolean;
   aoFechar: () => void;
@@ -24,11 +29,15 @@ export function PainelAjuda({
   aoReverTour: () => void;
   dicasFechadas: number;
   aoLigarDicas: () => void;
+  /** Última novidade vista antes de abrir: as mais novas ganham a marca "Novo". */
+  novidadesVistasEm: string | null;
 }) {
   const [escolhida, setEscolhida] = useState<TelaAjuda | null>(null);
+  const [escrevendo, setEscrevendo] = useState(false);
   const tela = escolhida ?? telaAtual;
   const fechar = () => {
     setEscolhida(null);
+    setEscrevendo(false);
     aoFechar();
   };
 
@@ -100,7 +109,58 @@ export function PainelAjuda({
               Ligar as dicas
             </Button>
           )}
+          <Button
+            variant="secondary"
+            size="sm"
+            aria-expanded={escrevendo}
+            onClick={() => setEscrevendo((v) => !v)}
+          >
+            <Mail aria-hidden />
+            Falar com o administrador
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              fechar();
+              abrirAtalhos();
+            }}
+          >
+            <Keyboard aria-hidden />
+            Atalhos de teclado
+          </Button>
         </div>
+        {escrevendo && <FalarComAdmin aoConcluir={() => setEscrevendo(false)} />}
+
+        {NOVIDADES.length > 0 && (
+          <section aria-labelledby="ajuda-novidades">
+            <h3 id="ajuda-novidades" className="t-label">
+              O que há de novo
+            </h3>
+            <ul className="mt-2 flex flex-col gap-2">
+              {NOVIDADES.map((n) => (
+                <li
+                  key={`${n.data}-${n.titulo}`}
+                  className="rounded-m border-(length:--border_w) border-line bg-surface2 px-3.5 py-2.5 text-[0.86rem] text-ink2"
+                >
+                  <p className="flex items-center gap-2 font-semibold text-ink">
+                    {novidadeNaoVista(n, novidadesVistasEm) && (
+                      <span className="inline-flex items-center gap-1 text-[0.74rem] font-bold text-primary">
+                        <span aria-hidden className="size-2 rounded-full bg-primary" />
+                        Novo
+                      </span>
+                    )}
+                    <span className="min-w-0 flex-1">{n.titulo}</span>
+                    <time dateTime={n.data} className="text-[0.78rem] font-normal text-ink3">
+                      {formatarData(Date.parse(n.data), { timeZone: 'UTC' })}
+                    </time>
+                  </p>
+                  <p className="mt-1">{n.texto}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <nav aria-label="Ajuda de outras telas">
           <p className="t-label">Todas as telas</p>

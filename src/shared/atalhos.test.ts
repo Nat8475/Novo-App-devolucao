@@ -32,6 +32,14 @@ describe('atalhos', () => {
     expect(combinacaoDoEvento(tecla('Control', 'ControlLeft', { ctrlKey: true }))).toBeNull();
   });
 
+  it('abre a ajuda com F1, sem conflitar com os outros padrões', () => {
+    const efetivos = atalhosEfetivos();
+    expect(efetivos.ajuda).toBe('F1');
+    expect(combinacaoDoEvento(tecla('F1', 'F1'))).toBe('F1');
+    expect(conflitoAtalho('ajuda', 'F1', efetivos)).toBeNull();
+    expect(new Set(Object.values(efetivos)).size).toBe(Object.keys(efetivos).length);
+  });
+
   it('confere a combinação', () => {
     expect(combinacaoValida('Ctrl+Alt+Q')).toBe(true);
     expect(combinacaoValida('?')).toBe(true);

@@ -67,6 +67,15 @@ test('tour no primeiro acesso, painel de ajuda, dicas e o Admin reapresentando o
   await expect(painel.getByRole('heading', { name: 'Notas' })).toBeVisible();
   await painel.getByRole('button', { name: 'Conferência' }).click();
   await expect(painel.getByText('Como conferir uma carga')).toBeVisible();
+
+  // O que há de novo (marca "Novo" na primeira vez) e falar com o administrador.
+  await expect(painel.getByRole('heading', { name: 'O que há de novo' })).toBeVisible();
+  await expect(painel.getByText('Novo', { exact: true }).first()).toBeVisible();
+  await painel.getByRole('button', { name: 'Falar com o administrador' }).click();
+  await painel.getByLabel('Mensagem para o administrador').fill('Preciso de ajuda com o tour.');
+  await painel.getByRole('button', { name: 'Enviar mensagem' }).click();
+  await expect(page.getByText('Mensagem enviada ao administrador.')).toBeVisible();
+
   await painel.getByRole('button', { name: 'Ligar as dicas' }).click();
   await painel.getByRole('button', { name: 'Fechar' }).click();
   await expect(dica).toBeVisible();
@@ -75,6 +84,8 @@ test('tour no primeiro acesso, painel de ajuda, dicas e o Admin reapresentando o
   await page.reload();
   await page.getByRole('heading', { name: 'Notas', exact: true }).waitFor();
   await expect(page.getByRole('heading', { name: /^Boas-vindas/ })).toHaveCount(0);
+  // Novidades vistas: o botão de ajuda perde a bolinha.
+  await expect(page.getByRole('button', { name: 'Ajuda', exact: true }).first()).toBeVisible();
   await sair(page);
 
   // Admin reapresenta o tour.

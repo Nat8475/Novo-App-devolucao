@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { combinacaoValida, IDS_ATALHOS, type IdAtalho } from './atalhos';
 import { COR_HEX } from './cor-destaque';
+import { COLUNAS_NOTAS, OPCOES_POR_PAGINA } from './lista-notas';
 import { preferenciasNotificacoesSchema } from './notificacoes';
 
 /** Telas que podem abrir ao entrar (requisitos §16.1, "Tela inicial"). */
@@ -82,6 +83,25 @@ const campos = {
       ...(keyof typeof FORMATOS_EXPORTACAO)[],
     ],
   ),
+  /**
+   * Tabelas (§16.2): colunas da lista de notas na ordem escolhida (a NFD fica sempre na frente);
+   * na URL ou numa visão salva, valem as de lá.
+   */
+  tabelaColunasNotas: z
+    .array(z.enum(COLUNAS_NOTAS))
+    .min(1)
+    .max(COLUNAS_NOTAS.length)
+    .refine((lista) => new Set(lista).size === lista.length, 'Coluna repetida.'),
+  /** Itens por página nas listas com páginas (a de notas). */
+  tabelaPorPagina: z.literal(OPCOES_POR_PAGINA),
+  /** Cabeçalho da tabela fica à mostra ao rolar a lista. */
+  tabelaCabecalhoFixo: z.boolean(),
+  /** Linhas alternando o fundo. */
+  tabelaZebrada: z.boolean(),
+  /** Texto longo quebra em várias linhas em vez de cortar com "…". */
+  tabelaQuebraTexto: z.boolean(),
+  /** Primeira coluna (a NFD na lista de notas) fica à mostra ao rolar para o lado. */
+  tabelaPrimeiraColunaFixa: z.boolean(),
   /** Atalhos trocados pela pessoa (só os diferentes do padrão; §16.3). */
   atalhos: atalhosSchema,
   /** Avisos de cada tipo no sininho e/ou por e-mail (§11.3; tipos em `notificacoes.ts`). */
@@ -104,6 +124,12 @@ const campos = {
     concluidoEm: z.number().int().nullable(),
     dicasFechadas: z.array(z.string().max(60)).max(200),
   }),
+  // ── Novidades da ajuda (§19.7) ──
+  /** Data (AAAA-MM-DD) da última novidade que a pessoa viu na ajuda; `null` = nenhuma. */
+  novidadesVistasEm: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullable(),
 };
 
 export const preferenciasSchema = z.object(campos);
@@ -133,11 +159,18 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   avisosPosicao: 'baixo-direita',
   avisosSegundos: 5,
   exportacaoFormato: 'csv',
+  tabelaColunasNotas: [...COLUNAS_NOTAS],
+  tabelaPorPagina: 50,
+  tabelaCabecalhoFixo: false,
+  tabelaZebrada: false,
+  tabelaQuebraTexto: false,
+  tabelaPrimeiraColunaFixa: false,
   atalhos: {},
   notificacoes: {},
   resumoHorario: '07:00',
   dashboard: { blocos: null, periodo: null },
   tour: { concluidoEm: null, dicasFechadas: [] },
+  novidadesVistasEm: null,
 };
 
 /**

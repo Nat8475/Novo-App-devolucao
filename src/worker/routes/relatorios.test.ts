@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { criarDb } from '../db/cliente';
 import { alertasEnvios, emails, relatorios } from '../db/schema';
+import { processarFilaDeEmails } from '../services/emails-nfd';
 import { apagarPdfsVencidos, enviarRelatoriosAgendados } from '../services/relatorios';
 import { criarAmbienteTeste } from '../testes/ambiente';
 
@@ -143,6 +144,99 @@ describe('agendados', () => {
       .where(eq(relatorios.id, envio!.relatorioId!))
       .get();
     expect(r).toMatchObject({ origem: 'agendado', criadoPor: null, situacao: 'pronto' });
+  });
+
+  it('qualquer tipo agenda, com cargo nos destinatários e o modelo do e-mail', async () => {
+    const salvo = await req('PUT', '/api/configuracoes/relatorios', {
+      agendamentos: {
+        faltas: {
+          ligado: true,
+          frequencia: 'diario',
+          horario: '00:00',
+          destinatarios: [{ tipo: 'cargo', id: 1 }],
+          modelo: { assunto: 'Faltas: {relatorio}', abertura: 'Faltas de {data}.' },
+        },
+      },
+    });
+    expect(salvo.status).toBe(200);
+    const db = criarDb(amb.env.DB);
+    expect(await enviarRelatoriosAgendados(db, amb.env, Date.now())).toEqual({
+      enviados: 1,
+      falhas: 0,
+    });
+    const envio = await db.select().from(alertasEnvios).get();
+    expect(envio).toMatchObject({ tipo: 'relatorio-faltas', situacao: 'enviado' });
+    const email = await db.select().from(emails).where(eq(emails.id, envio!.emailId!)).get();
+    expect(email?.assunto).toMatch(/^Faltas: Faltas · /);
+    expect(email?.destinatariosReais).toEqual(['admin@exemplo.com.br']);
+  });
+});
+
+describe('enviar por e-mail', () => {
+  const pedido = { tipo: 'pendentes' };
+  const destinatarios = [{ tipo: 'avulso', email: 'diretoria@exemplo.com' }];
+
+  it('envia agora, com o PDF e na auditoria', async () => {
+    const r = await req<{ emailId: number }>('POST', '/api/relatorios/enviar', {
+      pedido,
+      destinatarios,
+    });
+    expect(r.status).toBe(200);
+    const db = criarDb(amb.env.DB);
+    const email = await db.select().from(emails).where(eq(emails.id, r.corpo.emailId)).get();
+    expect(email).toMatchObject({ tipo: 'relatorio', situacao: 'enviado' });
+    expect(email?.destinatariosReais).toEqual(['diretoria@exemplo.com']);
+    const auditoria = await req<{ registros: { acao: string }[] }>('GET', '/api/auditoria');
+    expect(auditoria.corpo.registros.some((x) => x.acao === 'relatorio.enviado')).toBe(true);
+  });
+
+  it('agenda para data e hora e o cron dos e-mails envia na hora', async () => {
+    const quando = Date.now() + 3_600_000;
+    const r = await req<{ emailId: number }>('POST', '/api/relatorios/enviar', {
+      pedido,
+      destinatarios,
+      agendadoPara: quando,
+    });
+    expect(r.status).toBe(200);
+    const db = criarDb(amb.env.DB);
+    const ler = () => db.select().from(emails).where(eq(emails.id, r.corpo.emailId)).get();
+    expect(await ler()).toMatchObject({ situacao: 'agendado' });
+    await processarFilaDeEmails(db, amb.env, quando - 60_000);
+    expect(await ler()).toMatchObject({ situacao: 'agendado' });
+    await processarFilaDeEmails(db, amb.env, quando + 1);
+    expect(await ler()).toMatchObject({ situacao: 'enviado' });
+  });
+
+  it('recusa data passada e destinatário de fornecedor', async () => {
+    const passada = await req('POST', '/api/relatorios/enviar', {
+      pedido,
+      destinatarios,
+      agendadoPara: Date.now() - 3_600_000,
+    });
+    expect(passada.status).toBe(422);
+    expect(passada.corpo.erro).toBe('Escolha uma data e hora futuras para o envio.');
+    const filial = await req('POST', '/api/relatorios/enviar', {
+      pedido,
+      destinatarios: [{ tipo: 'filial' }],
+    });
+    expect(filial.status).toBe(400);
+  });
+
+  it('"Consultar" só vê e baixa: gerar e enviar exigem "Gerar e enviar relatórios"', async () => {
+    await req('POST', '/api/cargos', { nome: 'Leitura', permissoes: ['consultar'] });
+    await req('POST', '/api/usuarios', { email: 'ana@exemplo.com', cargoId: 2 });
+    await entrar('ana@exemplo.com');
+    const tela = await req<{ podeGerar: boolean; destinatarios: { usuarios: unknown[] } }>(
+      'GET',
+      '/api/relatorios',
+    );
+    expect(tela.status).toBe(200);
+    expect(tela.corpo.podeGerar).toBe(false);
+    expect(tela.corpo.destinatarios.usuarios).toEqual([]);
+    expect((await req('POST', '/api/relatorios', pedido)).status).toBe(403);
+    expect((await req('POST', '/api/relatorios/enviar', { pedido, destinatarios })).status).toBe(
+      403,
+    );
   });
 });
 

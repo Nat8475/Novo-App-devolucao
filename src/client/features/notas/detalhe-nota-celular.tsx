@@ -34,6 +34,7 @@ import { AbaEmails } from '@/client/features/emails/aba-emails';
 import { DialogoEnviarEmail } from '@/client/features/emails/dialogo-enviar-email';
 import { useEmailsDaNota } from '@/client/features/emails/usar-emails';
 import { cn } from '@/client/lib/utils';
+import { BlocoCampos } from '@/client/features/campos-personalizados/campos-personalizados';
 import { Comentarios } from '@/client/features/comentarios/comentarios';
 import { OndeEsta } from '@/client/features/transferencias/onde-esta';
 import { AcoesDaNota } from './acoes-da-nota';
@@ -318,6 +319,16 @@ function Resumo({
           </p>
         )}
       </Cartao>
+
+      {/* Sem campos, o bloco não aparece e o cartão some (`empty:hidden`). */}
+      <div className="rounded-[16px] border-(length:--border_w) border-line bg-surface p-3.5 empty:hidden">
+        <BlocoCampos
+          entidade="nota"
+          id={nota.id}
+          valores={nota.camposPersonalizados}
+          atualizar={['notas', nota.id]}
+        />
+      </div>
 
       <OndeEsta notaId={nota.id} status={nota.status} />
 

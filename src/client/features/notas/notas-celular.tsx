@@ -16,6 +16,7 @@ import { SituacaoNota, TipoDaNota } from '@/client/components/situacao';
 import { Aviso } from '@/client/components/ui/aviso';
 import { Button } from '@/client/components/ui/button';
 import { Selecao } from '@/client/components/ui/campo';
+import { FiltroCampo } from '@/client/features/campos-personalizados/filtro-campo';
 import { useBuscarAgora, type ResultadoBusca } from '@/client/features/busca/usar-busca';
 import { cameraDisponivel } from '@/client/features/camera/ler-codigo';
 import type { Visao } from '@/client/features/visoes/usar-visoes';
@@ -96,6 +97,7 @@ export function NotasCelular({
     filtros.fornecedorId,
     filtros.entrada !== 'todas',
     filtros.lancamento !== 'todos',
+    filtros.campo,
     visaoAtiva,
   ].filter(Boolean).length;
 
@@ -162,7 +164,8 @@ export function NotasCelular({
               filtros.filialId ||
               filtros.busca ||
               filtros.entrada !== 'todas' ||
-              filtros.lancamento !== 'todos',
+              filtros.lancamento !== 'todos' ||
+              filtros.campo,
             )}
             podeLancar={podeLancar}
             aoLimpar={aoLimparFiltros}
@@ -392,6 +395,14 @@ function GavetaFiltros({
                 ))}
               </Selecao>
             </label>
+            <div className="flex flex-col gap-1.5 empty:hidden">
+              <FiltroCampo
+                campo={filtros.campo}
+                valor={filtros.valorCampo}
+                aoMudar={mudar}
+                grande
+              />
+            </div>
             {visoes.length > 0 && (
               <label className="flex flex-col gap-1.5">
                 <span className="text-[0.84rem] font-semibold text-ink2">Visão salva</span>

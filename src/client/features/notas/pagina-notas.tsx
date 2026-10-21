@@ -78,12 +78,15 @@ export function PaginaNotas() {
   const [parametros, setParametros] = useSearchParams();
   const filtros = filtrosNotasSchema.parse(Object.fromEntries(parametros));
   const notaAberta = Number(parametros.get('nota')) || null;
+  const { data: usuario } = useSessao();
   // As colunas só mudam a tabela: não pedem as notas de novo.
   const { data, isPending, error, isPlaceholderData } = useNotas({
     ...filtros,
     colunas: undefined,
+    porPagina: usuario?.preferencias.tabelaPorPagina ?? filtros.porPagina,
   });
-  const { data: usuario } = useSessao();
+  // As da URL (ou da visão aberta); sem elas, as da preferência da pessoa.
+  const colunas = filtros.colunas ?? usuario?.preferencias.tabelaColunasNotas ?? [...COLUNAS_NOTAS];
   const navigate = useNavigate();
   const detalheEm = usuario?.preferencias.detalheNota ?? 'painel';
   const salvarPreferencias = useSalvarPreferencias();
@@ -495,10 +498,7 @@ export function PaginaNotas() {
             </button>
           ))}
         </div>
-        <EscolherColunas
-          colunas={filtros.colunas}
-          aoMudar={(colunas) => mudar({ colunas }, true)}
-        />
+        <EscolherColunas colunas={colunas} aoMudar={(novas) => mudar({ colunas: novas }, true)} />
       </div>
 
       {selecionadas.size > 0 && (
@@ -524,7 +524,7 @@ export function PaginaNotas() {
             <TabelaNotas
               notas={[]}
               ordem={filtros.ordem}
-              colunas={new Set(filtros.colunas ?? COLUNAS_NOTAS)}
+              colunas={colunas}
               aoOrdenar={(ordem) => mudar({ ordem })}
               aoAbrir={abrirNota}
               aberta={null}
@@ -533,7 +533,7 @@ export function PaginaNotas() {
               <CarregandoTabela
                 rotulo="Carregando as notas…"
                 avisoDemora={AVISO_DEMORA}
-                colunas={Math.min((filtros.colunas ?? COLUNAS_NOTAS).length + 1, 8)}
+                colunas={Math.min(colunas.length + 1, 8)}
                 linhas={6}
               />
             </TabelaNotas>
@@ -561,7 +561,7 @@ export function PaginaNotas() {
               notas={data.notas}
               destaques={data.destaques}
               ordem={filtros.ordem}
-              colunas={new Set(filtros.colunas ?? COLUNAS_NOTAS)}
+              colunas={colunas}
               aoOrdenar={(ordem) => mudar({ ordem })}
               aoAbrir={abrirNota}
               aberta={notaAberta}
@@ -620,7 +620,7 @@ export function PaginaNotas() {
 
       {salvandoVisao && (
         <DialogoSalvarVisao
-          filtros={filtros}
+          filtros={{ ...filtros, colunas }}
           layout={visao}
           opcoes={data?.opcoes}
           dados={visoesQuery.data}
@@ -772,8 +772,8 @@ function TabelaNotas({
   /** Destaques globais (regras de cor do Painel Admin). */
   destaques?: readonly RegraDestaque[];
   ordem: FiltrosNotas['ordem'];
-  /** Colunas visíveis (a NFD aparece sempre). */
-  colunas: Set<ColunaNotas>;
+  /** Colunas visíveis, na ordem (a NFD aparece sempre, na frente). */
+  colunas: readonly ColunaNotas[];
   aoOrdenar: (ordem: FiltrosNotas['ordem']) => void;
   aoAbrir: (id: number) => void;
   aberta: number | null;
@@ -788,7 +788,7 @@ function TabelaNotas({
   const todasMarcadas = Boolean(selecao) && notas.every((n) => selecao!.selecionadas.has(n.id));
   return (
     <div className="overflow-x-auto rounded-l border-(length:--border_w) border-line bg-surface">
-      <table className="w-full border-collapse text-[0.875rem]">
+      <table data-tabela className="w-full border-collapse text-[0.875rem]">
         <thead>
           <tr className="border-b border-line">
             {selecao && (
@@ -805,27 +805,9 @@ function TabelaNotas({
             <th className={classeTh}>
               <Ordenar valor="numero" titulo="NFD" ordem={ordem} aoOrdenar={aoOrdenar} />
             </th>
-            {colunas.has('tipo') && <th className={classeTh}>Tipo</th>}
-            {colunas.has('fornecedor') && <th className={classeTh}>Fornecedor</th>}
-            {colunas.has('nfOrigem') && <th className={`${classeTh} text-right`}>NF origem</th>}
-            {colunas.has('entrada') && (
-              <th className={`${classeTh} text-right`}>
-                <Ordenar valor="entrada" titulo="Entrada" ordem={ordem} aoOrdenar={aoOrdenar} />
-              </th>
-            )}
-            {colunas.has('parada') && (
-              <th className={`${classeTh} text-right`}>
-                <Ordenar valor="parada" titulo="Parada há" ordem={ordem} aoOrdenar={aoOrdenar} />
-              </th>
-            )}
-            {colunas.has('volumes') && <th className={`${classeTh} text-right`}>Vol.</th>}
-            {colunas.has('pallets') && <th className={`${classeTh} text-right`}>Plts</th>}
-            {colunas.has('valor') && (
-              <th className={`${classeTh} text-right`}>
-                <Ordenar valor="valor" titulo="Valor" ordem={ordem} aoOrdenar={aoOrdenar} />
-              </th>
-            )}
-            {colunas.has('status') && <th className={classeTh}>Status</th>}
+            {colunas.map((c) => (
+              <Cabecalho key={c} coluna={c} ordem={ordem} aoOrdenar={aoOrdenar} />
+            ))}
           </tr>
         </thead>
         <tbody>
@@ -877,41 +859,9 @@ function TabelaNotas({
                     )}
                   </span>
                 </td>
-                {colunas.has('tipo') && (
-                  <td className="px-3">
-                    <TipoDaNota tipo={n.tipo} />
-                  </td>
-                )}
-                {colunas.has('fornecedor') && (
-                  <td className="max-w-72 px-3">
-                    <span className="block truncate font-semibold">{n.razaoSocial}</span>
-                    <span className="block text-[0.78rem] text-ink3 tabular-nums">
-                      {formatarCnpj(n.cnpj)}
-                      {n.filial && ` · ${n.filial}`}
-                    </span>
-                  </td>
-                )}
-                {colunas.has('nfOrigem') && (
-                  <td className="num px-3">
-                    {n.nfOrigem ? Number(n.nfOrigem).toLocaleString('pt-BR') : '—'}
-                  </td>
-                )}
-                {colunas.has('entrada') && <td className="num px-3">{dataCurta(n.entrada)}</td>}
-                {colunas.has('parada') && (
-                  <td className="num px-3">
-                    <ParadaHa nota={n} destaque={destaque} />
-                  </td>
-                )}
-                {colunas.has('volumes') && <td className="num px-3">{n.volumes || '—'}</td>}
-                {colunas.has('pallets') && <td className="num px-3">{n.pallets ?? '—'}</td>}
-                {colunas.has('valor') && (
-                  <td className="num px-3 whitespace-nowrap">{formatarMoeda(n.valorCentavos)}</td>
-                )}
-                {colunas.has('status') && (
-                  <td className="px-3">
-                    <SituacaoNota status={n.status} />
-                  </td>
-                )}
+                {colunas.map((c) => (
+                  <Celula key={c} coluna={c} nota={n} destaque={destaque} />
+                ))}
               </tr>
             );
           })}
@@ -920,6 +870,98 @@ function TabelaNotas({
       {children}
     </div>
   );
+}
+
+function Cabecalho({
+  coluna,
+  ordem,
+  aoOrdenar,
+}: {
+  coluna: ColunaNotas;
+  ordem: FiltrosNotas['ordem'];
+  aoOrdenar: (ordem: FiltrosNotas['ordem']) => void;
+}) {
+  const direita = `${classeTh} text-right`;
+  const ordenar = (valor: FiltrosNotas['ordem'], titulo: string) => (
+    <th className={direita}>
+      <Ordenar valor={valor} titulo={titulo} ordem={ordem} aoOrdenar={aoOrdenar} />
+    </th>
+  );
+  switch (coluna) {
+    case 'tipo':
+      return <th className={classeTh}>Tipo</th>;
+    case 'fornecedor':
+      return <th className={classeTh}>Fornecedor</th>;
+    case 'nfOrigem':
+      return <th className={direita}>NF origem</th>;
+    case 'entrada':
+      return ordenar('entrada', 'Entrada');
+    case 'parada':
+      return ordenar('parada', 'Parada há');
+    case 'volumes':
+      return <th className={direita}>Vol.</th>;
+    case 'pallets':
+      return <th className={direita}>Plts</th>;
+    case 'valor':
+      return ordenar('valor', 'Valor');
+    case 'status':
+      return <th className={classeTh}>Status</th>;
+  }
+}
+
+function Celula({
+  coluna,
+  nota: n,
+  destaque,
+}: {
+  coluna: ColunaNotas;
+  nota: NotaDaLista;
+  destaque: ReturnType<typeof destaqueDaLinha>;
+}) {
+  switch (coluna) {
+    case 'tipo':
+      return (
+        <td className="px-3">
+          <TipoDaNota tipo={n.tipo} />
+        </td>
+      );
+    case 'fornecedor':
+      return (
+        <td className="max-w-72 px-3">
+          <span className="block truncate font-semibold">{n.razaoSocial}</span>
+          <span className="block text-[0.78rem] text-ink3 tabular-nums">
+            {formatarCnpj(n.cnpj)}
+            {n.filial && ` · ${n.filial}`}
+          </span>
+        </td>
+      );
+    case 'nfOrigem':
+      return (
+        <td className="num px-3">
+          {n.nfOrigem ? Number(n.nfOrigem).toLocaleString('pt-BR') : '—'}
+        </td>
+      );
+    case 'entrada':
+      return <td className="num px-3">{dataCurta(n.entrada)}</td>;
+    case 'parada':
+      return (
+        <td className="num px-3">
+          <ParadaHa nota={n} destaque={destaque} />
+        </td>
+      );
+    case 'volumes':
+      return <td className="num px-3">{n.volumes || '—'}</td>;
+    case 'pallets':
+      return <td className="num px-3">{n.pallets ?? '—'}</td>;
+    case 'valor':
+      return <td className="num px-3 whitespace-nowrap">{formatarMoeda(n.valorCentavos)}</td>;
+    case 'status':
+      return (
+        <td className="px-3">
+          <SituacaoNota status={n.status} />
+        </td>
+      );
+  }
 }
 
 /** As mesmas notas em colunas por status (rodada 3a, tela 2). */

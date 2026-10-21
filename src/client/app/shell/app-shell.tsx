@@ -1,9 +1,10 @@
 import { Pin, PinOff } from 'lucide-react';
-import { useCallback, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { useCallback, useEffect, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router';
 import { atalhosEfetivos } from '@/shared/atalhos';
 import { useSessao } from '@/client/features/acesso/usar-sessao';
 import { Ajuda } from '@/client/features/ajuda/ajuda';
+import { ABRIR_ATALHOS } from '@/client/features/ajuda/eventos';
 import { BuscaRapida } from '@/client/features/busca/busca-rapida';
 import {
   usePadroesPreferencias,
@@ -69,6 +70,11 @@ export function AppShell() {
     alternarMenu,
     abrirListaAtalhos: () => setListaAtalhosAberta(true),
   });
+  useEffect(() => {
+    const abrir = () => setListaAtalhosAberta(true);
+    window.addEventListener(ABRIR_ATALHOS, abrir);
+    return () => window.removeEventListener(ABRIR_ATALHOS, abrir);
+  }, []);
 
   if (isPending) {
     return abertoComoAplicativo() ? <TelaAbertura /> : <div aria-busy className="h-dvh bg-bg" />;

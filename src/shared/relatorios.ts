@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { periodoNaHora, type AgendaAlerta } from './alertas-config';
 
 /**
  * Relatórios em PDF (requisitos §12; rodada 5, telas 1 e 2): tipos, período de cada um, pedido
@@ -218,68 +219,30 @@ export function chaveDaAssinatura(p: PedidoRelatorioValido, agora = Date.now()):
 
 // --- Agendados ---
 
-/** Relatórios que podem sair agendados por e-mail (tipos de `alertas_envios`). */
-export const RELATORIOS_AGENDADOS = ['diario', 'semanal', 'mensal', 'pendentes'] as const;
-export type RelatorioAgendado = (typeof RELATORIOS_AGENDADOS)[number];
-
-export const DIAS_SEMANA = [
-  'Domingo',
-  'Segunda',
-  'Terça',
-  'Quarta',
-  'Quinta',
-  'Sexta',
-  'Sábado',
-] as const;
-
-export type Agendamento = {
-  ligado: boolean;
-  /** `HH:MM`, horário de Brasília. */
-  horario: string;
-  destinatarios: string[];
-  /** Semanal e pendentes: 0 = domingo … 6 = sábado. */
-  diaSemana?: number;
-  /** Mensal: dia do mês (1 a 28). */
-  diaMes?: number;
-};
-
-/** "Diário · 18:30", "Segunda · 07:30", "Dia 1 · 07:30". */
-export function descreverAgendamento(tipo: RelatorioAgendado, a: Agendamento): string {
-  if (tipo === 'diario') return `Diário · ${a.horario}`;
-  if (tipo === 'mensal') return `Dia ${a.diaMes ?? 1} · ${a.horario}`;
-  return `${DIAS_SEMANA[a.diaSemana ?? 1]} · ${a.horario}`;
-}
-
 /**
- * O agendado deve sair agora? Devolve o período do relatório e a chave do período em
- * `alertas_envios` (`2026-10-19`, `2026-W43`, `2026-10`), ou null. Diário: o próprio dia;
- * semanal: a semana (segunda a domingo) anterior; mensal: o mês anterior; pendentes: retrato.
- * Passado o horário, sai na primeira execução do cron (o índice único impede repetir).
+ * O agendado deve sair agora? Mesma agenda dos alertas (`periodoNaHora`): passado o dia e o
+ * horário, vale até o fim do período (o índice único de `alertas_envios` impede repetir).
+ * Devolve o período do relatório e a chave do período em `alertas_envios`, ou null. Diário: o
+ * próprio dia; semanal: a semana (segunda a domingo) anterior; mensal: o mês anterior; retrato
+ * (pendentes): a chave do período da agenda.
  */
 export function agendamentoDevido(
-  tipo: RelatorioAgendado,
-  a: Agendamento,
+  tipo: TipoRelatorio,
+  a: Pick<AgendaAlerta, 'ligado' | 'frequencia' | 'diaSemana' | 'diaMes' | 'horario'>,
   agora: number,
 ): { periodo: string; inicio?: string; fim?: string } | null {
   if (!a.ligado) return null;
-  const local = new Date(agora - FUSO_BRASILIA);
-  const [h, m] = a.horario.split(':').map(Number);
-  if (local.getUTCHours() * 60 + local.getUTCMinutes() < h * 60 + m) return null;
-  const hoje = paraDia(local.getTime());
-  switch (tipo) {
-    case 'diario':
-      return { periodo: hoje, inicio: hoje, fim: hoje };
-    case 'pendentes':
-      return local.getUTCDay() === a.diaSemana ? { periodo: hoje } : null;
-    case 'semanal': {
-      if (local.getUTCDay() !== a.diaSemana) return null;
-      const semana = semanaDe(somarDias(hoje, -7));
-      return { periodo: semanaIso(semana.inicio), ...semana };
-    }
-    case 'mensal': {
-      if (local.getUTCDate() !== a.diaMes) return null;
-      const mes = mesDe(somarDias(`${hoje.slice(0, 7)}-01`, -1));
-      return { periodo: mes.inicio.slice(0, 7), ...mes };
-    }
+  const chave = periodoNaHora(a, agora);
+  if (!chave) return null;
+  if (RELATORIOS[tipo].periodo === 'retrato') return { periodo: chave };
+  const hoje = diaEmBrasilia(agora);
+  if (a.frequencia === 'semanal') {
+    const semana = semanaDe(somarDias(hoje, -7));
+    return { periodo: semanaIso(semana.inicio), ...semana };
   }
+  if (a.frequencia === 'mensal') {
+    const mes = mesDe(somarDias(mesDe(hoje).inicio, -1));
+    return { periodo: mes.inicio.slice(0, 7), ...mes };
+  }
+  return { periodo: hoje, inicio: hoje, fim: hoje };
 }

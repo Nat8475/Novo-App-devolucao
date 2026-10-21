@@ -21,6 +21,7 @@ export const ATALHOS = [
   },
   { id: 'menu', grupo: 'geral', rotulo: 'Abrir/fechar o menu', padrao: 'Ctrl+B' },
   { id: 'listaAtalhos', grupo: 'geral', rotulo: 'Lista de atalhos', padrao: '?' },
+  { id: 'ajuda', grupo: 'geral', rotulo: 'Abrir a ajuda', padrao: 'F1' },
   // O Esc fecha qualquer janela pelo próprio componente: não muda.
   { id: 'fechar', grupo: 'geral', rotulo: 'Fechar janela ou painel', padrao: 'Esc', fixo: true },
   { id: 'lancamento', grupo: 'ir', rotulo: 'Novo lançamento', padrao: 'Alt+L' },
