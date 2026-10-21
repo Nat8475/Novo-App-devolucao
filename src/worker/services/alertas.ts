@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, isNull, lt, notInArray, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull, lt, ne, notInArray, sql } from 'drizzle-orm';
 import {
   ALERTAS_CONFIGURAVEIS,
   ALERTAS_COM_FORNECEDOR,
@@ -588,6 +588,8 @@ export async function ultimosEnvios(db: Db) {
       executadoEm: sql<number>`max(${alertasEnvios.executadoEm})`,
     })
     .from(alertasEnvios)
+    // Envio único de relatório ainda por sair não é "último envio".
+    .where(ne(alertasEnvios.situacao, 'agendado'))
     .groupBy(alertasEnvios.tipo)
     .all();
   const detalhes = await Promise.all(
@@ -605,6 +607,7 @@ export async function ultimosEnvios(db: Db) {
           and(
             eq(alertasEnvios.tipo, l.tipo),
             eq(alertasEnvios.executadoEm, new Date(Number(l.executadoEm))),
+            ne(alertasEnvios.situacao, 'agendado'),
           ),
         )
         .orderBy(desc(alertasEnvios.id))

@@ -37,12 +37,14 @@ export const ALERTAS_CONFIGURAVEIS = [
 export type AlertaConfiguravel = (typeof ALERTAS_CONFIGURAVEIS)[number];
 
 /** Situação de cada execução (`alertas_envios.situacao`). */
-export const SITUACOES_ALERTA = ['enviado', 'vazio', 'falhou'] as const;
+export const SITUACOES_ALERTA = ['enviado', 'vazio', 'falhou', 'agendado'] as const;
 
 export const ROTULOS_SITUACAO_ALERTA: Record<(typeof SITUACOES_ALERTA)[number], string> = {
   enviado: 'Enviado',
   vazio: 'Nada a avisar',
   falhou: 'Não enviado',
+  // Envio único de relatório marcado para uma data e hora (`executado_em` = a hora marcada).
+  agendado: 'Agendado',
 };
 
 /** Variáveis do assunto e da abertura dos e-mails de alerta. */
