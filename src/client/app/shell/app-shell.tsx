@@ -90,8 +90,11 @@ export function AppShell() {
     return <Navigate to="/entrar" replace />;
   }
 
+  // `relative`: os campos escondidos do Radix (interruptor, caixa de seleção, seleção) usam
+  // `position: absolute`; sem isso, ficam presos ao <body>, escapam da rolagem do conteúdo e
+  // esticam a página inteira (a tela "sobe" e sobra um vão vazio embaixo).
   const conteudo = (
-    <main className="min-h-0 flex-1 overflow-y-auto px-4 py-5 md:px-6 md:py-7">
+    <main className="relative min-h-0 flex-1 overflow-y-auto px-4 py-5 md:px-6 md:py-7">
       <Outlet />
     </main>
   );
