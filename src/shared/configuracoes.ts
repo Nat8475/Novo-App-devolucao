@@ -38,6 +38,11 @@ export const MODOS_ENVIO = ['sempre', 'opcional-marcado', 'opcional-desmarcado']
 
 export type ModoEnvio = (typeof MODOS_ENVIO)[number];
 
+/** Visuais do e-mail de NFD: "cartoes" (o aprovado nas rodadas de design) e "simples". */
+export const VISUAIS_EMAIL_NFD = ['cartoes', 'simples'] as const;
+
+export type VisualEmailNfd = (typeof VISUAIS_EMAIL_NFD)[number];
+
 /** Texto com variáveis (`{fornecedor}`…) dos modelos de e-mail. */
 const textoModelo = (padrao: string, conjunto: ConjuntoVariaveis = VARIAVEIS_EMAIL_NFD) =>
   z
@@ -187,6 +192,8 @@ export const configuracoesSchema = {
    */
   emailNfd: z.object({
     modoEnvio: z.enum(MODOS_ENVIO).default('sempre'),
+    /** Visual do e-mail (requisitos §10.3); os textos do modelo valem para os dois. */
+    visual: z.enum(VISUAIS_EMAIL_NFD).default('cartoes'),
     /** Cada tipo de anexo pode ser desligado (requisitos §10.3). */
     anexos: z
       .object({
