@@ -9,6 +9,7 @@ import { Button } from '@/client/components/ui/button';
 import { Etiqueta } from '@/client/components/ui/etiqueta';
 import { useSessao } from '@/client/features/acesso/usar-sessao';
 import { cn } from '@/client/lib/utils';
+import { CancelarAgendado } from './cancelar-agendado';
 import { QuadroEmail } from './quadro-email';
 import { rotuloSituacaoEmail, useEmail, useEmailsDaNota, useTentarDeNovo } from './usar-emails';
 
@@ -25,6 +26,7 @@ export function AbaEmails({ notaId }: { notaId: number }) {
   const tentar = useTentarDeNovo();
   const { data: usuario } = useSessao();
   const podeEnviar = usuario?.permissoes.some((p) => p === 'lancarNfd' || p === 'lancamentoManual');
+  const admin = Boolean(usuario?.permissoes.includes('painelAdmin'));
 
   if (isPending) {
     return (
@@ -130,6 +132,9 @@ export function AbaEmails({ notaId }: { notaId: number }) {
                 >
                   {rotuloSituacaoEmail(email)}
                 </Etiqueta>
+                {email.situacao === 'agendado' &&
+                  email.parte === 1 &&
+                  (admin || email.criadoPor === usuario?.id) && <CancelarAgendado id={email.id} />}
                 {email.podeTentarDeNovo && podeEnviar && (
                   <Button
                     variant="ghost"

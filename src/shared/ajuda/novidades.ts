@@ -17,6 +17,18 @@ export type Novidade = {
 export const NOVIDADES: Novidade[] = [
   {
     data: '2026-10-21',
+    titulo: 'Onde você está conectado',
+    texto:
+      'Em Meu perfil você vê os aparelhos em que está conectado e pode encerrar a sessão de um celular ou coletor perdido.',
+  },
+  {
+    data: '2026-10-21',
+    titulo: 'Cancelar envio agendado',
+    texto:
+      'Agendou um e-mail ou relatório por engano? Use "Cancelar envio" na aba E-mails da nota ou em Histórico de e-mails. Só quem agendou ou o administrador pode cancelar.',
+  },
+  {
+    data: '2026-10-21',
     titulo: 'Sininho em dia',
     texto:
       'Os avisos chegam no sininho e na tela Avisos sem precisar recarregar a página, e o número de não lidos acompanha o que você abre.',

@@ -161,6 +161,42 @@ describe('e-mail de NFD (computador local: simulado)', () => {
     });
   });
 
+  it('cancela o agendado: só quem agendou ou o administrador', async () => {
+    await requisitar('/api/cargos', { json: { nome: 'Lança', permissoes: ['lancarNfd'] } });
+    for (const email of ['bia@exemplo.com', 'caio@exemplo.com']) {
+      await requisitar('/api/usuarios', { json: { email, cargoId: 2 } });
+    }
+    const entrar = async (email: string) => {
+      amb.cookies.clear();
+      await requisitar('/api/auth/simulado', { json: { email, nome: email.split('@')[0] } });
+    };
+    await entrar('bia@exemplo.com');
+    const lancamento = await lancarExemplos();
+    const avaria = lancamento.notas.find((n) => n.tipo === 'avaria')!;
+    const criado = await requisitar('/api/emails/nfd', {
+      json: {
+        lancamentoId: lancamento.lancamentoId,
+        fornecedorId: avaria.fornecedor.id,
+        agendadoPara: Date.now() + 3_600_000,
+        partes: [{ anexos: [] }],
+      },
+    });
+    const [email] = criado.corpo.emails as { id: number }[];
+    await amb.requisitar(`/api/emails/${email.id}/anexos`, { method: 'PUT', body: '' });
+
+    await entrar('caio@exemplo.com');
+    expect((await requisitar(`/api/emails/${email.id}`, { method: 'DELETE' })).status).toBe(403);
+
+    await entrar('bia@exemplo.com');
+    expect((await requisitar(`/api/emails/${email.id}`, { method: 'DELETE' })).status).toBe(200);
+    expect((await requisitar(`/api/emails/nota/${avaria.id}`)).corpo.emails).toEqual([]);
+    expect(await amb.env.ARQUIVOS.get(`emails/${email.id}/corpo.html`)).toBeNull();
+    expect((await requisitar(`/api/emails/${email.id}`, { method: 'DELETE' })).status).toBe(404);
+    expect(
+      await processarFilaDeEmails(criarDb(amb.db), amb.env, Date.now() + 7_200_000),
+    ).toMatchObject({ enviados: 0 });
+  });
+
   it('encerra o envio que ficou pela metade', async () => {
     const lancamento = await lancarExemplos();
     const avaria = lancamento.notas.find((n) => n.tipo === 'avaria')!;

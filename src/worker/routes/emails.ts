@@ -13,6 +13,7 @@ import {
   filtrosHistoricoSchema,
   selecaoEmailSchema,
 } from '@/shared/emails/envio';
+import { registrarAuditoria } from '../db/auditoria';
 import { criarDb } from '../db/cliente';
 import { lerConfiguracao } from '../db/configuracoes';
 import { emails, emailsNotas, lancamentos, usuarios } from '../db/schema';
@@ -20,6 +21,7 @@ import { exigirPermissao } from '../middleware/sessao';
 import {
   anexosDasNotas,
   caminhosR2,
+  cancelarAgendado,
   criarEmailNfd,
   fixosDeNfd,
   fornecedoresDoEmail,
@@ -35,7 +37,7 @@ import {
   prepararEmailTransferencia,
 } from '../services/emails-transferencia';
 import { enderecoLocal, prepararGmail } from '../services/gmail';
-import { relatoriosAgendados } from '../services/relatorios';
+import { cancelarRelatorioAgendado, relatoriosAgendados } from '../services/relatorios';
 import { prepararMeuDanfe } from '../services/meu-danfe';
 import type { AppEnv } from '../tipos';
 import { validarJson } from '../validacao';
@@ -421,6 +423,41 @@ export const rotasEmails = new Hono<AppEnv>()
     const resultado = await tentarDeNovo(criarDb(c.env.DB), c.env, id);
     if (!resultado.ok) return c.json({ erro: resultado.erro }, resultado.status);
     return c.json({ envios: resultado.envios });
+  })
+
+  /** Cancela o e-mail agendado que ainda não saiu: quem agendou ou o administrador. */
+  .delete('/:id', async (c) => {
+    const id = lerId(c.req.param('id'));
+    if (!id) return c.json({ erro: 'E-mail não encontrado.' }, 404);
+    const resultado = await cancelarAgendado(
+      criarDb(c.env.DB),
+      c.env,
+      id,
+      c.get('usuario')!,
+      c.req.header('cf-connecting-ip') ?? null,
+    );
+    if (!resultado.ok) return c.json({ erro: resultado.erro }, resultado.status);
+    return c.json({ ok: true });
+  })
+
+  /** Cancela o envio único de relatório ainda agendado: quem agendou ou o administrador. */
+  .delete('/relatorios/:id', async (c) => {
+    const id = lerId(c.req.param('id'));
+    if (!id) return c.json({ erro: 'Relatório não encontrado.' }, 404);
+    const db = criarDb(c.env.DB);
+    const usuario = c.get('usuario')!;
+    const resultado = await cancelarRelatorioAgendado(db, id, usuario);
+    if (!resultado.ok) return c.json({ erro: resultado.erro }, resultado.status);
+    await registrarAuditoria(db, {
+      usuarioId: usuario.id,
+      usuarioEmail: usuario.email,
+      usuarioNome: usuario.nome,
+      acao: 'relatorio.agendamento-cancelado',
+      entidade: 'relatorio',
+      antes: resultado.cancelado,
+      ip: c.req.header('cf-connecting-ip') ?? null,
+    });
+    return c.json({ ok: true });
   })
 
   /** E-mails de um lançamento (tela de resultado). */

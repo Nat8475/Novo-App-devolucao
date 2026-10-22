@@ -69,3 +69,22 @@ export function rotuloSituacaoEmail(email: Pick<EmailDaLista, 'situacao' | 'modo
   if (email.situacao === 'falhou') return 'Não enviado';
   return 'Enviando';
 }
+
+/** Cancela um envio agendado: o e-mail ou, com `relatorio`, o envio único de relatório. */
+export function useCancelarAgendado() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, relatorio }: { id: number; relatorio?: boolean }) => {
+      const param = { id: String(id) };
+      return lerResposta(
+        await (relatorio
+          ? api.emails.relatorios[':id'].$delete({ param })
+          : api.emails[':id'].$delete({ param })),
+      );
+    },
+    onSuccess: () =>
+      Promise.all(
+        ['emails', 'notas'].map((chave) => queryClient.invalidateQueries({ queryKey: [chave] })),
+      ),
+  });
+}

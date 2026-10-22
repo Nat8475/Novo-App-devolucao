@@ -13,7 +13,6 @@ Nenhuma tarefa rodando.
 As listas de 20/10 entraram (ver "Pronto", 21/10 e 20/10 · PC). Sobras menores:
 - Colunas e itens por página só na lista de notas (decisão do usuário: ok assim).
 - Anonimização: não alcança e-mails e PDFs já guardados no R2, comentários livres e nomes que só existem na auditoria (revisão jurídica antes da produção).
-- A aba "Agendados" do histórico de e-mails não tem cancelar (nem para e-mails nem para relatórios; não foi pedido).
 - "Falta pouco" só no Modo TV (o protótipo do dashboard não tem); a regra pura `faltaPouco()` já existe.
 
 ## Configuração e decisões pendentes
@@ -29,6 +28,11 @@ As listas de 20/10 entraram (ver "Pronto", 21/10 e 20/10 · PC). Sobras menores:
 5. **Ligar o Meu DANFE de verdade:** publicar o segredo `CHAVE_CRIPTOGRAFIA` (`wrangler secret put CHAVE_CRIPTOGRAFIA`, 32 bytes em base64) em cada ambiente e cadastrar a chave da API em Painel Admin › Integrações. Conferir na primeira consulta real se buscar de novo a mesma chave é cobrado.
 
 ## Pronto
+
+- **21/10/2026 · PC** — **Cancelar envio agendado e sessões em Meu perfil** (branch `local/agendados-e-sessoes`). Sem migração.
+  - **Cancelar envio agendado** (**decisão do usuário:** só quem agendou ou quem tem `painelAdmin`): `DELETE /api/emails/:id` (e-mail ainda `agendado`, parte 1; apaga as partes e respostas que esperavam por ele, os vínculos com as notas e as mensagens do R2) e `DELETE /api/emails/relatorios/:id` (envio único de relatório). Auditoria `email.agendamento-cancelado` / `relatorio.agendamento-cancelado`. Botão "Cancelar envio" (`features/emails/cancelar-agendado.tsx`) no Histórico de e-mails e na aba E-mails da nota. Resposta cuja anterior sumiu falha com "O e-mail anterior da conversa não foi enviado" (antes ficaria na fila para sempre).
+  - **Sessões em Meu perfil** (aba Perfil, "Onde você está conectado"): `GET/DELETE /api/perfil/sessoes` (só as da própria pessoa; a deste aparelho sai por "Sair"); auditoria `sessao.encerrada`. Aparelho descrito pelo navegador (`descreverAparelho`, `src/shared/aparelho.ts`).
+  - **Falta:** quem agenda relatório sem `painelAdmin` não vê os próprios agendados em nenhuma tela (a API deixa cancelar, mas não há botão para ele).
 
 - **21/10/2026 · PC** — **Rodada 2 das pendências** (4 subagentes, juntados na branch `local/integracao-rodada-2`). Sem migração.
   - **Respostas do usuário (20/10)** às decisões a confirmar: atalhos com padrão do sistema, sem padrão do Admin (requisitos §16.3 atualizado); "lançamento no mesmo dia" pela emissão da NFD, conteúdo dos painéis da TV, 12 eventos de webhook, filtro de texto por "contém", tabelas desligadas com 50 por página, F1 e nome/e-mail no aviso ao administrador: confirmados como estão. Quem recebe os avisos do sininho: padrão pela permissão e Admin pode trocar (requisitos §11.3 atualizado).

@@ -460,6 +460,42 @@ export async function relatoriosAgendados(db: Db) {
   });
 }
 
+/**
+ * Cancela um envio único ainda agendado (só quem agendou ou o administrador). Devolve o que foi
+ * cancelado, para a auditoria.
+ */
+export async function cancelarRelatorioAgendado(
+  db: Db,
+  id: number,
+  autor: { id: number; permissoes: readonly string[] },
+): Promise<
+  | { ok: true; cancelado: { tipo: string; agendadoPara: number } }
+  | { ok: false; status: 403 | 409; erro: string }
+> {
+  const linha = await db
+    .select({ detalhes: alertasEnvios.detalhes })
+    .from(alertasEnvios)
+    .where(and(eq(alertasEnvios.id, id), eq(alertasEnvios.situacao, 'agendado')))
+    .get();
+  const envio = linha ? envioUnicoSchema.safeParse(linha.detalhes) : null;
+  if (!envio?.success) {
+    return { ok: false, status: 409, erro: 'Este relatório já saiu ou não está agendado.' };
+  }
+  if (envio.data.autorId !== autor.id && !autor.permissoes.includes('painelAdmin')) {
+    return { ok: false, status: 403, erro: 'Só quem agendou ou o administrador pode cancelar.' };
+  }
+  const apagado = await db
+    .delete(alertasEnvios)
+    .where(and(eq(alertasEnvios.id, id), eq(alertasEnvios.situacao, 'agendado')))
+    .returning({ tipo: alertasEnvios.tipo, executadoEm: alertasEnvios.executadoEm })
+    .get();
+  if (!apagado) return { ok: false, status: 409, erro: 'Este relatório começou a sair agora.' };
+  return {
+    ok: true,
+    cancelado: { tipo: apagado.tipo, agendadoPara: apagado.executadoEm.getTime() },
+  };
+}
+
 /** Envios únicos que chegaram na hora (cron): o retrato (pendentes) é o do momento do envio. */
 async function enviarRelatoriosUnicos(
   db: Db,
