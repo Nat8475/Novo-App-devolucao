@@ -484,6 +484,15 @@ Padrão **exigido pela Havan** de todos os fornecedores. A mercadoria **sempre v
 - **Sem botão** "Abrir no sistema".
 - No **celular**, o resumo vira duas colunas e a tabela esconde peças e volumes.
 
+**Visual "Simples"** (segunda opção, aprovada pelo usuário em 22/10/2026; escolhida em Painel Admin › Modelos e envio › "Visual do e-mail"; o padrão continua o de cima, "Cartões"). Assunto, prévia, textos editáveis, anexos, divisão em partes e aviso do ambiente de testes são os mesmos. Diferenças:
+
+- Código do lançamento, data e hora em texto simples no topo (sem a pílula).
+- Faixa azul com o tipo, o fornecedor, o valor total e, numa linha, notas, peças, volumes, pallets e peso bruto (sem os quadros do resumo). O subtotal por tipo, quando houver tipos diferentes, vira uma linha na faixa.
+- Abaixo da faixa: CNPJ, filial e comercial. **Sem "Lançado por"** (quem lançou está na assinatura e no remetente).
+- Cartão da nota só com contorno: número, valor, **"NFO"** (NF de origem) e data de emissão, **sem o % devolvido**, motivo, "Obs." e até 3 itens; embaixo, volumes e pallets, **sem o peso da nota** (fica só no total) e sem a lista de anexos. O tipo aparece em cada cartão só quando o e-mail mistura tipos.
+- Acima do limite de notas: tabela só com divisórias (nota com o tipo ao lado, peças e valor) e linha "Total" no fim.
+- Anexos uma única vez, no fim ("Em anexo"), seguidos do aviso de notas sem fotos e das observações, em texto simples (sem caixas coloridas).
+
 **Regras gerais:**
 
 - **E-mail de NFD:** anexa **fotos, PDF do DANFE e XML** de cada nota, além do comunicado de retorno quando houver. **Cada tipo de anexo (fotos, PDF do DANFE, XML) pode ser ligado ou desligado no Painel Admin.**

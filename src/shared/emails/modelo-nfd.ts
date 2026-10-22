@@ -1,6 +1,6 @@
 import { ROTULOS_TIPO_NOTA, type TipoNota } from '../alertas';
 import { formatarCnpj } from '../cnpj';
-import type { Configuracao } from '../configuracoes';
+import type { Configuracao, VisualEmailNfd } from '../configuracoes';
 import {
   formatarData,
   formatarMoeda,
@@ -13,6 +13,9 @@ import {
  * Modelo do e-mail de NFD (requisitos §10.3; protótipos `docs/prototipos/email-nfd-*.html` e
  * rodada 6: 1 nota, várias notas, parte 2, falta, rejeição e ambiente de testes). Regra pura:
  * a tela usa para a prévia e o Worker para o e-mail enviado, então os dois são iguais.
+ *
+ * Dois visuais, escolhidos no Painel Admin: "cartoes" (o aprovado nas rodadas de design) e
+ * "simples" (o mesmo padrão com menos caixas e repetições; aprovado pelo usuário em 22/10/2026).
  *
  * HTML para Gmail e Outlook: tabelas, estilos no próprio elemento e tema claro.
  */
@@ -80,6 +83,8 @@ export type DadosEmailNfd = {
   /** Endereços das imagens: `cid:` no e-mail enviado, endereço do sistema na prévia. */
   imagens: { logo: string; assinatura: string | null };
   modelo: ModeloEmailNfd;
+  /** Visual do e-mail (Painel Admin); sem ele, "cartoes". */
+  visual?: VisualEmailNfd;
 };
 
 export type EmailMontado = { assunto: string; previa: string; html: string; texto: string };
@@ -146,9 +151,9 @@ function tipoDoEmail(notas: NotaDoEmail[]): TipoNota | 'misto' {
   return tipos.size === 1 ? notas[0].tipo : 'misto';
 }
 
-/** "75 caixas" a partir da espécie do XML ("CAIXA"). */
+/** "75 caixas" a partir da espécie do XML ("CAIXA"), já escapado para o HTML. */
 function volumesComEspecie(quantidade: number, especie: string): string {
-  const nome = especie.trim().toLowerCase();
+  const nome = escaparHtml(especie.trim().toLowerCase());
   if (!nome) return plural(quantidade, 'volume', 'volumes');
   return `${quantidade.toLocaleString('pt-BR')} ${quantidade !== 1 && !nome.endsWith('s') ? `${nome}s` : nome}`;
 }
@@ -622,6 +627,14 @@ export function montarEmailNfd(dados: DadosEmailNfd, notasDetalhadas: number): E
   const previa = previaDaParte1(dados);
   const detalhada = dados.notas.length <= notasDetalhadas;
   const semFotosLista = dados.notas.filter(semFotos);
+  if (dados.visual === 'simples') {
+    return {
+      assunto,
+      previa,
+      html: documento(assunto, previa, linhasSimples(dados, detalhada)),
+      texto: textoPuro(dados, previa),
+    };
+  }
   const linhas = [
     topo(dados, dados.momento),
     avisoAmbienteTestes(dados),
@@ -685,7 +698,7 @@ export function montarParteSeguinte(
   const variaveis = variaveisDoEmail(dados);
   const aberturaParte1 = aplicarVariaveis(modeloAbertura(dados), variaveis);
   const linhas = [
-    topo(dados, dados.momento),
+    dados.visual === 'simples' ? topoSimples(dados) : topo(dados, dados.momento),
     avisoAmbienteTestes(dados),
     linha(
       `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#17215A;border-radius:14px;border-collapse:separate;overflow:hidden"><tr><td style="padding:16px 20px 16px"><span style="display:inline-block;background:#3B509E;color:#FFFFFF;border-radius:999px;padding:3px 10px;font-size:11px;line-height:16px;font-weight:bold;letter-spacing:.8px;text-transform:uppercase">${nome} · parte ${parte} de ${total}</span><div style="font-family:'Barlow Condensed','Arial Narrow',Arial,sans-serif;font-size:30px;line-height:36px;font-weight:bold;color:#FFFFFF;padding-top:8px">${escaparHtml(dados.fornecedor.razaoSocial)}</div><div style="font-size:13px;line-height:20px;color:#C9D0F2;padding-top:2px">CNPJ ${escaparHtml(formatarCnpj(dados.fornecedor.cnpj))} · continuação do e-mail anterior</div></td></tr><tr><td style="height:4px;line-height:4px;font-size:0;background:#DB1920">&nbsp;</td></tr></table>`,
@@ -712,4 +725,224 @@ export function montarParteSeguinte(
     dados.usuario,
   ].join('\n');
   return { assunto, previa, html: documento(assunto, previa, linhas), texto };
+}
+
+// --- Visual "simples" (o mesmo padrão dos cartões, com menos caixas e repetições) ---
+
+/** Cor do tipo sobre a faixa azul. */
+const COR_TIPO_NA_FAIXA: Record<TipoNota, string> = {
+  falta: '#93C5FD',
+  avaria: '#FCD34D',
+  rejeicao: '#FCA5A5',
+};
+
+/** Tipo em texto pequeno colorido (no lugar do selo), só nos e-mails com tipos diferentes. */
+const rotuloTipo = (tipo: TipoNota) =>
+  `<span style="font-size:11px;font-weight:bold;color:${CORES_TIPO[tipo].forte}">${ROTULOS_TIPO_NOTA[tipo]}</span>`;
+
+function topoSimples(dados: DadosEmailNfd): string {
+  const referencia = [
+    dados.codigo,
+    `${dataBrasilia(dados.momento)} · ${horaBrasilia(dados.momento)}`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return `<tr><td style="padding:20px 22px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+    <td valign="middle"><img src="${escaparHtml(dados.imagens.logo)}" width="124" alt="Transben" style="display:block;border:0;width:124px;height:auto"></td>
+    <td valign="middle" align="right" style="font-size:12px;line-height:18px;color:#6B7280;white-space:nowrap">${escaparHtml(referencia)}</td>
+  </tr></table></td></tr>`;
+}
+
+/** Faixa azul com o tipo, o fornecedor, o valor total e os números (sem os quadros). */
+function destaqueSimples(dados: DadosEmailNfd): string {
+  const t = totais(dados.notas);
+  const tipo = tipoDoEmail(dados.notas);
+  let rotulo: string;
+  if (tipo === 'misto') {
+    const porTipo = (['avaria', 'falta', 'rejeicao'] as const)
+      .map((tp) => [tp, dados.notas.filter((n) => n.tipo === tp).length] as const)
+      .filter(([, n]) => n > 0)
+      .map(([tp, n]) => `${n} ${PLURAL_TIPO[tp][n === 1 ? 0 : 1]}`);
+    const ultimo = porTipo.pop();
+    rotulo = `Devoluções · ${porTipo.length ? `${porTipo.join(', ')} e ${ultimo}` : ultimo}`;
+  } else {
+    rotulo = ROTULO_DESTAQUE[tipo];
+  }
+  const corRotulo = tipo === 'misto' ? '#FFFFFF' : COR_TIPO_NA_FAIXA[tipo];
+  const resumo = [
+    plural(t.notas, 'nota', 'notas'),
+    plural(t.pecas, 'peça', 'peças'),
+    plural(t.volumes, 'volume', 'volumes'),
+    ...(t.pallets ? [plural(t.pallets, 'pallet', 'pallets')] : []),
+    formatarPeso(t.pesoBruto),
+  ].join(' · ');
+  // Subtotal por tipo: só quando o e-mail mistura tipos (requisitos §10.3).
+  const subtotal =
+    tipo === 'misto'
+      ? `<div style="font-size:13px;line-height:20px;color:#C9D0F2">${(
+          ['avaria', 'falta', 'rejeicao'] as const
+        )
+          .map((tp) => dados.notas.filter((n) => n.tipo === tp))
+          .filter((notas) => notas.length)
+          .map(
+            (notas) =>
+              `${ROTULOS_TIPO_NOTA[notas[0].tipo]} ${formatarMoeda(notas.reduce((s, n) => s + n.valorCentavos, 0))}`,
+          )
+          .join(' · ')}</div>`
+      : '';
+  const fornecedor = [
+    `CNPJ ${escaparHtml(formatarCnpj(dados.fornecedor.cnpj))}`,
+    ...(dados.fornecedor.filial ? [escaparHtml(dados.fornecedor.filial)] : []),
+    ...(dados.fornecedor.comerciais.length
+      ? [
+          `${dados.fornecedor.comerciais.length === 1 ? 'Comercial' : 'Comerciais'}: ${escaparHtml(dados.fornecedor.comerciais.join(', '))}`,
+        ]
+      : []),
+  ].join(' · ');
+  return linha(
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#17215A;border-radius:14px;border-collapse:separate;overflow:hidden"><tr><td style="padding:18px 22px"><div style="font-size:12px;line-height:16px;font-weight:bold;letter-spacing:.8px;text-transform:uppercase;color:${corRotulo}">${rotulo}</div><div style="font-size:16px;line-height:22px;font-weight:bold;color:#FFFFFF;padding-top:6px">${escaparHtml(dados.fornecedor.razaoSocial)}</div><div style="font-family:'Barlow Condensed','Arial Narrow',Arial,sans-serif;font-size:36px;line-height:42px;font-weight:bold;color:#FFFFFF">${formatarMoeda(t.valorCentavos)}</div><div style="font-size:13px;line-height:20px;color:#C9D0F2">${resumo}</div>${subtotal}</td></tr><tr><td style="height:4px;line-height:4px;font-size:0;background:#DB1920">&nbsp;</td></tr></table><div style="font-size:12px;line-height:18px;color:#6B7280;padding-top:8px">${fornecedor}</div>`,
+    '16px 22px 0',
+  );
+}
+
+/** "NFO 2002 · emitida em 18/09/2026" (sem o percentual devolvido). */
+function origemSimples(nota: NotaDoEmail): string {
+  return [
+    nota.documento === 'nf-venda'
+      ? 'NF de venda rejeitada inteira'
+      : nota.nfOrigem
+        ? `NFO ${nota.nfOrigem}`
+        : null,
+    `emitida em ${dataBrasilia(nota.emissao)}`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/** Cartão da nota: só o contorno; anexos e peso ficam no fim do e-mail e no total. */
+function blocoNotaSimples(nota: NotaDoEmail, mostrarTipo: boolean): string {
+  const motivo = nota.motivo
+    ? `<div style="font-size:14px;line-height:21px;color:#1F2937;padding-top:10px"><b>Motivo:</b> ${escaparHtml(nota.motivo)}</div>`
+    : '';
+  const observacao = nota.observacoes
+    ? `<div style="font-size:14px;line-height:21px;color:#1F2937;${motivo ? '' : 'padding-top:10px'}"><b>Obs.:</b> ${escaparHtml(nota.observacoes)}</div>`
+    : '';
+  const itens = nota.itens.length
+    ? `<div style="font-size:13px;line-height:20px;color:#4B5563;padding-top:10px">${nota.itens
+        .slice(0, 3)
+        .map((item) =>
+          escaparHtml(
+            [
+              `${item.quantidade.toLocaleString('pt-BR')} ${item.unidade}`,
+              item.descricao,
+              item.variacao,
+            ]
+              .filter((parte) => parte.trim())
+              .join(' · '),
+          ),
+        )
+        .join(
+          '<br>',
+        )}${nota.itens.length > 3 ? `<br>+ ${plural(nota.itens.length - 3, 'item', 'itens')}` : ''}</div>`
+    : '';
+  const carga = [
+    volumesComEspecie(nota.volumes, nota.especie),
+    ...(nota.pallets ? [plural(nota.pallets, 'pallet', 'pallets')] : []),
+  ].join(' · ');
+  return linha(
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #E5E7EB;border-radius:12px;border-collapse:separate"><tr><td style="padding:14px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="font-size:16px;line-height:22px;font-weight:bold;color:#1F2937">${rotuloNotaEmail(nota)}${mostrarTipo ? ` &nbsp;${rotuloTipo(nota.tipo)}` : ''}</td>
+<td align="right" style="font-size:16px;line-height:22px;font-weight:bold;color:#17215A;white-space:nowrap">${formatarMoeda(nota.valorCentavos)}</td></tr></table>
+<div style="font-size:12px;line-height:18px;color:#6B7280;padding-top:2px">${origemSimples(nota)}</div>${motivo}${observacao}${itens}
+<div style="font-size:12px;line-height:18px;color:#6B7280;padding-top:2px">${carga}</div>
+</td></tr></table>`,
+    '12px 22px 0',
+  );
+}
+
+/** Tabela das muitas notas: só divisórias, tipo ao lado do número e total no fim. */
+function tabelaNotasSimples(dados: DadosEmailNfd): string {
+  const borda = 'border-bottom:1px solid #F0F1F4';
+  const titulo = (texto: string, alinhar: 'left' | 'right', extra = '') =>
+    `<th align="${alinhar}"${extra} style="padding:0 6px 6px;font-size:11px;color:#9CA3AF;font-weight:normal;border-bottom:1px solid #E5E7EB">${texto}</th>`;
+  const linhas = dados.notas
+    .map((nota) => {
+      const produto = nota.itens.length
+        ? `${nota.itens[0].descricao}${nota.itens.length > 1 ? ` +${nota.itens.length - 1}` : ''}`
+        : '';
+      const origem =
+        nota.documento === 'nf-venda' ? 'rejeitada' : nota.nfOrigem ? `NFO ${nota.nfOrigem}` : '';
+      const detalhe = [origem, produto, nota.tipo === 'rejeicao' ? '' : nota.motivo]
+        .filter(Boolean)
+        .map(escaparHtml)
+        .join(' · ');
+      return `<tr><td style="padding:9px 6px;${borda}"><b>${formatarNumeroNota(nota.numero)}</b>${semFotos(nota) ? ' <span title="sem fotos">⚠️</span>' : ''} ${rotuloTipo(nota.tipo)}${detalhe ? `<div style="font-size:12px;color:#6B7280">${detalhe}</div>` : ''}</td><td align="right" valign="top" class="hm" style="padding:9px 6px;${borda}">${pecas(nota).toLocaleString('pt-BR')}</td><td align="right" valign="top" style="padding:9px 6px;${borda};white-space:nowrap">${formatarMoeda(nota.valorCentavos)}</td></tr>`;
+    })
+    .join('');
+  const total = formatarMoeda(totais(dados.notas).valorCentavos);
+  return linha(
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:13px;line-height:19px;color:#1F2937"><tr>${titulo('NFD / NF', 'left')}${titulo('Peças', 'right', ' class="hm"')}${titulo('Valor', 'right')}</tr>${linhas}<tr><td align="right" style="padding:10px 6px;font-weight:bold">Total</td><td class="hm"></td><td align="right" style="padding:10px 6px;font-weight:bold;color:#17215A;white-space:nowrap">${total}</td></tr></table>`,
+    '14px 22px 0',
+  );
+}
+
+const textoSimples = (conteudo: string, padding = '14px 22px 0') =>
+  linha(`<div style="font-size:13px;line-height:21px;color:#4B5563">${conteudo}</div>`, padding);
+
+/** Anexos (uma vez só, para o e-mail todo), aviso de notas sem fotos e observações. */
+function finalSimples(dados: DadosEmailNfd, detalhada: boolean): string {
+  const total = dados.partes.length;
+  const lista = resumoAnexos(somarPartes(dados.partes));
+  const anexos = [
+    ...(lista || total > 1 ? [`📎 Em anexo: ${lista || 'nenhum arquivo'}`] : []),
+    ...(total > 1
+      ? [
+          `Por causa do tamanho, os anexos foram divididos: esta é a <b>parte 1 de ${total}</b>. ${total === 2 ? 'A parte 2 chega' : 'As demais partes chegam'} como resposta nesta mesma conversa.`,
+        ]
+      : []),
+  ];
+  const semFotosLista = dados.notas.filter(semFotos);
+  const avisos = [
+    ...anexos,
+    ...(semFotosLista.length
+      ? [
+          `<span style="color:#B45309">⚠️ Sem fotos: ${semFotosLista.map(rotuloNotaEmail).join(', ')}</span>`,
+        ]
+      : []),
+  ];
+  const observacoes: string[] = [];
+  if (dados.notas.some((n) => n.tipo === 'falta'))
+    observacoes.push(escaparHtml(dados.modelo.observacaoFalta));
+  // Nos cartões, a observação de cada nota já está no cartão.
+  if (!detalhada) {
+    const comObservacao = dados.notas.filter((n) => n.observacoes);
+    const distintas = new Set(comObservacao.map((n) => n.observacoes));
+    if (distintas.size === 1 && comObservacao.length === dados.notas.length) {
+      observacoes.push(escaparHtml(comObservacao[0].observacoes));
+    } else {
+      observacoes.push(
+        ...comObservacao.map((n) => `${rotuloNotaEmail(n)}: ${escaparHtml(n.observacoes)}`),
+      );
+    }
+  }
+  return [
+    avisos.length ? textoSimples(avisos.join('<br>')) : '',
+    observacoes.length ? textoSimples(observacoes.join('<br>'), '12px 22px 0') : '',
+  ].join('');
+}
+
+function linhasSimples(dados: DadosEmailNfd, detalhada: boolean): string {
+  const misto = tipoDoEmail(dados.notas) === 'misto';
+  return [
+    topoSimples(dados),
+    avisoAmbienteTestes(dados),
+    destaqueSimples(dados),
+    abertura(dados),
+    detalhada
+      ? dados.notas.map((nota) => blocoNotaSimples(nota, misto)).join('')
+      : tabelaNotasSimples(dados),
+    finalSimples(dados, detalhada),
+    assinatura(dados),
+    rodape(dados),
+  ].join('\n');
 }

@@ -87,6 +87,7 @@ export function DialogoEnviarEmail({
             mensagem,
             ambienteTestes: config.envio.ambienteTestes,
             modelo: config.emailNfd.modelo,
+            visual: config.emailNfd.visual,
           }),
           config.emailNfd.notasDetalhadas,
         ).html
@@ -457,6 +458,7 @@ function dadosDaPrevia(
     mensagem: string;
     ambienteTestes: string[] | null;
     modelo: DadosEmailNfd['modelo'];
+    visual: DadosEmailNfd['visual'];
   },
 ): DadosEmailNfd {
   const lancamentos = new Set(grupo.notas.map((n) => n.lancamentoId));
@@ -493,5 +495,6 @@ function dadosDaPrevia(
       : null,
     imagens: { logo: '/marca/logo.png', assinatura: extra.assinatura },
     modelo: extra.modelo,
+    visual: extra.visual,
   };
 }
