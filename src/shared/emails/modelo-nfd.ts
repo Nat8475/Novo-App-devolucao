@@ -151,9 +151,9 @@ function tipoDoEmail(notas: NotaDoEmail[]): TipoNota | 'misto' {
   return tipos.size === 1 ? notas[0].tipo : 'misto';
 }
 
-/** "75 caixas" a partir da espécie do XML ("CAIXA"). */
+/** "75 caixas" a partir da espécie do XML ("CAIXA"), já escapado para o HTML. */
 function volumesComEspecie(quantidade: number, especie: string): string {
-  const nome = especie.trim().toLowerCase();
+  const nome = escaparHtml(especie.trim().toLowerCase());
   if (!nome) return plural(quantidade, 'volume', 'volumes');
   return `${quantidade.toLocaleString('pt-BR')} ${quantidade !== 1 && !nome.endsWith('s') ? `${nome}s` : nome}`;
 }

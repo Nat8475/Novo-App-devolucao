@@ -169,9 +169,10 @@ describe('e-mail de NFD', () => {
 
   it('escapa o que vem das notas', () => {
     const email = montarEmailNfd(
-      dados({ notas: [nota({ observacoes: '<script>x</script>' })] }),
+      dados({ notas: [nota({ observacoes: '<script>x</script>', especie: '<img src=x>' })] }),
       5,
     );
+    expect(email.html).not.toContain('<img src=x>');
     expect(email.html).not.toContain('<script>');
     expect(email.html).toContain('&lt;script&gt;');
   });
@@ -285,9 +286,13 @@ describe('e-mail de NFD', () => {
 
     it('escapa o que vem das notas', () => {
       const email = montarEmailNfd(
-        dados({ visual: 'simples', notas: [nota({ observacoes: '<script>x</script>' })] }),
+        dados({
+          visual: 'simples',
+          notas: [nota({ observacoes: '<script>x</script>', especie: '<img src=x>' })],
+        }),
         5,
       );
+      expect(email.html).not.toContain('<img src=x>');
       expect(email.html).not.toContain('<script>');
       expect(email.html).toContain('&lt;script&gt;');
     });
