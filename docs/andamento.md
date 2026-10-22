@@ -30,6 +30,10 @@ As listas de 20/10 entraram (ver "Pronto", 21/10 e 20/10 · PC). Sobras menores:
 
 ## Pronto
 
+- **22/10/2026 · Nuvem** — **Página esticando com vão vazio embaixo** (branch `claude/gifted-einstein-s7nqgg`). Sem migração.
+  - Causa: os campos escondidos do Radix (interruptor, caixa de seleção, seleção) usam `position: absolute`; como o `<main>` que rola não era posicionado, eles ficavam presos ao `<body>`, escapavam da rolagem e esticavam a página (Cargos: 1.330 px numa tela de 783). Ao focar ou rolar, a página inteira subia e sobrava um vão embaixo do menu. Acontecia em Cargos, Usuários, Identidade e padrões, Destaques, Documentos e Histórico de e-mails (no celular, PWA e computador).
+  - Correção: `relative` no `<main>` do `AppShell`. Teste de tela novo em `celular.spec.ts` (a página não passa da altura da tela).
+
 - **22/10/2026 · Nuvem** — **Visual "Simples" do e-mail de NFD** (branch `claude/nice-franklin-qp69ke`). Sem migração.
   - Pedido do usuário: um novo modelo do e-mail de NFD no mesmo padrão do atual, mas menos poluído, como **segunda opção** no Painel Admin. Duas propostas em protótipo; a primeira ("Ficha", visual de documento) foi recusada; a segunda foi aprovada com "NFO" no lugar de "NF de origem" e sem o % devolvido.
   - Configuração `emailNfd.visual` (`cartoes` | `simples`, padrão `cartoes`; `VISUAIS_EMAIL_NFD` em `src/shared/configuracoes.ts`). Painel Admin › Modelos e envio › E-mail de NFD › "Visual do e-mail"; "Ver prévia" mostra o escolhido. "Restaurar modelo padrão" não muda o visual.

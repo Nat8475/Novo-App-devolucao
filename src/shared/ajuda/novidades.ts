@@ -17,6 +17,12 @@ export type Novidade = {
 export const NOVIDADES: Novidade[] = [
   {
     data: '2026-10-22',
+    titulo: 'Telas sem vão vazio embaixo',
+    texto:
+      'Em algumas telas (como Cargos e permissões, no celular e no computador), a página inteira podia subir e deixar um espaço vazio embaixo do menu. Agora só o conteúdo rola e o menu fica sempre inteiro.',
+  },
+  {
+    data: '2026-10-22',
     titulo: 'E-mail de NFD mais limpo',
     texto:
       'Em Painel Admin › Modelos e envio, o e-mail de NFD ganhou o visual "Simples": o mesmo padrão, com menos caixas e cores, os números na faixa azul e os anexos listados uma vez só, no fim. O visual "Cartões" continua disponível. Use "Ver prévia" para comparar.',
