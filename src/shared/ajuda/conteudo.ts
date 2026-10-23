@@ -595,6 +595,11 @@ export const TELAS_AJUDA: TelaAjuda[] = [
         texto:
           'As chaves ficam criptografadas. Sem a conta Gmail autorizada, os e-mails não saem; sem a chave do Meu DANFE, as notas não são lidas. Confira o saldo e o consumo aqui.',
       },
+      {
+        titulo: 'Limites',
+        texto:
+          'Cada cartão mostra quanto já foi usado: consultas pagas do Meu DANFE, e-mails de hoje (limite de 500 por dia), espaço do armazenamento (aviso a partir de 80%) e minutos de PDF.',
+      },
     ],
   },
   {
@@ -617,31 +622,21 @@ export const TELAS_AJUDA: TelaAjuda[] = [
   },
   {
     id: 'admin-metas',
-    titulo: 'Metas e conquistas',
+    titulo: 'Produtividade e metas',
     grupo: 'Painel Admin',
     caminhos: ['/painel-admin/metas-e-conquistas'],
     resumo:
-      'Metas que aparecem no dashboard (ex.: tempo médio até a devolução de até 15 dias) e as conquistas do mês.',
+      'Notas lançadas, transferidas e conferidas por pessoa no topo; depois, as metas que aparecem no dashboard (ex.: tempo médio até a devolução de até 15 dias) e as conquistas do mês.',
     artigos: [
+      {
+        titulo: 'Produtividade',
+        texto:
+          'Escolha o período no canto do quadro. Só aparece quem lançou, transferiu ou conferiu alguma nota nele.',
+      },
       {
         titulo: 'Criar uma meta',
         texto:
           'Escolha o indicador e o valor desejado. No dashboard, ele fica verde ou vermelho, com barra de progresso.',
-      },
-    ],
-  },
-  {
-    id: 'admin-produtividade',
-    titulo: 'Produtividade e consumo',
-    grupo: 'Painel Admin',
-    caminhos: ['/painel-admin/produtividade-e-consumo'],
-    resumo:
-      'Notas lançadas, transferidas e conferidas por pessoa, e o consumo dos serviços: Meu DANFE, e-mails por dia, armazenamento e PDFs.',
-    artigos: [
-      {
-        titulo: 'Limites',
-        texto:
-          'Os e-mails têm limite de 500 por dia e o armazenamento avisa a partir de 80%. Acompanhe aqui para agir antes.',
       },
     ],
   },

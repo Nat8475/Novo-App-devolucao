@@ -30,6 +30,9 @@ As listas de 20/10 entraram (ver "Pronto", 21/10 e 20/10 · PC). Sobras menores:
 
 ## Pronto
 
+- **22/10/2026 · PC** — **Produtividade junto das metas; consumo só em Integrações** (branch `local/produtividade-metas`). Sem migração.
+  - Decisão do usuário (22/10), mudando o arranjo do protótipo da rodada 5/7: a página "Produtividade e consumo" saiu. A produtividade por usuário fica no topo de **Produtividade e metas** (antiga "Metas e conquistas"; o endereço continua `/painel-admin/metas-e-conquistas`), antes das metas e conquistas. O bloco de consumo repetia o que os cartões de Integrações já mostram (consultas pagas do Meu DANFE, e-mails de hoje, armazenamento, minutos de PDF) e foi tirado, junto com `GET /api/dashboard/consumo` e `LIMITES_SERVICOS`. Ficaram de fora o "pico de e-mails do mês" e o "limite de 50 do PDFShift", que só apareciam ali.
+
 - **22/10/2026 · Nuvem** — **Página esticando com vão vazio embaixo** (branch `claude/gifted-einstein-s7nqgg`). Sem migração.
   - Causa: os campos escondidos do Radix (interruptor, caixa de seleção, seleção) usam `position: absolute`; como o `<main>` que rola não era posicionado, eles ficavam presos ao `<body>`, escapavam da rolagem e esticavam a página (Cargos: 1.330 px numa tela de 783). Ao focar ou rolar, a página inteira subia e sobrava um vão embaixo do menu. Acontecia em Cargos, Usuários, Identidade e padrões, Destaques, Documentos e Histórico de e-mails (no celular, PWA e computador).
   - Correção: `relative` no `<main>` do `AppShell`. Teste de tela novo em `celular.spec.ts` (a página não passa da altura da tela).

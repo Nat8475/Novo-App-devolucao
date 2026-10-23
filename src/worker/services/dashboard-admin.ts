@@ -1,23 +1,9 @@
-import { and, eq, gte, isNotNull, isNull, lt, sql } from 'drizzle-orm';
-import { LIMITE_R2_BYTES } from '@/shared/armazenamento';
-import { intervaloDoPeriodo, LIMITES_SERVICOS, type PeriodoDashboard } from '@/shared/dashboard';
+import { and, gte, isNotNull, lt, sql } from 'drizzle-orm';
+import { intervaloDoPeriodo, type PeriodoDashboard } from '@/shared/dashboard';
 import type { Db } from '../db/cliente';
-import { lerConfiguracao } from '../db/configuracoes';
-import {
-  arquivos,
-  comprovantes,
-  conferencias,
-  consultasMeuDanfe,
-  emails,
-  notas,
-  relatorios,
-  transferencias,
-  usuarios,
-} from '../db/schema';
-import { emailsEnviadosHoje } from './emails-nfd';
+import { conferencias, notas, transferencias, usuarios } from '../db/schema';
 
 const numero = (v: unknown) => Number(v ?? 0);
-const FUSO_S = 3 * 3600;
 
 /**
  * Produtividade por usuário (requisitos §13.5): notas lançadas, transferências criadas e
@@ -80,126 +66,5 @@ export async function produtividade(db: Db, periodo: PeriodoDashboard, agora = D
             b.conferidas -
             (a.lancadas + a.transferidas + a.conferidas) || a.nome.localeCompare(b.nome),
       ),
-  };
-}
-
-/**
- * Consumo dos serviços (requisitos §13.5 e §18.2): Meu DANFE no mês e custo, e-mails do dia ×
- * limite, espaço no R2 (soma dos arquivos registrados) e PDFs de relatório.
- */
-export async function consumo(db: Db, agora = Date.now()) {
-  const mes = intervaloDoPeriodo('mes-atual', agora);
-  const hoje = intervaloDoPeriodo('hoje', agora);
-  const [inicioMes, fimMes] = [new Date(mes.inicio), new Date(mes.fim)];
-  const [
-    meuDanfe,
-    { custoConsultaCentavos },
-    emailsHoje,
-    { limiteDiario },
-    picoEmails,
-    fotos,
-    outrosArquivos,
-    doComprovantes,
-    doRelatorios,
-    pdfs,
-    navegador,
-  ] = await Promise.all([
-    db
-      .select({
-        consultas: sql<number>`count(*)`,
-        cobradas: sql<number>`coalesce(sum(${consultasMeuDanfe.cobrada}), 0)`,
-      })
-      .from(consultasMeuDanfe)
-      .where(
-        and(
-          gte(consultasMeuDanfe.realizadaEm, inicioMes),
-          lt(consultasMeuDanfe.realizadaEm, fimMes),
-        ),
-      )
-      .get(),
-    lerConfiguracao(db, 'meuDanfe'),
-    emailsEnviadosHoje(db, agora),
-    lerConfiguracao(db, 'gmail'),
-    db.all<{ dia: string; n: number }>(
-      sql`select date(${emails.enviadoEm} / 1000 - ${FUSO_S}, 'unixepoch') as dia, count(*) as n
-          from ${emails}
-          where ${emails.modo} = 'real' and ${emails.situacao} = 'enviado'
-            and ${emails.enviadoEm} >= ${mes.inicio} and ${emails.enviadoEm} < ${mes.fim}
-          group by dia order by n desc limit 1`,
-    ),
-    db
-      .select({ bytes: sql<number>`coalesce(sum(${arquivos.tamanho}), 0)` })
-      .from(arquivos)
-      .where(eq(arquivos.categoria, 'foto'))
-      .get(),
-    db
-      .select({ bytes: sql<number>`coalesce(sum(${arquivos.tamanho}), 0)` })
-      .from(arquivos)
-      .where(sql`${arquivos.categoria} <> 'foto'`)
-      .get(),
-    db
-      .select({ bytes: sql<number>`coalesce(sum(${comprovantes.tamanho}), 0)` })
-      .from(comprovantes)
-      .get(),
-    db
-      .select({ bytes: sql<number>`coalesce(sum(${relatorios.tamanho}), 0)` })
-      .from(relatorios)
-      .where(and(isNotNull(relatorios.chaveR2), isNull(relatorios.arquivoApagadoEm)))
-      .get(),
-    db
-      .select({
-        principal: sql<number>`coalesce(sum(${relatorios.gerador} = 'principal'), 0)`,
-        reserva: sql<number>`coalesce(sum(${relatorios.gerador} = 'reserva'), 0)`,
-      })
-      .from(relatorios)
-      .where(
-        and(
-          eq(relatorios.situacao, 'pronto'),
-          gte(relatorios.criadoEm, inicioMes),
-          lt(relatorios.criadoEm, fimMes),
-        ),
-      )
-      .get(),
-    db
-      .select({ ms: sql<number>`coalesce(sum(${relatorios.duracaoMs}), 0)` })
-      .from(relatorios)
-      .where(
-        and(
-          eq(relatorios.gerador, 'principal'),
-          gte(relatorios.criadoEm, new Date(hoje.inicio)),
-          lt(relatorios.criadoEm, new Date(hoje.fim)),
-        ),
-      )
-      .get(),
-  ]);
-  const cobradas = numero(meuDanfe?.cobradas);
-  const bytesFotos = numero(fotos?.bytes);
-  const bytesPdfs = numero(doRelatorios?.bytes);
-  const pico = picoEmails[0];
-  return {
-    meuDanfe: {
-      consultas: numero(meuDanfe?.consultas),
-      cobradas,
-      custoUnitarioCentavos: custoConsultaCentavos,
-      custoCentavos: cobradas * custoConsultaCentavos,
-    },
-    emails: {
-      hoje: emailsHoje,
-      limiteDiario,
-      pico: pico ? { dia: pico.dia, emails: numero(pico.n) } : null,
-    },
-    armazenamento: {
-      bytes: bytesFotos + numero(outrosArquivos?.bytes) + numero(doComprovantes?.bytes) + bytesPdfs,
-      fotosBytes: bytesFotos,
-      pdfsBytes: bytesPdfs,
-      limiteBytes: LIMITE_R2_BYTES,
-    },
-    pdfs: {
-      principal: numero(pdfs?.principal),
-      reserva: numero(pdfs?.reserva),
-      limiteReserva: LIMITES_SERVICOS.pdfsReservaMes,
-      minutosNavegadorHoje: Math.round((numero(navegador?.ms) / 60_000) * 10) / 10,
-      limiteMinutosDia: LIMITES_SERVICOS.minutosNavegadorDia,
-    },
   };
 }

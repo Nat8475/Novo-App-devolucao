@@ -14,6 +14,7 @@ import {
 import { Button } from '@/client/components/ui/button';
 import { Selecao } from '@/client/components/ui/campo';
 import { Interruptor } from '@/client/components/ui/interruptor';
+import { BlocoProdutividade } from './bloco-produtividade';
 import { useConfiguracao, useSalvarConfiguracao } from './usar-admin';
 
 type ConfigMetas = Configuracao<'metas'>;
@@ -22,8 +23,9 @@ const classeCaixa =
   'flex h-8.5 items-center rounded-m border-(length:--border_w) border-line bg-surface pr-2 pl-2.5 focus-within:border-focus';
 
 /**
- * Painel Admin › Metas e conquistas (requisitos §13.4; rodada 5, tela 4.1): metas do dashboard
- * (verde ou vermelho, com barra) e as conquistas do mês ligadas.
+ * Painel Admin › Produtividade e metas (requisitos §13.4 e §13.5; rodada 5, telas 4.1 e 4.2):
+ * produtividade por usuário no topo, depois as metas do dashboard (verde ou vermelho, com barra)
+ * e as conquistas do mês ligadas.
  */
 export function PaginaMetasEConquistas() {
   const config = useConfiguracao('metas');
@@ -68,9 +70,9 @@ export function PaginaMetasEConquistas() {
     <section>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="t-h2 text-title">Metas e conquistas</h2>
+          <h2 className="t-h2 text-title">Produtividade e metas</h2>
           <p className="mt-1 text-[0.92rem] text-ink2">
-            Metas do dashboard e conquistas mantidas do sistema atual.
+            Quem fez o quê no período, as metas do dashboard e as conquistas do mês.
           </p>
         </div>
         <div className="flex gap-2">
@@ -93,7 +95,11 @@ export function PaginaMetasEConquistas() {
         </p>
       )}
 
-      <div className="mt-5 grid items-start gap-4 lg:grid-cols-2">
+      <div className="mt-5">
+        <BlocoProdutividade />
+      </div>
+
+      <div className="mt-4 grid items-start gap-4 lg:grid-cols-2">
         <section
           aria-label="Metas"
           className="rounded-l border-(length:--border_w) border-line bg-surface px-4.5 py-3"

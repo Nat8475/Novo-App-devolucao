@@ -42,7 +42,6 @@ import { PaginaPrazosEAlertas } from '@/client/features/painel-admin/pagina-praz
 import { PaginaMetasEConquistas } from '@/client/features/painel-admin/pagina-metas-e-conquistas';
 import { PaginaAuditoria } from '@/client/features/painel-admin/pagina-auditoria';
 import { PaginaModoTv } from '@/client/features/painel-admin/pagina-modo-tv';
-import { PaginaProdutividadeEConsumo } from '@/client/features/painel-admin/pagina-produtividade-e-consumo';
 import { PaginaWebhooks } from '@/client/features/painel-admin/pagina-webhooks';
 import { PaginaDashboard } from '@/client/features/dashboard/pagina-dashboard';
 import { PaginaPainelFornecedor } from '@/client/features/dashboard/painel-fornecedor';
@@ -135,14 +134,6 @@ export const router = createBrowserRouter([
                     element: (
                       <RequerPermissao permissao="painelAdmin">
                         <PaginaModoTv />
-                      </RequerPermissao>
-                    ),
-                  },
-                  {
-                    path: 'produtividade-e-consumo',
-                    element: (
-                      <RequerPermissao permissao="painelAdmin">
-                        <PaginaProdutividadeEConsumo />
                       </RequerPermissao>
                     ),
                   },

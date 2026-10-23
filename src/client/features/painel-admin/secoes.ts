@@ -6,7 +6,6 @@ import {
   Building,
   Cloud,
   FileText,
-  Gauge,
   History,
   Link2,
   ListChecks,
@@ -143,7 +142,7 @@ export const GRUPOS_ADMIN: { titulo: string; secoes: SecaoAdmin[] }[] = [
         permissao: 'painelAdmin',
       },
       {
-        titulo: 'Metas e conquistas',
+        titulo: 'Produtividade e metas',
         caminho: '/painel-admin/metas-e-conquistas',
         icone: Trophy,
         permissao: 'painelAdmin',
@@ -186,12 +185,6 @@ export const GRUPOS_ADMIN: { titulo: string; secoes: SecaoAdmin[] }[] = [
         titulo: 'Modo TV',
         caminho: '/painel-admin/modo-tv',
         icone: Tv,
-        permissao: 'painelAdmin',
-      },
-      {
-        titulo: 'Produtividade e consumo',
-        caminho: '/painel-admin/produtividade-e-consumo',
-        icone: Gauge,
         permissao: 'painelAdmin',
       },
       {

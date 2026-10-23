@@ -39,10 +39,11 @@ test('dashboard: situação, análise, editar painel e ficha do fornecedor', asy
   await expect(page.getByRole('region', { name: 'Pendentes' })).toBeVisible();
 });
 
-test('Painel Admin: metas e conquistas, produtividade e consumo', async ({ page }) => {
+test('Painel Admin: produtividade e metas', async ({ page }) => {
   await entrar(page);
   await page.goto('/painel-admin/metas-e-conquistas');
-  await expect(page.getByRole('heading', { name: 'Metas e conquistas' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Produtividade e metas' })).toBeVisible();
+  await expect(page.getByRole('region', { name: /^Produtividade · / })).toBeVisible();
   const salvar = page.getByRole('button', { name: 'Salvar', exact: true });
   await expect(salvar).toBeDisabled();
   // O banco local fica entre as execuções: usa um valor novo a cada vez.
@@ -56,9 +57,4 @@ test('Painel Admin: metas e conquistas, produtividade e consumo', async ({ page 
   await expect(page.getByLabel(/Prazo cumprido/)).toHaveValue(/^\d+$/);
   // Limite do "falta pouco" das barras de meta do Modo TV.
   await expect(page.getByLabel(/Falta pouco/)).toHaveValue(/^\d+$/);
-
-  await page.goto('/painel-admin/produtividade-e-consumo');
-  await expect(page.getByRole('heading', { name: 'Produtividade e consumo' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Meu DANFE' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'E-mails' })).toContainText('de 500 hoje');
 });
