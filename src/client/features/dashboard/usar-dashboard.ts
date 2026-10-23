@@ -54,10 +54,3 @@ export function useProdutividade(periodo: PeriodoDashboard) {
       lerResposta(await api.dashboard.produtividade.$get({ query: { periodo } })),
   });
 }
-
-export function useConsumo() {
-  return useQuery({
-    queryKey: ['dashboard', 'consumo'],
-    queryFn: async () => lerResposta(await api.dashboard.consumo.$get()),
-  });
-}

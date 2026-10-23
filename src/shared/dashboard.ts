@@ -357,14 +357,3 @@ export function emDias(ms: number | null | undefined): number | null {
 export function porcentagem(parte: number, total: number): number | null {
   return total ? Math.round((parte / total) * 100) : null;
 }
-
-/**
- * Limites dos planos dos serviços (requisitos §18.2), para o consumo no Painel Admin. São do
- * plano contratado, não regra da empresa: mudam só se o plano mudar.
- */
-export const LIMITES_SERVICOS = {
-  /** Browser Rendering (gerador principal dos PDFs): minutos de navegador por dia. */
-  minutosNavegadorDia: 10,
-  /** PDFShift (gerador reserva): conversões por mês no plano grátis. */
-  pdfsReservaMes: 50,
-} as const;

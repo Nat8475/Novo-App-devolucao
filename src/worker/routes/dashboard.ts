@@ -15,7 +15,7 @@ import { criarDb } from '../db/cliente';
 import { filiais, fornecedores } from '../db/schema';
 import { exigirPermissao } from '../middleware/sessao';
 import { CALCULOS_SITUACAO, criarContexto } from '../services/dashboard';
-import { consumo, produtividade } from '../services/dashboard-admin';
+import { produtividade } from '../services/dashboard-admin';
 import { CALCULOS_ANALISE } from '../services/dashboard-analise';
 import { fichaDoFornecedor } from '../services/dashboard-fornecedor';
 import type { AppEnv } from '../tipos';
@@ -115,9 +115,4 @@ export const rotasDashboard = new Hono<AppEnv>()
   /** Painel Admin › Produtividade (requisitos §13.5). */
   .get('/produtividade', exigirPermissao('painelAdmin'), async (c) =>
     c.json(await produtividade(criarDb(c.env.DB), periodoDaQuery(c.req.query('periodo')))),
-  )
-
-  /** Painel Admin › Consumo dos serviços (requisitos §13.5). */
-  .get('/consumo', exigirPermissao('painelAdmin'), async (c) =>
-    c.json(await consumo(criarDb(c.env.DB))),
   );

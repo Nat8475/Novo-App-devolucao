@@ -119,7 +119,7 @@ describe('dashboard', () => {
     expect(conferidas).toMatchObject({ conquistada: true, detalhe: '3 semanas seguidas' });
   });
 
-  it('ficha do fornecedor, opções, produtividade e consumo', async () => {
+  it('ficha do fornecedor, opções, produtividade', async () => {
     const opcoes = await get('/api/dashboard/opcoes');
     expect(opcoes.status).toBe(200);
     const id = opcoes.corpo.fornecedores[0].id;
@@ -137,8 +137,5 @@ describe('dashboard', () => {
 
     const prod = await get('/api/dashboard/produtividade?periodo=mes-atual');
     expect(prod.corpo.usuarios).toMatchObject([{ nome: 'Ana Souza', lancadas: 2 }]);
-    const cons = await get('/api/dashboard/consumo');
-    expect(cons.status).toBe(200);
-    expect(cons.corpo.emails.limiteDiario).toBe(500);
   });
 });

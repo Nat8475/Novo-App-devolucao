@@ -17,6 +17,12 @@ export type Novidade = {
 export const NOVIDADES: Novidade[] = [
   {
     data: '2026-10-22',
+    titulo: 'Produtividade junto das metas',
+    texto:
+      'Em Painel Admin, a produtividade de cada pessoa agora fica no topo de "Produtividade e metas", logo antes das metas. O consumo dos serviços (Meu DANFE, e-mails, armazenamento e PDFs) já aparecia nos cartões de Integrações e fica só lá.',
+  },
+  {
+    data: '2026-10-22',
     titulo: 'Telas sem vão vazio embaixo',
     texto:
       'Em algumas telas (como Cargos e permissões, no celular e no computador), a página inteira podia subir e deixar um espaço vazio embaixo do menu. Agora só o conteúdo rola e o menu fica sempre inteiro.',
