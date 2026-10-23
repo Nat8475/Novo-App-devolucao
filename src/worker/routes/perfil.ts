@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { Hono } from 'hono';
+import { getCookie } from 'hono/cookie';
 import { validator } from 'hono/validator';
 import { conferirAssinatura, EXTENSOES } from '@/shared/arquivos';
 import { problemaNosAtalhos } from '@/shared/atalhos';
@@ -10,10 +11,14 @@ import {
   resolverPreferencias,
   type ChavePreferencia,
 } from '@/shared/preferencias';
+import { nomeCookie } from '../auth/cookies';
+import { encerrarSessaoDoUsuario, listarSessoes } from '../auth/sessoes';
+import { hashToken } from '../auth/token';
 import { registrarAuditoria } from '../db/auditoria';
 import { criarDb } from '../db/cliente';
 import { lerConfiguracao } from '../db/configuracoes';
 import { usuarios } from '../db/schema';
+import { COOKIE_SESSAO } from '../middleware/sessao';
 import type { AppEnv } from '../tipos';
 import { validarJson } from '../validacao';
 
@@ -126,6 +131,40 @@ export const perfil = new Hono<AppEnv>()
       .set({ assinaturaArquivo: null, atualizadoEm: new Date() })
       .where(eq(usuarios.id, usuario.id));
     await c.env.ARQUIVOS.delete(anterior.assinaturaArquivo);
+    return c.json({ ok: true });
+  })
+
+  /** Onde a pessoa está conectada (Meu perfil), com a sessão deste aparelho marcada. */
+  .get('/sessoes', async (c) => {
+    const token = getCookie(c, nomeCookie(c, COOKIE_SESSAO));
+    const atual = token ? await hashToken(token) : null;
+    const linhas = await listarSessoes(criarDb(c.env.DB), c.get('usuario')!.id);
+    return c.json({
+      sessoes: linhas.map((s) => ({
+        id: s.id,
+        userAgent: s.userAgent,
+        criadaEm: s.criadaEm.getTime(),
+        ultimoUsoEm: s.ultimoUsoEm.getTime(),
+        atual: s.id === atual,
+      })),
+    });
+  })
+
+  /** Encerra uma sessão da pessoa em outro aparelho (a deste aparelho sai por "Sair"). */
+  .delete('/sessoes/:id', async (c) => {
+    const usuario = c.get('usuario')!;
+    const db = criarDb(c.env.DB);
+    const encerrada = await encerrarSessaoDoUsuario(db, usuario.id, c.req.param('id'));
+    if (!encerrada) return c.json({ erro: 'Esta sessão já foi encerrada.' }, 404);
+    await registrarAuditoria(db, {
+      usuarioId: usuario.id,
+      usuarioEmail: usuario.email,
+      usuarioNome: usuario.nome,
+      acao: 'sessao.encerrada',
+      entidade: 'sessao',
+      antes: { aparelho: encerrada.userAgent },
+      ip: c.req.header('cf-connecting-ip') ?? null,
+    });
     return c.json({ ok: true });
   })
 

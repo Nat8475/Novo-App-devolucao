@@ -15,6 +15,7 @@ import { Button } from '@/client/components/ui/button';
 import { Etiqueta } from '@/client/components/ui/etiqueta';
 import { useSessao } from '@/client/features/acesso/usar-sessao';
 import { DialogoVerEmail } from '@/client/features/emails/aba-emails';
+import { CancelarAgendado } from '@/client/features/emails/cancelar-agendado';
 import {
   rotuloSituacaoEmail,
   useHistoricoEmails,
@@ -157,7 +158,11 @@ export function PaginaHistoricoEmails() {
                   <td className="px-(--cell-x) py-2">
                     <Etiqueta tom="neutro">Agendado</Etiqueta>
                   </td>
-                  <td />
+                  <td className="px-(--cell-x) py-2">
+                    <span className="flex justify-end">
+                      <CancelarAgendado id={r.id} relatorio />
+                    </span>
+                  </td>
                 </tr>
               ))}
             {data?.emails.map((email) => (
@@ -216,6 +221,9 @@ export function PaginaHistoricoEmails() {
                         <RotateCw aria-hidden />
                         Tentar de novo
                       </Button>
+                    )}
+                    {email.situacao === 'agendado' && email.parte === 1 && (
+                      <CancelarAgendado id={email.id} />
                     )}
                     <Button variant="ghost" size="sm" onClick={() => setVendo(email.id)}>
                       Ver

@@ -142,6 +142,9 @@ export const ROTULOS_ACAO: Record<string, string> = {
   'comentario.restaurado': 'Restaurou comentário',
   'lixeira.apagado': 'Apagou da lixeira',
   'email.enviado': 'Enviou e-mail',
+  'email.agendamento-cancelado': 'Cancelou e-mail agendado',
+  'relatorio.agendamento-cancelado': 'Cancelou relatório agendado',
+  'sessao.encerrada': 'Encerrou sessão em outro aparelho',
 
   'retencao.fotos-apagadas': 'Apagou fotos vencidas',
   'retencao.comprovantes-apagados': 'Apagou comprovantes vencidos',

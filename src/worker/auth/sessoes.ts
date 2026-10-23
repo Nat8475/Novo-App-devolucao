@@ -1,4 +1,4 @@
-import { and, eq, lt } from 'drizzle-orm';
+import { and, desc, eq, gt, lt } from 'drizzle-orm';
 import type { Configuracao } from '@/shared/configuracoes';
 import { TODAS_PERMISSOES, type Permissao } from '@/shared/permissoes';
 import {
@@ -153,4 +153,28 @@ export function limparSessoesVencidas(db: Db, usuarioId: number, agora = Date.no
   return db
     .delete(sessoes)
     .where(and(eq(sessoes.usuarioId, usuarioId), lt(sessoes.expiraEm, new Date(agora))));
+}
+
+/** Sessões abertas da pessoa (Meu perfil), as usadas por último primeiro. */
+export function listarSessoes(db: Db, usuarioId: number, agora = Date.now()) {
+  return db
+    .select({
+      id: sessoes.tokenHash,
+      userAgent: sessoes.userAgent,
+      criadaEm: sessoes.criadaEm,
+      ultimoUsoEm: sessoes.ultimoUsoEm,
+    })
+    .from(sessoes)
+    .where(and(eq(sessoes.usuarioId, usuarioId), gt(sessoes.expiraEm, new Date(agora))))
+    .orderBy(desc(sessoes.ultimoUsoEm))
+    .all();
+}
+
+/** Encerra uma sessão da própria pessoa (ex.: celular perdido); a de outra pessoa não. */
+export function encerrarSessaoDoUsuario(db: Db, usuarioId: number, id: string) {
+  return db
+    .delete(sessoes)
+    .where(and(eq(sessoes.usuarioId, usuarioId), eq(sessoes.tokenHash, id)))
+    .returning({ userAgent: sessoes.userAgent })
+    .get();
 }

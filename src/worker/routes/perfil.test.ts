@@ -102,3 +102,34 @@ describe('perfil: preferências, padrões e travas do Admin', () => {
     expect(await sessao()).toMatchObject({ densidade: 'confortavel', animacoes: 'reduzidas' });
   });
 });
+
+describe('perfil: sessões abertas', () => {
+  it('lista as sessões e encerra a de outro aparelho', async () => {
+    const outroAparelho = new Map(amb.cookies);
+    amb.cookies.clear();
+    await amb.requisitar('/api/auth/simulado', {
+      method: 'POST',
+      json: { email: 'admin@exemplo.com.br' },
+    });
+    type Sessao = { id: string; atual: boolean };
+    const listar = async () =>
+      ((await (await amb.requisitar('/api/perfil/sessoes')).json()) as { sessoes: Sessao[] })
+        .sessoes;
+    const sessoes = await listar();
+    expect(sessoes).toHaveLength(2);
+    expect(sessoes.filter((s) => s.atual)).toHaveLength(1);
+
+    const outra = sessoes.find((s) => !s.atual)!;
+    const r = await amb.requisitar(`/api/perfil/sessoes/${outra.id}`, { method: 'DELETE' });
+    expect(r.status).toBe(200);
+    expect(await listar()).toEqual([expect.objectContaining({ atual: true })]);
+    expect(
+      (await amb.requisitar(`/api/perfil/sessoes/${outra.id}`, { method: 'DELETE' })).status,
+    ).toBe(404);
+
+    // O outro aparelho saiu do sistema.
+    amb.cookies.clear();
+    for (const [k, v] of outroAparelho) amb.cookies.set(k, v);
+    expect((await amb.requisitar('/api/auth/sessao')).status).toBe(401);
+  });
+});

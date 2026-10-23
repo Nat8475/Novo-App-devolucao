@@ -319,6 +319,29 @@ describe('enviar por e-mail', () => {
     expect(html).toMatch(/>2<\/div><div[^>]*>Pendentes</);
   });
 
+  it('cancela o relatório agendado: só quem agendou ou o administrador', async () => {
+    await req('POST', '/api/relatorios/enviar', {
+      pedido,
+      destinatarios,
+      agendadoPara: Date.now() + 3_600_000,
+    });
+    const db = criarDb(amb.env.DB);
+    const { id } = (await db.select().from(alertasEnvios).get())!;
+    await req('POST', '/api/cargos', { nome: 'Leitura', permissoes: ['consultar'] });
+    await req('POST', '/api/usuarios', { email: 'ana@exemplo.com', cargoId: 2 });
+    await entrar('ana@exemplo.com');
+    expect((await req('DELETE', `/api/emails/relatorios/${id}`)).status).toBe(403);
+
+    await entrar('admin@exemplo.com.br');
+    expect((await req('DELETE', `/api/emails/relatorios/${id}`)).status).toBe(200);
+    expect(await db.select().from(alertasEnvios).all()).toEqual([]);
+    expect((await req('DELETE', `/api/emails/relatorios/${id}`)).status).toBe(409);
+    const auditoria = await req<{ registros: { acao: string }[] }>('GET', '/api/auditoria');
+    expect(
+      auditoria.corpo.registros.some((x) => x.acao === 'relatorio.agendamento-cancelado'),
+    ).toBe(true);
+  });
+
   it('recusa data passada e destinatário de fornecedor', async () => {
     const passada = await req('POST', '/api/relatorios/enviar', {
       pedido,

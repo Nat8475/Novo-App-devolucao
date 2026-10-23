@@ -11,6 +11,7 @@ import { AbaAtalhos } from './aba-atalhos';
 import { AbaNotificacoes } from './aba-notificacoes';
 import { AbaPreferencias } from './aba-preferencias';
 import { CHAVES_ABA_PREFERENCIAS } from './opcoes-preferencias';
+import { Sessoes } from './sessoes';
 import {
   usePadroesPreferencias,
   useRemoverAssinatura,
@@ -92,6 +93,7 @@ export function PaginaPerfil() {
               <p className="text-[0.9rem] text-ink2">{usuario.email}</p>
             </div>
             <Assinatura usuarioId={usuario.id} temAssinatura={usuario.temAssinatura} />
+            <Sessoes />
           </>
         )}
         {aba === 'preferencias' && (

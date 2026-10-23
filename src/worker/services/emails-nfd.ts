@@ -927,7 +927,8 @@ export async function enviarEmail(
       .from(emails)
       .where(eq(emails.id, email.principalId))
       .get();
-    if (principal?.situacao === 'falhou') {
+    // Sem a anterior (envio cancelado), a resposta não tem conversa para seguir.
+    if (!principal || principal.situacao === 'falhou') {
       await marcarFalha(
         db,
         id,
@@ -1174,6 +1175,60 @@ export async function tentarDeNovo(
     for (const s of seguintes) envios.push(await enviarEmail(db, env, s.id, fetcher));
   }
   return { ok: true, envios };
+}
+
+/**
+ * Cancela um e-mail agendado que ainda não saiu (só quem agendou ou o administrador), com as partes e respostas que esperavam por ele:
+ * apaga as linhas (e os vínculos com as notas) e as mensagens do R2. As notas ficam como se o
+ * e-mail não tivesse existido; a auditoria guarda o que foi cancelado.
+ */
+export async function cancelarAgendado(
+  db: Db,
+  env: EnvEmails,
+  id: number,
+  autor: { id: number; email: string; nome: string; permissoes: readonly string[] },
+  ip: string | null,
+): Promise<{ ok: true } | { ok: false; status: 403 | 404 | 409; erro: string }> {
+  const email = await db.select().from(emails).where(eq(emails.id, id)).get();
+  if (!email) return { ok: false, status: 404, erro: 'E-mail não encontrado.' };
+  if (email.criadoPor !== autor.id && !autor.permissoes.includes('painelAdmin')) {
+    return { ok: false, status: 403, erro: 'Só quem agendou ou o administrador pode cancelar.' };
+  }
+  if (email.situacao !== 'agendado' || email.parte !== 1) {
+    return { ok: false, status: 409, erro: 'Este e-mail já saiu ou não está agendado.' };
+  }
+  // Condicional: se a fila pegou o e-mail agora há pouco, ele segue e nada é apagado.
+  const apagado = await db
+    .delete(emails)
+    .where(and(eq(emails.id, id), eq(emails.situacao, 'agendado')))
+    .returning({ id: emails.id })
+    .get();
+  if (!apagado) return { ok: false, status: 409, erro: 'Este e-mail começou a sair agora.' };
+  const seguintes = await db
+    .delete(emails)
+    .where(and(eq(emails.principalId, id), eq(emails.situacao, 'agendado')))
+    .returning({ id: emails.id })
+    .all();
+  const ids = [id, ...seguintes.map((s) => s.id)];
+  await env.ARQUIVOS.delete(
+    ids.flatMap((i) => [caminhosR2.inicio(i), caminhosR2.mensagem(i), caminhosR2.html(i)]),
+  );
+  await registrarAuditoria(db, {
+    usuarioId: autor.id,
+    usuarioEmail: autor.email,
+    usuarioNome: autor.nome,
+    acao: 'email.agendamento-cancelado',
+    entidade: 'email',
+    entidadeId: String(id),
+    antes: {
+      assunto: email.assunto,
+      para: email.para,
+      agendadoPara: email.agendadoPara?.getTime() ?? null,
+      partes: ids.length,
+    },
+    ip,
+  });
+  return { ok: true };
 }
 
 /**
