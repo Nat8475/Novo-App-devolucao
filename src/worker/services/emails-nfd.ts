@@ -662,6 +662,7 @@ export async function criarEmailNfd(
     ambienteTestes: testes ? { destinatariosReais: reais, redirecionadoPara: para } : null,
     imagens: { logo: 'cid:logo', assinatura: autor?.assinaturaArquivo ? 'cid:assinatura' : null },
     modelo: config.modelo,
+    visual: config.visual,
   };
 
   // Imagem da assinatura (pequena: até 300 KB).

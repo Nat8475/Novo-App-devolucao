@@ -5,8 +5,10 @@ import {
   configuracoesSchema,
   MODOS_ENVIO,
   resolverConfiguracao,
+  VISUAIS_EMAIL_NFD,
   type Configuracao,
   type ModoEnvio,
+  type VisualEmailNfd,
 } from '@/shared/configuracoes';
 import { montarEmailNfd, type DadosEmailNfd } from '@/shared/emails/modelo-nfd';
 import { VARIAVEIS_EMAIL_NFD, variaveisDesconhecidas } from '@/shared/emails/variaveis';
@@ -35,6 +37,16 @@ const DICAS_MODO: Record<ModoEnvio, string> = {
   sempre: 'O e-mail sai sempre no lançamento; não aparece a opção.',
   'opcional-marcado': '"Enviar e-mail" aparece marcado no lançamento.',
   'opcional-desmarcado': '"Enviar e-mail" aparece desmarcado no lançamento.',
+};
+
+const ROTULOS_VISUAL: Record<VisualEmailNfd, string> = {
+  cartoes: 'Cartões',
+  simples: 'Simples',
+};
+
+const DICAS_VISUAL: Record<VisualEmailNfd, string> = {
+  cartoes: 'Faixa azul com o valor, quadros com os números e um cartão colorido por nota.',
+  simples: 'O mesmo padrão com menos caixas e cores: os números na faixa azul e os anexos no fim.',
 };
 
 /** Campos de texto do modelo, na ordem da tela. */
@@ -288,6 +300,36 @@ function SecaoEmailNfd() {
       </fieldset>
 
       <fieldset className="mt-4">
+        <legend className="text-[0.88rem] font-semibold">Visual do e-mail</legend>
+        <div
+          role="radiogroup"
+          aria-label="Visual do e-mail"
+          className="mt-1.5 inline-flex flex-wrap rounded-m border-(length:--border_w) border-line p-0.75"
+        >
+          {VISUAIS_EMAIL_NFD.map((visual) => (
+            <button
+              key={visual}
+              type="button"
+              role="radio"
+              aria-checked={valor.visual === visual}
+              onClick={() => mudar({ visual })}
+              className={cn(
+                'h-[calc(var(--ctl)-10px)] rounded-s px-3 text-[0.84rem] font-semibold',
+                valor.visual === visual
+                  ? 'bg-surface2 text-ink shadow-[inset_0_0_0_1px_var(--line)]'
+                  : 'text-ink2 hover:text-ink',
+              )}
+            >
+              {ROTULOS_VISUAL[visual]}
+            </button>
+          ))}
+        </div>
+        <p className="mt-1.5 text-[0.8rem] text-ink3">
+          {DICAS_VISUAL[valor.visual]} Use "Ver prévia" para comparar.
+        </p>
+      </fieldset>
+
+      <fieldset className="mt-4">
         <legend className="text-[0.88rem] font-semibold">Anexos do e-mail de NFD</legend>
         <div className="mt-2 flex flex-wrap gap-x-6 gap-y-2">
           {(
@@ -443,8 +485,8 @@ function SecaoEmailNfd() {
           setRestaurando(false);
         }}
       >
-        Os assuntos e textos voltam aos do modelo aprovado. Modo de envio e anexos não mudam. Nada é
-        salvo até você clicar em "Salvar".
+        Os assuntos e textos voltam aos do modelo aprovado. Modo de envio, visual e anexos não
+        mudam. Nada é salvo até você clicar em "Salvar".
       </Confirmacao>
 
       {vendoPrevia && <DialogoPreviaModelo config={valor} aoFechar={() => setVendoPrevia(false)} />}
@@ -574,5 +616,6 @@ function dadosDeExemplo(
     ambienteTestes: null,
     imagens: { logo: '/marca/logo.png', assinatura: null },
     modelo: config.modelo,
+    visual: config.visual,
   };
 }

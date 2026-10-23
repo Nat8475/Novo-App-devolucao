@@ -105,6 +105,7 @@ export function montarPrevias(
         assinatura: usuario.temAssinatura ? `/api/perfil/assinatura/${usuario.id}` : null,
       },
       modelo: config.emailNfd.modelo,
+      visual: config.emailNfd.visual,
     };
     const email = montarEmailNfd(dados, config.emailNfd.notasDetalhadas);
     return {

@@ -16,6 +16,17 @@ async function lancarNota(page: Page) {
 test.describe('celular', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
+  test('a página não estica além da tela (só o conteúdo rola)', async ({ page }) => {
+    await entrar(page);
+    // Cargos tem muitos interruptores; os campos escondidos deles esticavam a página inteira.
+    await page.goto('/painel-admin/cargos');
+    await expect(page.getByRole('switch').first()).toBeVisible();
+    const excesso = await page.evaluate<number>(
+      'document.documentElement.scrollHeight - window.innerHeight',
+    );
+    expect(excesso).toBeLessThanOrEqual(0);
+  });
+
   test('barra de abas embaixo, sem cobrir o conteúdo e fora do lançamento', async ({ page }) => {
     await entrar(page);
     const abas = page.getByRole('navigation', { name: 'Abas' });

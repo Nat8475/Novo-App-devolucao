@@ -29,6 +29,17 @@ As listas de 20/10 entraram (ver "Pronto", 21/10 e 20/10 · PC). Sobras menores:
 
 ## Pronto
 
+- **22/10/2026 · Nuvem** — **Página esticando com vão vazio embaixo** (branch `claude/gifted-einstein-s7nqgg`). Sem migração.
+  - Causa: os campos escondidos do Radix (interruptor, caixa de seleção, seleção) usam `position: absolute`; como o `<main>` que rola não era posicionado, eles ficavam presos ao `<body>`, escapavam da rolagem e esticavam a página (Cargos: 1.330 px numa tela de 783). Ao focar ou rolar, a página inteira subia e sobrava um vão embaixo do menu. Acontecia em Cargos, Usuários, Identidade e padrões, Destaques, Documentos e Histórico de e-mails (no celular, PWA e computador).
+  - Correção: `relative` no `<main>` do `AppShell`. Teste de tela novo em `celular.spec.ts` (a página não passa da altura da tela).
+
+- **22/10/2026 · Nuvem** — **Visual "Simples" do e-mail de NFD** (branch `claude/nice-franklin-qp69ke`). Sem migração.
+  - Pedido do usuário: um novo modelo do e-mail de NFD no mesmo padrão do atual, mas menos poluído, como **segunda opção** no Painel Admin. Duas propostas em protótipo; a primeira ("Ficha", visual de documento) foi recusada; a segunda foi aprovada com "NFO" no lugar de "NF de origem" e sem o % devolvido.
+  - Configuração `emailNfd.visual` (`cartoes` | `simples`, padrão `cartoes`; `VISUAIS_EMAIL_NFD` em `src/shared/configuracoes.ts`). Painel Admin › Modelos e envio › E-mail de NFD › "Visual do e-mail"; "Ver prévia" mostra o escolhido. "Restaurar modelo padrão" não muda o visual.
+  - Modelo em `src/shared/emails/modelo-nfd.ts` (`linhasSimples` e vizinhas), escolhido por `DadosEmailNfd.visual`; vale na prévia do lançamento, na janela "Enviar e-mail de NFD", na prévia do Admin e no envio (`emails-nfd.ts`). A parte 2 do e-mail dividido usa o topo do visual escolhido. Texto puro, assunto e prévia iguais aos dos cartões.
+  - Mudanças de regra aprovadas (só no visual "Simples"): sem "Lançado por", sem o peso por nota e sem o % devolvido; requisitos §10.3 atualizado.
+  - Falta: conferir no Gmail e no Outlook de verdade quando o Gmail estiver ligado (Próximos passos 2). O teste de tela do Admin não cobre o seletor novo.
+
 - **21/10/2026 · PC** — **Cancelar envio agendado e sessões em Meu perfil** (branch `local/agendados-e-sessoes`). Sem migração.
   - **Cancelar envio agendado** (**decisão do usuário:** só quem agendou ou quem tem `painelAdmin`): `DELETE /api/emails/:id` (e-mail ainda `agendado`, parte 1; apaga as partes e respostas que esperavam por ele, os vínculos com as notas e as mensagens do R2) e `DELETE /api/emails/relatorios/:id` (envio único de relatório). Auditoria `email.agendamento-cancelado` / `relatorio.agendamento-cancelado`. Botão "Cancelar envio" (`features/emails/cancelar-agendado.tsx`) no Histórico de e-mails e na aba E-mails da nota. Resposta cuja anterior sumiu falha com "O e-mail anterior da conversa não foi enviado" (antes ficaria na fila para sempre).
   - **Sessões em Meu perfil** (aba Perfil, "Onde você está conectado"): `GET/DELETE /api/perfil/sessoes` (só as da própria pessoa; a deste aparelho sai por "Sair"); auditoria `sessao.encerrada`. Aparelho descrito pelo navegador (`descreverAparelho`, `src/shared/aparelho.ts`).
