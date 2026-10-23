@@ -15,6 +15,7 @@ Os dois leem este arquivo. **As regras daqui valem para os dois e não se decide
 
 1. `npm run check` passando (tipos, lint, formatação e testes).
 2. Atualize `docs/andamento.md`: o que fez, o que falta, decisões novas.
+   - **Documentação em dia, no mesmo PR** (regra do usuário, 22/10): mudou rota da API → `npm run docs:api` (o `npm run check` falha se esquecer) e, se for endpoint principal, `docs/api.md`; mudou o visual de uma tela fotografada → `npm run docs:imagens`; mudou arquitetura, instalação, variável, comando, pasta ou fluxo de contribuição → `docs/arquitetura.md`, `README.md` ou `CONTRIBUTING.md`. Tabela completa em `CONTRIBUTING.md` › "Documentação sempre em dia".
    - Se o trabalho vai para a `Main` e muda algo que o usuário vê, acrescente a novidade no topo de `src/shared/ajuda/novidades.ts` ("O que há de novo" da ajuda): data, título e texto curtos, na linguagem de quem usa o sistema (tom de `docs/design.md` §16). Só acrescente no topo: nunca tire nem reordene itens antigos (o "Novo" de cada pessoa é contado por item).
 3. Commit e push. **Nada fica só na máquina**: a outra sessão só vê o que está no GitHub.
 
@@ -39,6 +40,7 @@ Os dois leem este arquivo. **As regras daqui valem para os dois e não se decide
 | Resumo do produto | [`PRODUCT.md`](PRODUCT.md) |
 | Notas de exemplo para testes | [`test/fixtures/nfe/`](test/fixtures/nfe/README.md) |
 | Andamento da implementação | [`docs/andamento.md`](docs/andamento.md) |
+| Arquitetura, API e contribuição | [`docs/arquitetura.md`](docs/arquitetura.md), [`docs/api.md`](docs/api.md), [`docs/api-rotas.md`](docs/api-rotas.md) (gerado), [`CONTRIBUTING.md`](CONTRIBUTING.md) |
 
 - **Não altere** `docs/prototipos/` nem o `docs/design.md`: são o design aprovado. Siga os protótipos ao implementar as telas.
 - Só altere `docs/requisitos.md` quando o usuário aprovar uma mudança de regra, e diga o que mudou.
@@ -171,6 +173,8 @@ test/
 | `npm run check` | Tipos, lint, formatação e testes. **Rodar antes de cada push** |
 | `npm test` | Testes do Vitest |
 | `npm run test:e2e` | Testes do Playwright (para usar um Chromium já instalado: `PLAYWRIGHT_CHROMIUM=<caminho>`) |
+| `npm run docs:api` | Gera de novo `docs/api-rotas.md` a partir das rotas |
+| `npm run docs:imagens` | Tira de novo as fotos das telas (`docs/imagens/`, Playwright) |
 | `npm run cf-typegen` | Gera os tipos do Worker a partir do `wrangler.jsonc` |
 | `npm run db:generate -- --name <assunto>` | Gera migração a partir do schema |
 | `npm run db:migrate:local` | Aplica as migrações no banco local |

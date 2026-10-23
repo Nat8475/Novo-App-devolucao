@@ -14,7 +14,13 @@ export const COOKIE_SESSAO = 'rms_sessao';
  * Endereços da API abertos sem login. Todo o resto exige sessão. A página da filial
  * (`/api/filial/`) se protege pelo token do link (requisitos §9.4).
  */
-const PUBLICOS = ['/api/saude', '/api/auth/', '/api/filial/', '/api/tv/', '/api/sistema/publico'];
+export const PUBLICOS = [
+  '/api/saude',
+  '/api/auth/',
+  '/api/filial/',
+  '/api/tv/',
+  '/api/sistema/publico',
+];
 
 /** Lê o cookie da sessão e deixa o usuário em `c.var.usuario` (quando houver). */
 export const carregarSessao = createMiddleware<AppEnv>(async (c, next) => {
@@ -48,7 +54,8 @@ export const exigirLogin = createMiddleware<AppEnv>(async (c, next) => {
  * Com várias, basta ter uma delas.
  */
 export function exigirPermissao(...permissoes: [Permissao, ...Permissao[]]) {
-  return createMiddleware<AppEnv>(async (c, next) => {
+  // `permissoes` fica no middleware para a lista de rotas da documentação (docs/api-rotas.md).
+  const middleware = createMiddleware<AppEnv>(async (c, next) => {
     const doUsuario = c.get('usuario')?.permissoes ?? [];
     if (!permissoes.some((p) => doUsuario.includes(p))) {
       return c.json(
@@ -58,4 +65,5 @@ export function exigirPermissao(...permissoes: [Permissao, ...Permissao[]]) {
     }
     await next();
   });
+  return Object.assign(middleware, { permissoes });
 }

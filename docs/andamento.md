@@ -4,6 +4,8 @@
 >
 > Formato: o mais recente no topo de cada lista. Ao terminar uma tarefa, mova-a de "Em andamento" para "Pronto".
 
+**Nesta página:** [Em andamento](#em-andamento) · [O que falta](#o-que-falta) · [Configuração e decisões pendentes](#configuração-e-decisões-pendentes) · [Perguntas em aberto](#perguntas-em-aberto-para-o-usuário) · [Decisões técnicas](#decisões-técnicas) · [Pronto (histórico)](#pronto)
+
 ## Em andamento
 
 Nenhuma tarefa rodando.
@@ -27,7 +29,75 @@ As listas de 20/10 entraram (ver "Pronto", 21/10 e 20/10 · PC). Sobras menores:
 4. **Ligar o registro de erros** (falta só configuração; `docs/deploy.md`, seção 0, passo 4): criar um token do GitHub (fine-grained, só o repositório das issues, permissão "Issues: Read and write") e gravar `ERROS_GITHUB_TOKEN` e `ERROS_GITHUB_REPOSITORIO` com `wrangler secret put` na produção (no ambiente de testes é opcional). Sem isso, os erros ficam só no log do Worker.
 5. **Ligar o Meu DANFE de verdade:** publicar o segredo `CHAVE_CRIPTOGRAFIA` (`wrangler secret put CHAVE_CRIPTOGRAFIA`, 32 bytes em base64) em cada ambiente e cadastrar a chave da API em Painel Admin › Integrações. Conferir na primeira consulta real se buscar de novo a mesma chave é cobrado.
 
+## Perguntas em aberto para o usuário
+
+- Nenhuma no momento.
+
+## Decisões técnicas
+
+Decisões tomadas durante a implementação que não estão nos requisitos. As permanentes também vão para o `CLAUDE.md`.
+
+| Data | Decisão | Motivo |
+|---|---|---|
+| 09/10/2026 | npm 11 como gerenciador de pacotes | npm 10 falha com `edgesOut` nesta combinação de pacotes |
+| 09/10/2026 | Testes da API com Vitest puro (`app.request()`), sem `@cloudflare/vitest-pool-workers` | O pool-workers traz wrangler e miniflare próprios e quebra a instalação |
+| 09/10/2026 | TypeScript 5.9 e react-router 7 | Compatibilidade com typescript-eslint e API conhecida |
+| 09/10/2026 | `Main` é a branch integrada (e a padrão no GitHub); uma branch por tarefa, entrando via pull request | Trabalho dividido entre nuvem e PC sem conflito |
+| 09/10/2026 | Fim de linha LF em todos os arquivos | PC com Windows não marcar arquivos inteiros como alterados |
+| 09/10/2026 | Paleta padrão do Tailwind removida; só existem as cores do design system (`bg-surface`, `text-ink2`, `bg-pend-bg`…) | Garantir "nenhuma cor solta" e os três temas |
+| 09/10/2026 | `src/worker/tipos.ts` referencia os tipos gerados do Worker | As telas importam o `AppType` para o cliente RPC (`hc`) e precisam enxergar `Env` |
+| 09/10/2026 | Ids inteiros autoincrementais; datas em milissegundos; JSON em colunas de texto; e-mail sempre em minúsculas (CHECK no banco) | Convenção única para todas as tabelas |
+| 09/10/2026 | Permissões do cargo gravadas como lista de chaves em JSON; o cargo `protegido` tem todas, inclusive as criadas depois | Matriz de permissões simples e Administrador nunca perde acesso |
+| 09/10/2026 | Sessões guardam só o hash SHA-256 do token | Um vazamento do banco não dá acesso às sessões |
+| 09/10/2026 | Auditoria guarda e-mail e nome junto do id do usuário | Histórico legível após desativar o usuário e registro de acesso negado (requisitos §5.1 e §19.4) |
+| 09/10/2026 | Valores padrão e validação das configurações ficam no código; o banco só guarda o que o Admin alterou | Toda configuração tem padrão e validação (requisitos §2) |
+| 09/10/2026 | `tsconfig.test.json` próprio para os testes (tipos do Node) | Testes podem ler arquivos (fixtures, migrações) sem misturar tipos do Node nas telas e no Worker |
+| 09/10/2026 | Login simulado só funciona no ambiente de testes ou em localhost, mesmo se configurado na produção | Evitar que a produção publicada aceite entrar sem Google |
+| 09/10/2026 | Testes da API com D1 real em memória via `getPlatformProxy` do wrangler | Testar regras que dependem do banco sem dependência nova |
+| 09/10/2026 | Tipos das variáveis do Worker gerados sem literais (`--strict-vars false`) | `LOGIN_MODO` e afins podem mudar por ambiente |
+| 09/10/2026 | Padrões da sessão aprovados: 12 h sem uso desconecta; "manter conectado" por 30 dias | Confirmado pelo usuário; ajustável no Admin depois |
+| 09/10/2026 | Permissões seguem os grupos e nomes do protótipo da rodada 3c; somam-se "Exportar dados" e "Catálogo de produtos" à lista dos requisitos §5.2 | Protótipo aprovado é mais recente que a lista inicial |
+| 09/10/2026 | "Somente leitura" não é gravado: é um cargo só com permissões do grupo Consulta | Uma única fonte de verdade (a lista de permissões) |
+| 09/10/2026 | Usuário cadastrado fica com nome vazio até o 1º acesso (nome e foto vêm do Google) | Cadastro só pede e-mail e cargo (rodada 3c) |
+| 09/10/2026 | Respostas de erro da API sempre `{ erro }` com texto pronto para a tela; nas telas, `lerResposta()` lança `ErroApi` e 401 leva ao login | Padrão único de erro |
+| 09/10/2026 | Filial guarda cidade e UF em campos próprios (além do endereço) | A lista mostra "Cidade/UF" (rodada 3b) e a UF é validada |
+| 09/10/2026 | A Matriz só deixa de ser Matriz quando outra filial é marcada | Sempre existe uma Matriz (requisitos §6.1) |
+| 09/10/2026 | Logo e selo provisórios em `public/marca/` (recortes usados nos protótipos) | Logo em alta qualidade ainda em aberto (design.md §18); depois fica configurável no Admin |
+| 12/10/2026 | Cadastro manual de fornecedor permitido (CNPJ + razão social); a 1ª NFD substitui os dados pelos do XML | Decidido pelo usuário; requisitos §6.3 atualizado |
+| 12/10/2026 | "Incluir contatos em cópia" começa **desligado** nos fornecedores novos | Decidido pelo usuário; configurável no Admin |
+| 12/10/2026 | Alerta do fornecedor em JSON: cada campo `null` herda o padrão geral; "Com prazo próprio" = algo diferente do padrão | Sobrescrita parcial (requisitos §2 e §11.2) |
+| 12/10/2026 | Consulta de filiais e comerciais também liberada para "Cadastrar fornecedores" | Quem cadastra fornecedor precisa escolher filial e comerciais |
+| 12/10/2026 | Rota genérica `/api/configuracoes/:chave` para todas as configurações do Admin | Uma só regra de validação, padrão e auditoria |
+| 12/10/2026 | "Uso em cada documento" guardado na configuração `documentosEmpresas` (ids das empresas) | É uma escolha do Admin, não um dado da empresa |
+| 12/10/2026 | Ninguém concede permissão que não tem (cargos e usuários) | Quem cuida de usuários não pode se promover a Administrador |
+| 12/10/2026 | Login simulado publicado (ambiente de testes) exige a chave `LOGIN_SIMULADO_CHAVE` | O ambiente de testes fica na internet |
+| 12/10/2026 | Cabeçalhos das telas em `public/_headers`; os da API no Worker | Os arquivos estáticos não passam pelo Worker (`run_worker_first` só em `/api/*`) |
+| 12/10/2026 | CSP com `style-src 'unsafe-inline'` | Os componentes Radix injetam `<style>`; scripts continuam só do próprio endereço |
+| 12/10/2026 | XML lido com `fast-xml-parser` (dependência nova) | O Worker não tem `DOMParser`; leve e sem dependências |
+| 12/10/2026 | Classificação das notas (raiz do CNPJ da Havan, textos de falta e avaria) na configuração `classificacaoNotas` | Nenhum valor de regra fixo no código; a Havan pode mudar o texto |
+| 12/10/2026 | XML de cada chave guardado em `xmls_notas` antes do lançamento; leitura pela chave sempre olha o banco antes do Meu DANFE | "Nunca consultar a mesma chave duas vezes" (requisitos §4) |
+| 12/10/2026 | Toda busca na SEFAZ que responde andamento conta como cobrada, até mesmo `NOT_FOUND`; repetir a busca da mesma chave **não** é contado de novo (a confirmar com o Meu DANFE real) | Base do custo no Admin (requisitos §13.5) |
+| 12/10/2026 | Modo simulado do Meu DANFE devolve as notas de `test/fixtures/nfe/` | Testar o lançamento sem gastar saldo nem depender da internet |
+| 12/10/2026 | Valor da nota guardado em centavos (inteiro) | Somas sem erro de arredondamento nos relatórios |
+| 12/10/2026 | Falta lançada **sem e-mail fica Pendente**; vai para Arquivada só depois do e-mail | Decidido pelo usuário; requisitos §8.1 atualizado |
+| 12/10/2026 | O lançamento relê o XML guardado no servidor; a tela só manda chave, tipo (quando o XML não classificou), motivo, pallets e observações | Dados da nota não podem ser alterados pela tela |
+| 12/10/2026 | Fotos e comunicado vão ao R2 antes do lançamento (sem nota) e são ligados à nota no lançamento | O usuário vê o envio de cada foto e o lançamento não precisa subir tudo de uma vez |
+| 12/10/2026 | Data e hora do carimbo = data do arquivo da foto (a da câmera), ou a do momento, se não houver | O carimbo registra quando a mercadoria foi fotografada |
+| 12/10/2026 | A Havan emite as NFDs sempre pelo mesmo CNPJ (`cnpjEmissorNfd` em `classificacaoNotas`, padrão 79.379.491/0023-99): é o emitente da NFD manual sem chave e a repetição compara nº + série + esse CNPJ | Decidido pelo usuário; requisitos §7.1 atualizado |
+| 12/10/2026 | Contadores das abas e resumo do topo da lista contam todas as notas (sem os filtros); o total no rodapé conta só as filtradas | Como no protótipo (números fixos nas abas) |
+| 12/10/2026 | "Pallets no depósito" e "aguardando devolução" somam notas Pendentes e Em transferência | A mercadoria só sai do depósito na entrega |
+| 12/10/2026 | Chaves de integração no banco, criptografadas com AES-GCM e o segredo `CHAVE_CRIPTOGRAFIA` (não no `wrangler.jsonc`) | Requisitos §2: editáveis no painel e criptografadas |
+| 12/10/2026 | Meu DANFE simulado só sem chave e só nos testes ou no local; na produção sem chave, "não configurado" | Notas de exemplo nunca entram na produção |
+| 12/10/2026 | Preço da busca na SEFAZ (R$ 0,03) na configuração `meuDanfe` | Nenhum valor fixo no código; o preço pode mudar |
+| 12/10/2026 | Gravação de várias linhas no D1: uma linha por comando dentro do `db.batch()` | O D1 aceita no máximo 100 parâmetros por consulta; o insert das notas em bloco falhava com 5 notas ("too many SQL variables") |
+| 13/10/2026 | Publicação pelo GitHub Actions com `wrangler` (não pelo Workers Builds da Cloudflare): testes automático a cada push na `Main`, produção só manual e só da `Main` | Roda as migrações antes do código, usa o `CLOUDFLARE_ENV` certo no build e só publica depois do CI passar |
+
 ## Pronto
+
+- **22/10/2026 · PC** — **Documentação do projeto** (branch `local/documentacao`). Sem migração.
+  - `README.md` reescrito (visão geral, telas, stack, pré-requisitos, instalação, variáveis do `.dev.vars`, guia rápido, pastas, comandos); `docs/arquitetura.md` (diagramas Mermaid e fluxos), `docs/api.md` (convenções e exemplos reais), `docs/api-rotas.md` (gerado) e `CONTRIBUTING.md`. Este arquivo só reorganizado (índice, seções em ordem, a nota "Fase 2 · Link da filial" movida de "Perguntas" para "Pronto", decisões técnicas em ordem de data).
+  - **Regra do usuário (22/10):** documentação em dia no mesmo PR (CLAUDE.md §1 e `CONTRIBUTING.md`). `npm run docs:api` gera a lista de rotas a partir do app Hono (`src/worker/documentacao-api.test.ts`; o `npm run check` falha se ficar desatualizada; `exigirPermissao` guarda as permissões no middleware para isso). `npm run docs:imagens` tira as fotos das telas (`test/docs/imagens.spec.ts`, `playwright.imagens.config.ts`; fora do `test:e2e`).
+  - Decisões: sem `.env.example` (o Wrangler lê o `.dev.vars`); sem GIFs (precisariam de ffmpeg e envelhecem a cada tela).
 
 - **22/10/2026 · PC** — **Produtividade junto das metas; consumo só em Integrações** (branch `local/produtividade-metas`). Sem migração.
   - Decisão do usuário (22/10), mudando o arranjo do protótipo da rodada 5/7: a página "Produtividade e consumo" saiu. A produtividade por usuário fica no topo de **Produtividade e metas** (antiga "Metas e conquistas"; o endereço continua `/painel-admin/metas-e-conquistas`), antes das metas e conquistas. O bloco de consumo repetia o que os cartões de Integrações já mostram (consultas pagas do Meu DANFE, e-mails de hoje, armazenamento, minutos de PDF) e foi tirado, junto com `GET /api/dashboard/consumo` e `LIMITES_SERVICOS`. Ficaram de fora o "pico de e-mails do mês" e o "limite de 50 do PDFShift", que só apareciam ali.
@@ -136,6 +206,11 @@ As listas de 20/10 entraram (ver "Pronto", 21/10 e 20/10 · PC). Sobras menores:
   - **Segurança corrigida durante a rodada:** sugestão de menção sem e-mail; fila sem internet separada por usuário; página da filial confere link e tamanho antes de ler o corpo e grava a confirmação de forma condicional; e-mails de transferência exigem a permissão e a autoria da ação.
   - **Decisões a confirmar** (registradas pelas sessões; nenhuma muda requisito): **Venda** — "Localizada no CD" para quem lança; data de saída = data informada; motivo da reabertura com 5+ letras; "Localizada no CD" só no detalhe. **Lixeira** — só nota Pendente ou Arquivada vai para a lixeira; transferência só em andamento ou cancelada (as notas voltam a Pendente); apagar de vez leva fotos, comentários e vínculos (XML e auditoria ficam); 50 itens por vez. **Conferência** — compara por produto (somando as notas); quantidade da NFD = peças; código não ligado deixa divergente; só o QR identifica a caixa; som/vibração no aparelho (ainda não em Meu perfil). **Transferências** — datas não podem ser no passado (entrega não no futuro); frete digitável em qualquer tipo; destaque "agendada hoje" não vem ligado; protocolo sem "Data" e "Local". **Documentos** — comunicado e protocolo com a data de emissão; documento de carga só com a situação da conferência; texto do comunicado em dois parágrafos. **Filial** — endereço do link só aparece ao criar; recusar apaga as fotos; até 5 confirmações por link; prazos só em dias; sem "Falar com a Matriz". **E-mails** — documento de carga não vai anexado (é impressão do navegador); o e-mail da transferência é configurado logo depois de criá-la; venda e reabertura sem anexos nem agendamento.
   - **Falta:** ~~"Exportar" e "categoria" no catálogo; preferências de som, vibração e leitura contínua em Meu perfil; limpeza da imagem antiga do papel timbrado; "Gerar PDF de teste" e prévia das etiquetas no Admin; leitor da câmera comum com formatos configuráveis~~ — feitos em 19/10 (nuvem).
+
+- **14/10/2026 · PC** — **Fase 2 · Link da filial** (branch `local/fase-2-filial`).
+  - Pronto: link por transferência (token aleatório, só o hash no banco, expira, revogável, um ativo), API pública `/api/filial/:token` e `/api/links-filial` (criar, revogar, validar, recusar), página `/f/:token`, cartão "Link da filial", "Validar entrega" no Registrar entrega, Admin › Confirmação pela filial, tarefa diária "lembrete à filial" (`linksParaLembrar`/`lembrarFiliais`, com parâmetro `enviar` para o e-mail).
+  - Também: destaque "agendada para hoje" na lista de notas e "Ver na Lixeira" no lançamento.
+  - Falta: e-mails do link e do lembrete (sessão de e-mails chama `criarLinkFilial`).
 
 - **13/10/2026 · Nuvem** — **Respostas às decisões, registro de tudo e fotos depois do lançamento** (branch `claude/epic-hawking-26rm2l`). Sem migração. `npm run check` e os testes de tela passando.
   - **Respostas do usuário** às 24 decisões pendentes: confirmadas 2 a 13 (destaques, visões), 14 com "não esquecer" o "Onde está", 16, 17, 18, 20, 24 e os textos de primeiro uso (23). Mudanças: **15** fotos na nota já lançada; **19** XML das notas manuais buscado por **10 dias**; **21** toda movimentação ou edição com registro, e visualização e download contam como registro de acesso; **22** textos das abas vazias do detalhe: definidos como estão ("Nenhum item", "Nenhum anexo", "Nenhum e-mail", "Nenhum evento", com as explicações atuais); **23** todo o sistema com tutorial (requisitos §19.7). Requisitos §7, §7.1, §19.4 e §19.7 atualizados.
@@ -313,73 +388,3 @@ As listas de 20/10 entraram (ver "Pronto", 21/10 e 20/10 · PC). Sobras menores:
   - Schema do banco ainda vazio (`src/worker/db/schema.ts`): as tabelas entram na tarefa 2.
 - **09/10/2026 · Nuvem** — `CLAUDE.md` (regras comuns nuvem/PC) e este arquivo; LF, Prettier, EditorConfig, Node 22, npm 11.
 - **09/10/2026 · Nuvem** — `package.json` e `package-lock.json` com as dependências do esqueleto; `.gitignore`.
-
-## Decisões técnicas
-
-Decisões tomadas durante a implementação que não estão nos requisitos. As permanentes também vão para o `CLAUDE.md`.
-
-| Data | Decisão | Motivo |
-|---|---|---|
-| 09/10/2026 | npm 11 como gerenciador de pacotes | npm 10 falha com `edgesOut` nesta combinação de pacotes |
-| 09/10/2026 | Testes da API com Vitest puro (`app.request()`), sem `@cloudflare/vitest-pool-workers` | O pool-workers traz wrangler e miniflare próprios e quebra a instalação |
-| 09/10/2026 | TypeScript 5.9 e react-router 7 | Compatibilidade com typescript-eslint e API conhecida |
-| 09/10/2026 | `Main` é a branch integrada (e a padrão no GitHub); uma branch por tarefa, entrando via pull request | Trabalho dividido entre nuvem e PC sem conflito |
-| 09/10/2026 | Fim de linha LF em todos os arquivos | PC com Windows não marcar arquivos inteiros como alterados |
-| 09/10/2026 | Paleta padrão do Tailwind removida; só existem as cores do design system (`bg-surface`, `text-ink2`, `bg-pend-bg`…) | Garantir "nenhuma cor solta" e os três temas |
-| 09/10/2026 | `src/worker/tipos.ts` referencia os tipos gerados do Worker | As telas importam o `AppType` para o cliente RPC (`hc`) e precisam enxergar `Env` |
-| 09/10/2026 | Ids inteiros autoincrementais; datas em milissegundos; JSON em colunas de texto; e-mail sempre em minúsculas (CHECK no banco) | Convenção única para todas as tabelas |
-| 09/10/2026 | Permissões do cargo gravadas como lista de chaves em JSON; o cargo `protegido` tem todas, inclusive as criadas depois | Matriz de permissões simples e Administrador nunca perde acesso |
-| 09/10/2026 | Sessões guardam só o hash SHA-256 do token | Um vazamento do banco não dá acesso às sessões |
-| 09/10/2026 | Auditoria guarda e-mail e nome junto do id do usuário | Histórico legível após desativar o usuário e registro de acesso negado (requisitos §5.1 e §19.4) |
-| 09/10/2026 | Valores padrão e validação das configurações ficam no código; o banco só guarda o que o Admin alterou | Toda configuração tem padrão e validação (requisitos §2) |
-| 09/10/2026 | `tsconfig.test.json` próprio para os testes (tipos do Node) | Testes podem ler arquivos (fixtures, migrações) sem misturar tipos do Node nas telas e no Worker |
-| 09/10/2026 | Login simulado só funciona no ambiente de testes ou em localhost, mesmo se configurado na produção | Evitar que a produção publicada aceite entrar sem Google |
-| 09/10/2026 | Testes da API com D1 real em memória via `getPlatformProxy` do wrangler | Testar regras que dependem do banco sem dependência nova |
-| 09/10/2026 | Tipos das variáveis do Worker gerados sem literais (`--strict-vars false`) | `LOGIN_MODO` e afins podem mudar por ambiente |
-| 09/10/2026 | Padrões da sessão aprovados: 12 h sem uso desconecta; "manter conectado" por 30 dias | Confirmado pelo usuário; ajustável no Admin depois |
-| 09/10/2026 | Permissões seguem os grupos e nomes do protótipo da rodada 3c; somam-se "Exportar dados" e "Catálogo de produtos" à lista dos requisitos §5.2 | Protótipo aprovado é mais recente que a lista inicial |
-| 09/10/2026 | "Somente leitura" não é gravado: é um cargo só com permissões do grupo Consulta | Uma única fonte de verdade (a lista de permissões) |
-| 09/10/2026 | Usuário cadastrado fica com nome vazio até o 1º acesso (nome e foto vêm do Google) | Cadastro só pede e-mail e cargo (rodada 3c) |
-| 09/10/2026 | Respostas de erro da API sempre `{ erro }` com texto pronto para a tela; nas telas, `lerResposta()` lança `ErroApi` e 401 leva ao login | Padrão único de erro |
-| 09/10/2026 | Filial guarda cidade e UF em campos próprios (além do endereço) | A lista mostra "Cidade/UF" (rodada 3b) e a UF é validada |
-| 09/10/2026 | A Matriz só deixa de ser Matriz quando outra filial é marcada | Sempre existe uma Matriz (requisitos §6.1) |
-| 12/10/2026 | Cadastro manual de fornecedor permitido (CNPJ + razão social); a 1ª NFD substitui os dados pelos do XML | Decidido pelo usuário; requisitos §6.3 atualizado |
-| 12/10/2026 | "Incluir contatos em cópia" começa **desligado** nos fornecedores novos | Decidido pelo usuário; configurável no Admin |
-| 12/10/2026 | Alerta do fornecedor em JSON: cada campo `null` herda o padrão geral; "Com prazo próprio" = algo diferente do padrão | Sobrescrita parcial (requisitos §2 e §11.2) |
-| 12/10/2026 | Consulta de filiais e comerciais também liberada para "Cadastrar fornecedores" | Quem cadastra fornecedor precisa escolher filial e comerciais |
-| 12/10/2026 | Rota genérica `/api/configuracoes/:chave` para todas as configurações do Admin | Uma só regra de validação, padrão e auditoria |
-| 12/10/2026 | "Uso em cada documento" guardado na configuração `documentosEmpresas` (ids das empresas) | É uma escolha do Admin, não um dado da empresa |
-| 12/10/2026 | Ninguém concede permissão que não tem (cargos e usuários) | Quem cuida de usuários não pode se promover a Administrador |
-| 12/10/2026 | Login simulado publicado (ambiente de testes) exige a chave `LOGIN_SIMULADO_CHAVE` | O ambiente de testes fica na internet |
-| 12/10/2026 | Cabeçalhos das telas em `public/_headers`; os da API no Worker | Os arquivos estáticos não passam pelo Worker (`run_worker_first` só em `/api/*`) |
-| 12/10/2026 | CSP com `style-src 'unsafe-inline'` | Os componentes Radix injetam `<style>`; scripts continuam só do próprio endereço |
-| 12/10/2026 | XML lido com `fast-xml-parser` (dependência nova) | O Worker não tem `DOMParser`; leve e sem dependências |
-| 12/10/2026 | Classificação das notas (raiz do CNPJ da Havan, textos de falta e avaria) na configuração `classificacaoNotas` | Nenhum valor de regra fixo no código; a Havan pode mudar o texto |
-| 12/10/2026 | XML de cada chave guardado em `xmls_notas` antes do lançamento; leitura pela chave sempre olha o banco antes do Meu DANFE | "Nunca consultar a mesma chave duas vezes" (requisitos §4) |
-| 12/10/2026 | Toda busca na SEFAZ que responde andamento conta como cobrada, até mesmo `NOT_FOUND`; repetir a busca da mesma chave **não** é contado de novo (a confirmar com o Meu DANFE real) | Base do custo no Admin (requisitos §13.5) |
-| 12/10/2026 | Modo simulado do Meu DANFE devolve as notas de `test/fixtures/nfe/` | Testar o lançamento sem gastar saldo nem depender da internet |
-| 12/10/2026 | Valor da nota guardado em centavos (inteiro) | Somas sem erro de arredondamento nos relatórios |
-| 12/10/2026 | Falta lançada **sem e-mail fica Pendente**; vai para Arquivada só depois do e-mail | Decidido pelo usuário; requisitos §8.1 atualizado |
-| 12/10/2026 | O lançamento relê o XML guardado no servidor; a tela só manda chave, tipo (quando o XML não classificou), motivo, pallets e observações | Dados da nota não podem ser alterados pela tela |
-| 12/10/2026 | Fotos e comunicado vão ao R2 antes do lançamento (sem nota) e são ligados à nota no lançamento | O usuário vê o envio de cada foto e o lançamento não precisa subir tudo de uma vez |
-| 12/10/2026 | Data e hora do carimbo = data do arquivo da foto (a da câmera), ou a do momento, se não houver | O carimbo registra quando a mercadoria foi fotografada |
-| 12/10/2026 | A Havan emite as NFDs sempre pelo mesmo CNPJ (`cnpjEmissorNfd` em `classificacaoNotas`, padrão 79.379.491/0023-99): é o emitente da NFD manual sem chave e a repetição compara nº + série + esse CNPJ | Decidido pelo usuário; requisitos §7.1 atualizado |
-| 12/10/2026 | Contadores das abas e resumo do topo da lista contam todas as notas (sem os filtros); o total no rodapé conta só as filtradas | Como no protótipo (números fixos nas abas) |
-| 12/10/2026 | "Pallets no depósito" e "aguardando devolução" somam notas Pendentes e Em transferência | A mercadoria só sai do depósito na entrega |
-| 12/10/2026 | Chaves de integração no banco, criptografadas com AES-GCM e o segredo `CHAVE_CRIPTOGRAFIA` (não no `wrangler.jsonc`) | Requisitos §2: editáveis no painel e criptografadas |
-| 12/10/2026 | Meu DANFE simulado só sem chave e só nos testes ou no local; na produção sem chave, "não configurado" | Notas de exemplo nunca entram na produção |
-| 12/10/2026 | Preço da busca na SEFAZ (R$ 0,03) na configuração `meuDanfe` | Nenhum valor fixo no código; o preço pode mudar |
-| 12/10/2026 | Gravação de várias linhas no D1: uma linha por comando dentro do `db.batch()` | O D1 aceita no máximo 100 parâmetros por consulta; o insert das notas em bloco falhava com 5 notas ("too many SQL variables") |
-| 13/10/2026 | Publicação pelo GitHub Actions com `wrangler` (não pelo Workers Builds da Cloudflare): testes automático a cada push na `Main`, produção só manual e só da `Main` | Roda as migrações antes do código, usa o `CLOUDFLARE_ENV` certo no build e só publica depois do CI passar |
-| 09/10/2026 | Logo e selo provisórios em `public/marca/` (recortes usados nos protótipos) | Logo em alta qualidade ainda em aberto (design.md §18); depois fica configurável no Admin |
-
-## Perguntas em aberto para o usuário
-
-- Nenhuma no momento.
-
-
-### Fase 2 · Link da filial (branch `local/fase-2-filial`)
-
-- Pronto: link por transferência (token aleatório, só o hash no banco, expira, revogável, um ativo), API pública `/api/filial/:token` e `/api/links-filial` (criar, revogar, validar, recusar), página `/f/:token`, cartão "Link da filial", "Validar entrega" no Registrar entrega, Admin › Confirmação pela filial, tarefa diária "lembrete à filial" (`linksParaLembrar`/`lembrarFiliais`, com parâmetro `enviar` para o e-mail).
-- Também: destaque "agendada para hoje" na lista de notas e "Ver na Lixeira" no lançamento.
-- Falta: e-mails do link e do lembrete (sessão de e-mails chama `criarLinkFilial`).
