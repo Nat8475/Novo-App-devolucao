@@ -212,7 +212,7 @@ sequenceDiagram
   T->>W: PUT /api/emails/:id/anexos (MIME completo)
   W->>R2: guarda a mensagem
   alt envio agora
-    W->>GM: envia (gmail.ts; modo simulado sem conta)
+    W->>GM: envia pelo gmail.ts (simulado sem conta)
   else agendado
     C->>W: fila de e-mails a cada 5 min
     W->>GM: envia na hora marcada
