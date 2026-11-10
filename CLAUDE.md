@@ -117,7 +117,8 @@ test/
 - O CI confere se o schema e as migrações estão em dia e se as migrações aplicam num D1 local.
 - Apenas **uma** tarefa por vez cria migração. Registre em `docs/andamento.md` quando a sua tarefa mexer no schema.
 - Se, ao trazer a `Main`, aparecer outra migração com o mesmo número da sua: apague a sua, traga a `Main` e rode `npm run db:generate` de novo.
-- D1 não tem transação interativa: gravações em várias tabelas usam `db.batch()`.
+- D1 não tem transação interativa: gravações em várias tabelas usam `db.batch()`. Para confirmar, no mesmo lote, que ninguém mudou o registro desde a conferência, ponha `garantir(db, <condição SQL>)` como primeiro item do `db.batch()` e trate o erro com `lotePerdeuCorrida(erro)` (`src/worker/db/cliente.ts`): se a condição falhar, nada é gravado.
+- **Limites do D1:** no máximo **100 parâmetros** por consulta e **50 bytes** num padrão de `LIKE`. Lista de ids ou chaves que vem da tela ou do banco: `naLista(coluna, valores)`, nunca `inArray` (que gasta um parâmetro por item e estoura com mais de 99). Busca digitada: `contemTexto(coluna, termo)`, nunca `like(coluna, '%termo%')`. Um `insert` com várias linhas gasta um parâmetro por coluna de cada linha: vá em blocos.
 
 ## 7. Convenções
 
