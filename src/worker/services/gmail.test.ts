@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  type CacheTokensGmail,
   clienteGmailReal,
   clienteGmailSimulado,
   ErroAutorizacaoGmail,
@@ -81,6 +82,33 @@ describe('Gmail', () => {
     expect(Number(envio.headers.get('content-length'))).toBe(
       new TextEncoder().encode(envio.corpo).length,
     );
+  });
+
+  it('com o cache, pede o token de acesso uma vez só e o pede de novo se o Gmail o recusar', async () => {
+    let tokens = 0;
+    let recusar = false;
+    const fetcher = (async (url: string) => {
+      if (url.includes('/token')) {
+        tokens++;
+        return json({ access_token: `at${tokens}`, expires_in: 3600 });
+      }
+      return recusar ? json({}, 401) : json({ id: 'm', threadId: 't' });
+    }) as unknown as typeof fetch;
+    const cache: CacheTokensGmail = new Map();
+    const dados = { clientId: 'c', clientSecret: 's', credencial };
+    const mensagem = () => ({ corpo: new Uint8Array(1), tamanho: 1 });
+    await clienteGmailReal(dados, fetcher, cache).enviar(mensagem());
+    await clienteGmailReal(dados, fetcher, cache).enviar(mensagem());
+    expect(tokens).toBe(1);
+    // Sem cache (como antes): um token por envio.
+    await clienteGmailReal(dados, fetcher).enviar(mensagem());
+    expect(tokens).toBe(2);
+    // O Gmail recusou o token guardado: sai do cache e o próximo envio pede outro.
+    recusar = true;
+    expect((await clienteGmailReal(dados, fetcher, cache).enviar(mensagem())).ok).toBe(false);
+    recusar = false;
+    await clienteGmailReal(dados, fetcher, cache).enviar(mensagem());
+    expect(tokens).toBe(3);
   });
 
   it('avisa quando a conta perdeu a autorização', async () => {

@@ -133,10 +133,16 @@ export async function trocarCodigoGmail(
 // --- Envio ---
 
 /** Token de acesso (vale 1 hora), a partir do token de atualização. */
+/** Tokens de acesso já pedidos nesta execução (por token de atualização), com a hora em que vencem. */
+export type CacheTokensGmail = Map<string, { token: string; venceEm: number }>;
+
 async function obterTokenAcesso(
   dados: { clientId: string; clientSecret: string; refreshToken: string },
   fetcher: typeof fetch,
+  cache?: CacheTokensGmail,
 ): Promise<{ ok: true; token: string } | { ok: false; falha: FalhaGmail }> {
+  const guardado = cache?.get(dados.refreshToken);
+  if (guardado && guardado.venceEm > Date.now()) return { ok: true, token: guardado.token };
   let resposta: Response;
   try {
     resposta = await fetcher(URL_TOKEN, {
@@ -155,8 +161,17 @@ async function obterTokenAcesso(
   if (resposta.status === 400 || resposta.status === 401)
     return { ok: false, falha: 'autorizacao' };
   if (!resposta.ok) return { ok: false, falha: 'indisponivel' };
-  const { access_token: token } = (await resposta.json()) as { access_token?: string };
-  return token ? { ok: true, token } : { ok: false, falha: 'indisponivel' };
+  const { access_token: token, expires_in: segundos } = (await resposta.json()) as {
+    access_token?: string;
+    expires_in?: number;
+  };
+  if (!token) return { ok: false, falha: 'indisponivel' };
+  // Renova 5 minutos antes de vencer.
+  cache?.set(dados.refreshToken, {
+    token,
+    venceEm: Date.now() + ((segundos ?? 3600) - 300) * 1000,
+  });
+  return { ok: true, token };
 }
 
 const codificador = new TextEncoder();
@@ -198,6 +213,7 @@ export function juntarFluxos(
 export function clienteGmailReal(
   dados: { clientId: string; clientSecret: string; credencial: CredencialGmail },
   fetcher: typeof fetch = fetch,
+  cache?: CacheTokensGmail,
 ): ClienteGmail {
   return {
     modo: 'real',
@@ -206,6 +222,7 @@ export function clienteGmailReal(
       const acesso = await obterTokenAcesso(
         { ...dados, refreshToken: dados.credencial.refreshToken },
         fetcher,
+        cache,
       );
       if (!acesso.ok) return acesso;
 
@@ -240,7 +257,10 @@ export function clienteGmailReal(
       }
       const texto = await resposta.text().catch(() => '');
       console.warn('Gmail recusou o envio:', resposta.status, texto.slice(0, 300));
-      if (resposta.status === 401) return { ok: false, falha: 'autorizacao' };
+      if (resposta.status === 401) {
+        cache?.delete(dados.credencial.refreshToken);
+        return { ok: false, falha: 'autorizacao' };
+      }
       if (resposta.status === 429 || /RateLimitExceeded|LimitExceeded|quota/i.test(texto)) {
         return { ok: false, falha: 'limite' };
       }
@@ -309,12 +329,14 @@ export async function prepararGmail(
   },
   local: boolean,
   fetcher: typeof fetch = fetch,
+  cache?: CacheTokensGmail,
 ): Promise<ClienteGmail> {
   const credencial = await lerCredencialGmail(db, env.CHAVE_CRIPTOGRAFIA);
   if (credencial && credencial !== 'ilegivel' && env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET) {
     return clienteGmailReal(
       { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET, credencial },
       fetcher,
+      cache,
     );
   }
   if (credencial) return naoConfigurado;
