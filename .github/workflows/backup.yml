@@ -22,7 +22,7 @@ permissions:
 
 jobs:
   backup:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     concurrency:
       group: backup-${{ inputs.ambiente || 'producao' }}
       cancel-in-progress: false

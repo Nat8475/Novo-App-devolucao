@@ -39,6 +39,7 @@ Decisões tomadas durante a implementação que não estão nos requisitos. As p
 
 | Data | Decisão | Motivo |
 |---|---|---|
+| 10/11/2026 | Workflows do GitHub Actions fixos no `ubuntu-24.04` (não `ubuntu-latest`) | O `ubuntu-latest` virou Ubuntu 26.04, que o Playwright 1.56 não suporta: o `playwright install --with-deps` falhava no job "telas" do CI. Voltar para `latest` só quando o Playwright suportar o sistema novo |
 | 09/10/2026 | npm 11 como gerenciador de pacotes | npm 10 falha com `edgesOut` nesta combinação de pacotes |
 | 09/10/2026 | Testes da API com Vitest puro (`app.request()`), sem `@cloudflare/vitest-pool-workers` | O pool-workers traz wrangler e miniflare próprios e quebra a instalação |
 | 09/10/2026 | TypeScript 5.9 e react-router 7 | Compatibilidade com typescript-eslint e API conhecida |
