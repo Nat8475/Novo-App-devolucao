@@ -140,6 +140,18 @@ describe('usuários', () => {
     expect((await amb.requisitar('/api/auth/sessao')).status).toBe(401);
   });
 
+  it('desativar apaga a imagem da assinatura do R2', async () => {
+    const operacao = await criarCargo('Operação', ['consultar']);
+    const { corpo } = await criarUsuario('lucas@exemplo.com', operacao);
+    await amb.env.ARQUIVOS.put('assinatura/lucas.png', new Uint8Array([1, 2, 3]));
+    await amb.db
+      .prepare("update usuarios set assinatura_arquivo = 'assinatura/lucas.png' where id = ?")
+      .bind(corpo.id)
+      .run();
+    expect((await alterar(corpo.id!, { ativo: false })).status).toBe(200);
+    expect(await amb.env.ARQUIVOS.get('assinatura/lucas.png')).toBeNull();
+  });
+
   it('não deixa desativar nem rebaixar o último administrador ativo', async () => {
     const operacao = await criarCargo('Operação', ['consultar']);
     const desativar = await alterar(1, { ativo: false });
