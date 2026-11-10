@@ -41,11 +41,6 @@ export function interpretarBusca(texto: string): TermoBusca {
   return { tipo: 'texto', palavras };
 }
 
-/** Escapa os curingas do LIKE (`%` e `_`); use com `escape '\'`. */
-export function escaparLike(valor: string): string {
-  return valor.replace(/[\\%_]/g, (c) => `\\${c}`);
-}
-
 /** Compara textos sem diferenciar maiúsculas nem acentos ("textil" acha "Têxtil"). */
 export function normalizarTexto(valor: string): string {
   return valor.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR');

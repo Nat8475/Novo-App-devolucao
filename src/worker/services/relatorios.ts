@@ -3,7 +3,7 @@ import barlow600 from '@fontsource/barlow/files/barlow-latin-600-normal.woff2?in
 import barlow700 from '@fontsource/barlow/files/barlow-latin-700-normal.woff2?inline';
 import condensada600 from '@fontsource/barlow-condensed/files/barlow-condensed-latin-600-normal.woff2?inline';
 import condensada700 from '@fontsource/barlow-condensed/files/barlow-condensed-latin-700-normal.woff2?inline';
-import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, lte } from 'drizzle-orm';
+import { and, asc, desc, eq, isNotNull, isNull, lt, lte } from 'drizzle-orm';
 import { z } from 'zod';
 import { destinatarioAlertaSchema, type DestinatarioAlerta } from '@/shared/alertas-config';
 import { formatarCnpj } from '@/shared/cnpj';
@@ -24,7 +24,7 @@ import {
   type PedidoRelatorioValido,
 } from '@/shared/relatorios';
 import { inicioDoPrazo } from '@/shared/retencao';
-import type { Db } from '../db/cliente';
+import { naLista, type Db } from '../db/cliente';
 import { lerConfiguracao } from '../db/configuracoes';
 import {
   alertasEnvios,
@@ -445,7 +445,7 @@ export async function relatoriosAgendados(db: Db) {
     ? await db
         .select({ id: usuarios.id, nome: usuarios.nome, email: usuarios.email })
         .from(usuarios)
-        .where(inArray(usuarios.id, [...new Set(envios.map((e) => e.autorId))]))
+        .where(naLista(usuarios.id, [...new Set(envios.map((e) => e.autorId))]))
         .all()
     : [];
   return envios.map((e) => {

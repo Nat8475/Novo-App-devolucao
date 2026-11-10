@@ -9,7 +9,7 @@ import {
   type EventoWebhook,
 } from '@/shared/webhooks';
 import { registrarAuditoria } from '../db/auditoria';
-import type { Db } from '../db/cliente';
+import { naLista, type Db } from '../db/cliente';
 import { lerConfiguracao } from '../db/configuracoes';
 import {
   emails,
@@ -38,28 +38,23 @@ type Autor =
   | null
   | undefined;
 
-/** Dados principais de cada NFD (sem anexos), em partes por causa do limite de parâmetros do D1. */
+/** Dados principais de cada NFD (sem anexos). */
 export async function dadosDasNotas(db: Db, ids: number[]) {
-  const linhas = [];
-  for (let i = 0; i < ids.length; i += 90) {
-    linhas.push(
-      ...(await db
-        .select({
-          id: notas.id,
-          nfd: notas.numero,
-          serie: notas.serie,
-          chave: notas.chave,
-          documento: notas.documento,
-          tipo: notas.tipo,
-          valorCentavos: notas.valorCentavos,
-          cnpj: fornecedores.cnpj,
-          razaoSocial: fornecedores.razaoSocial,
-        })
-        .from(notas)
-        .innerJoin(fornecedores, eq(fornecedores.id, notas.fornecedorId))
-        .where(inArray(notas.id, ids.slice(i, i + 90)))),
-    );
-  }
+  const linhas = await db
+    .select({
+      id: notas.id,
+      nfd: notas.numero,
+      serie: notas.serie,
+      chave: notas.chave,
+      documento: notas.documento,
+      tipo: notas.tipo,
+      valorCentavos: notas.valorCentavos,
+      cnpj: fornecedores.cnpj,
+      razaoSocial: fornecedores.razaoSocial,
+    })
+    .from(notas)
+    .innerJoin(fornecedores, eq(fornecedores.id, notas.fornecedorId))
+    .where(naLista(notas.id, ids));
   return linhas.map(({ valorCentavos, cnpj, razaoSocial, ...n }) => ({
     ...n,
     valor: valorCentavos / 100,

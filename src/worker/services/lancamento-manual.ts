@@ -1,11 +1,11 @@
-import { and, eq, inArray, or, sql } from 'drizzle-orm';
+import { and, eq, or, sql } from 'drizzle-orm';
 import { formatarCnpj } from '@/shared/cnpj';
 import { cadastroIncompleto } from '@/shared/fornecedores';
 import { partesDaChave } from '@/shared/nfe/chave-acesso';
 import { codigoLancamento, statusAoLancar, type DadosLancamentoManual } from '@/shared/notas';
 import { formatarDiaHora } from '@/shared/formatacao';
 import { registrarAuditoria } from '../db/auditoria';
-import type { Db } from '../db/cliente';
+import { naLista, type Db } from '../db/cliente';
 import { lerConfiguracao } from '../db/configuracoes';
 import { arquivos, fornecedores, lancamentos, notas, usuarios } from '../db/schema';
 import { validarCampos } from './campos-personalizados';
@@ -163,7 +163,7 @@ export async function lancarManual(
               .set({
                 notaId: sql`(select ${notas.id} from ${notas} where ${notas.lancamentoId} = ${lancamento.id})`,
               })
-              .where(inArray(arquivos.id, idsArquivos)),
+              .where(naLista(arquivos.id, idsArquivos)),
           ]
         : []),
       registrarAuditoria(db, {

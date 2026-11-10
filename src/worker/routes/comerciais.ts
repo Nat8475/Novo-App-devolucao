@@ -1,8 +1,8 @@
-import { and, asc, desc, eq, inArray, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, ne } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import { alteracaoComercialSchema, type DadosComercial } from '@/shared/filiais';
 import { registrarAuditoria } from '../db/auditoria';
-import { criarDb, type Db } from '../db/cliente';
+import { criarDb, naLista, type Db } from '../db/cliente';
 import { comerciais, filiais, fornecedores, fornecedoresComerciais } from '../db/schema';
 import { exigirPermissao } from '../middleware/sessao';
 import type { AppEnv } from '../tipos';
@@ -174,7 +174,7 @@ async function fornecedoresExistem(db: Db, ids: number[]) {
   const encontrados = await db
     .select({ id: fornecedores.id })
     .from(fornecedores)
-    .where(inArray(fornecedores.id, ids));
+    .where(naLista(fornecedores.id, ids));
   return encontrados.length === ids.length;
 }
 

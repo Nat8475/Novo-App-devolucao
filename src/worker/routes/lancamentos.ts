@@ -1,9 +1,9 @@
 import { Hono } from 'hono';
-import { and, asc, eq, like, or } from 'drizzle-orm';
+import { and, asc, eq, or } from 'drizzle-orm';
 import { somenteDigitos } from '@/shared/cnpj';
 import { cadastroIncompleto } from '@/shared/fornecedores';
 import { lancamentoManualSchema, lancamentoSchema } from '@/shared/notas';
-import { criarDb } from '../db/cliente';
+import { contemTexto, criarDb } from '../db/cliente';
 import { lerConfiguracao } from '../db/configuracoes';
 import { exigirPermissao } from '../middleware/sessao';
 import { filiais, fornecedores } from '../db/schema';
@@ -78,9 +78,9 @@ export const rotasLancamentos = new Hono<AppEnv>()
         and(
           eq(fornecedores.ativo, true),
           or(
-            like(fornecedores.razaoSocial, `%${busca}%`),
-            digitos.length >= 3 ? like(fornecedores.cnpj, `%${digitos}%`) : undefined,
-            digitos.length >= 3 ? like(fornecedores.codigoHavan, `%${digitos}%`) : undefined,
+            contemTexto(fornecedores.razaoSocial, busca),
+            digitos.length >= 3 ? contemTexto(fornecedores.cnpj, digitos) : undefined,
+            digitos.length >= 3 ? contemTexto(fornecedores.codigoHavan, digitos) : undefined,
           ),
         ),
       )

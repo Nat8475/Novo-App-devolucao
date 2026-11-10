@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, ne } from 'drizzle-orm';
 import type { z } from 'zod';
 import type { Configuracao } from '@/shared/configuracoes';
 import {
@@ -20,7 +20,7 @@ import {
 import { cabecalhoDeAnexo, dividirEmPartes, tamanhoBase64EmLinhas } from '@/shared/emails/mime';
 import { codigoTransferencia, formatarFrota, msParaDia } from '@/shared/transferencias';
 import type { Permissao } from '@/shared/permissoes';
-import type { Db } from '../db/cliente';
+import { naLista, type Db } from '../db/cliente';
 import { lerConfiguracao } from '../db/configuracoes';
 import {
   auditoria,
@@ -519,7 +519,7 @@ async function gravarEmailTransferencia(
       .select({ id: comprovantes.id, tipo: comprovantes.tipo })
       .from(comprovantes)
       .where(
-        and(inArray(comprovantes.id, idsComprovantes), eq(comprovantes.transferenciaId, c.tr.id)),
+        and(naLista(comprovantes.id, idsComprovantes), eq(comprovantes.transferenciaId, c.tr.id)),
       )
       .all();
     if (achados.length !== new Set(idsComprovantes).size) {

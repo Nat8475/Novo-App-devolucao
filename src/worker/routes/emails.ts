@@ -1,4 +1,4 @@
-import { desc, eq, inArray, sql } from 'drizzle-orm';
+import { desc, eq, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { validator } from 'hono/validator';
 import { z } from 'zod';
@@ -14,7 +14,7 @@ import {
   selecaoEmailSchema,
 } from '@/shared/emails/envio';
 import { registrarAuditoria } from '../db/auditoria';
-import { criarDb } from '../db/cliente';
+import { criarDb, naLista } from '../db/cliente';
 import { lerConfiguracao } from '../db/configuracoes';
 import { emails, emailsNotas, lancamentos, usuarios } from '../db/schema';
 import { exigirPermissao } from '../middleware/sessao';
@@ -489,7 +489,7 @@ export const rotasEmails = new Hono<AppEnv>()
     ).map((l) => l.emailId);
     if (!ids.length) return c.json({ emails: [] });
     const linhas = await consultaEmails(db)
-      .where(inArray(emails.id, ids))
+      .where(naLista(emails.id, ids))
       .orderBy(desc(emails.id))
       .all();
     return c.json({ emails: linhas.map(paraTela) });

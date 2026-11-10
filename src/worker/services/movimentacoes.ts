@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
 import {
   dataVendaValida,
@@ -18,21 +18,10 @@ import { codigoTransferencia, diaParaMs, hojeEmBrasilia } from '@/shared/transfe
 import type { z } from 'zod';
 import type { UsuarioLogado } from '../auth/sessoes';
 import { registrarAuditoria } from '../db/auditoria';
-import type { Db } from '../db/cliente';
+import { naLista, type Db } from '../db/cliente';
 import { lerConfiguracao } from '../db/configuracoes';
 import { notas, transferencias, transferenciasNotas, vendas } from '../db/schema';
 import { dadosDasNotas, entregasWebhook, eventosPorNota } from './webhooks';
-
-/** O D1 aceita no máximo 100 parâmetros por comando: listas grandes vão em partes. */
-const TAMANHO_PARTE = 90;
-
-function emPartes<T>(lista: readonly T[]): T[][] {
-  const partes: T[][] = [];
-  for (let i = 0; i < lista.length; i += TAMANHO_PARTE) {
-    partes.push(lista.slice(i, i + TAMANHO_PARTE));
-  }
-  return partes;
-}
 
 type Falha = { ok: false; status: 400 | 404 | 409; erro: string };
 
@@ -46,22 +35,17 @@ type NotaMovimentada = {
 
 /** Notas pedidas (fora da lixeira); `null` se alguma não existe. */
 async function buscarNotas(db: Db, ids: number[]): Promise<NotaMovimentada[] | null> {
-  const encontradas: NotaMovimentada[] = [];
-  for (const parte of emPartes(ids)) {
-    encontradas.push(
-      ...(await db
-        .select({
-          id: notas.id,
-          numero: notas.numero,
-          tipo: notas.tipo,
-          status: notas.status,
-          valorCentavos: notas.valorCentavos,
-        })
-        .from(notas)
-        .where(and(inArray(notas.id, parte), isNull(notas.excluidoEm)))
-        .all()),
-    );
-  }
+  const encontradas: NotaMovimentada[] = await db
+    .select({
+      id: notas.id,
+      numero: notas.numero,
+      tipo: notas.tipo,
+      status: notas.status,
+      valorCentavos: notas.valorCentavos,
+    })
+    .from(notas)
+    .where(and(naLista(notas.id, ids), isNull(notas.excluidoEm)))
+    .all();
   return encontradas.length === ids.length ? encontradas : null;
 }
 
@@ -88,11 +72,6 @@ async function mensagemFora(
 
 function autor(usuario: UsuarioLogado) {
   return { usuarioId: usuario.id, usuarioEmail: usuario.email, usuarioNome: usuario.nome };
-}
-
-/** Um update por parte da lista de ids (limite de parâmetros do D1). */
-function updatesEmPartes(ids: number[], montar: (parte: number[]) => BatchItem<'sqlite'>) {
-  return emPartes(ids).map(montar);
 }
 
 /** Baixa para venda (requisitos §8.2). */
@@ -137,17 +116,15 @@ export async function registrarVenda(
       })
       .returning({ id: vendas.id }),
     // A venda é o último registro inserido: as notas apontam para ela no mesmo lote.
-    ...updatesEmPartes(ids, (parte) =>
-      db
-        .update(notas)
-        .set({
-          status: 'venda',
-          vendaId: sql`last_insert_rowid()`,
-          saidaEm: data,
-          atualizadoEm: new Date(agora),
-        })
-        .where(and(inArray(notas.id, parte), eq(notas.status, 'pendente'))),
-    ),
+    db
+      .update(notas)
+      .set({
+        status: 'venda',
+        vendaId: sql`last_insert_rowid()`,
+        saidaEm: data,
+        atualizadoEm: new Date(agora),
+      })
+      .where(and(naLista(notas.id, ids), eq(notas.status, 'pendente'))),
     ...lista.map((n) =>
       registrarAuditoria(db, {
         ...autor(usuario),
@@ -206,12 +183,10 @@ export async function reabrirNotas(
   const momento = new Date(agora);
 
   await db.batch([
-    ...updatesEmPartes(ids, (parte) =>
-      db
-        .update(notas)
-        .set({ status: 'pendente', vendaId: null, saidaEm: null, atualizadoEm: momento })
-        .where(and(inArray(notas.id, parte), inArray(notas.status, ['devolvido', 'venda']))),
-    ),
+    db
+      .update(notas)
+      .set({ status: 'pendente', vendaId: null, saidaEm: null, atualizadoEm: momento })
+      .where(and(naLista(notas.id, ids), inArray(notas.status, ['devolvido', 'venda']))),
     ...ligacoes.map((l) =>
       db
         .update(transferenciasNotas)
@@ -274,27 +249,23 @@ export async function reabrirNotas(
  * (a mais recente de cada nota).
  */
 export async function transferenciasConcluidas(db: Db, ids: number[]) {
-  const ligacoes: { transferencia: number; nota: number; numero: number }[] = [];
-  for (const parte of emPartes(ids)) {
-    const condicao: SQL | undefined = and(
-      inArray(transferenciasNotas.notaId, parte),
-      isNull(transferenciasNotas.reabertaEm),
-      eq(transferencias.status, 'concluida'),
-    );
-    ligacoes.push(
-      ...(await db
-        .select({
-          transferencia: transferenciasNotas.transferenciaId,
-          nota: transferenciasNotas.notaId,
-          numero: notas.numero,
-        })
-        .from(transferenciasNotas)
-        .innerJoin(transferencias, eq(transferencias.id, transferenciasNotas.transferenciaId))
-        .innerJoin(notas, eq(notas.id, transferenciasNotas.notaId))
-        .where(condicao)
-        .all()),
-    );
-  }
+  const ligacoes = await db
+    .select({
+      transferencia: transferenciasNotas.transferenciaId,
+      nota: transferenciasNotas.notaId,
+      numero: notas.numero,
+    })
+    .from(transferenciasNotas)
+    .innerJoin(transferencias, eq(transferencias.id, transferenciasNotas.transferenciaId))
+    .innerJoin(notas, eq(notas.id, transferenciasNotas.notaId))
+    .where(
+      and(
+        naLista(transferenciasNotas.notaId, ids),
+        isNull(transferenciasNotas.reabertaEm),
+        eq(transferencias.status, 'concluida'),
+      ),
+    )
+    .all();
   const porNota = new Map<number, (typeof ligacoes)[number]>();
   for (const l of ligacoes) {
     const atual = porNota.get(l.nota);
@@ -324,12 +295,10 @@ export async function localizarNoCd(
   const ids = lista.map((n) => n.id);
   const detalhe = detalheLocalizada(dados);
   await db.batch([
-    ...updatesEmPartes(ids, (parte) =>
-      db
-        .update(notas)
-        .set({ status: 'pendente', atualizadoEm: new Date(agora) })
-        .where(and(inArray(notas.id, parte), eq(notas.status, 'arquivada'))),
-    ),
+    db
+      .update(notas)
+      .set({ status: 'pendente', atualizadoEm: new Date(agora) })
+      .where(and(naLista(notas.id, ids), eq(notas.status, 'arquivada'))),
     ...lista.map((n) =>
       registrarAuditoria(db, {
         ...autor(usuario),

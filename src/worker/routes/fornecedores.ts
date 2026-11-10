@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, ne } from 'drizzle-orm';
+import { and, asc, eq, ne } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import { raizCnpj } from '@/shared/cnpj';
 import {
@@ -7,7 +7,7 @@ import {
   novoFornecedorSchema,
 } from '@/shared/fornecedores';
 import { registrarAuditoria } from '../db/auditoria';
-import { criarDb, type Db } from '../db/cliente';
+import { criarDb, naLista, type Db } from '../db/cliente';
 import { lerConfiguracao } from '../db/configuracoes';
 import { comerciais, filiais, fornecedores, fornecedoresComerciais } from '../db/schema';
 import { exigirPermissao } from '../middleware/sessao';
@@ -279,7 +279,7 @@ async function conferirVinculos(
       const ativos = await db
         .select({ id: comerciais.id })
         .from(comerciais)
-        .where(and(inArray(comerciais.id, novos), eq(comerciais.ativo, true)));
+        .where(and(naLista(comerciais.id, novos), eq(comerciais.ativo, true)));
       if (ativos.length !== novos.length) return 'Escolha apenas comerciais ativos.';
     }
   }

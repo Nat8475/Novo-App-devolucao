@@ -10,7 +10,7 @@ import {
 import { codigoTransferencia } from '@/shared/transferencias';
 import type { UsuarioLogado } from '../auth/sessoes';
 import { registrarAuditoria, type RegistroAuditoria } from '../db/auditoria';
-import type { Db } from '../db/cliente';
+import { naLista, type Db } from '../db/cliente';
 import { lerConfiguracao } from '../db/configuracoes';
 import {
   arquivos,
@@ -330,7 +330,7 @@ export async function excluirTransferencia(
           db
             .update(notas)
             .set({ status: 'pendente', atualizadoEm: agora })
-            .where(inArray(notas.id, idsNotas)),
+            .where(naLista(notas.id, idsNotas)),
           ...idsNotas.map((notaId) =>
             registrarAuditoria(db, {
               ...quem(autor, ip),
@@ -488,7 +488,7 @@ export async function restaurarItens(
             .update(notas)
             .set({ status: 'em-transferencia', atualizadoEm: agora })
             .where(
-              inArray(
+              naLista(
                 notas.id,
                 ligadas.map((n) => n.id),
               ),

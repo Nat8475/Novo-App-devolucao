@@ -20,7 +20,7 @@ import { cadastroIncompleto } from '@/shared/fornecedores';
 import { diasDesde, prazoDaNota } from '@/shared/lista-notas';
 import { inicioDoPrazo } from '@/shared/retencao';
 import { codigoTransferencia, diaCurto, hojeEmBrasilia, msParaDia } from '@/shared/transferencias';
-import type { Db } from '../db/cliente';
+import { naLista, type Db } from '../db/cliente';
 import { lerConfiguracao } from '../db/configuracoes';
 import {
   alertasEnvios,
@@ -166,7 +166,7 @@ export async function enderecosDoAlerta(
         .map((p) => p.email),
     );
   }
-  const ids = [...new Set(fornecedorIds)].slice(0, 90);
+  const ids = [...new Set(fornecedorIds)];
   if (ids.length && lista.some((d) => d.tipo === 'comerciais')) {
     const lista2 = await db
       .selectDistinct({ email: comerciais.email })
@@ -552,7 +552,7 @@ async function executarFalhasDoSistema(
     .update(alertasEnvios)
     .set({ situacao: resultado.situacao, emailId: resultado.emailId, erro: resultado.erro })
     .where(
-      inArray(
+      naLista(
         alertasEnvios.id,
         novas.map((n) => n.id),
       ),

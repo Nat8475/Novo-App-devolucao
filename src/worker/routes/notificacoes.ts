@@ -7,7 +7,7 @@ import {
   tiposNoSininho,
 } from '@/shared/notificacoes';
 import { resolverPreferencias } from '@/shared/preferencias';
-import { criarDb, type Db } from '../db/cliente';
+import { criarDb, naLista, type Db } from '../db/cliente';
 import { notificacoes, usuarios } from '../db/schema';
 import type { AppEnv } from '../tipos';
 import { validarJson } from '../validacao';
@@ -106,7 +106,7 @@ export const rotasNotificacoes = new Hono<AppEnv>()
         and(
           eq(notificacoes.usuarioId, usuario.id),
           isNull(notificacoes.lidaEm),
-          ids ? inArray(notificacoes.id, ids) : undefined,
+          ids ? naLista(notificacoes.id, ids) : undefined,
         ),
       );
     return c.json({ ok: true });

@@ -2,7 +2,7 @@ import { and, asc, count, eq, inArray, lte, sum } from 'drizzle-orm';
 import { inicioDoPrazo } from '@/shared/retencao';
 import type { StatusNota } from '@/shared/notas';
 import { registrarAuditoria } from '../db/auditoria';
-import type { Db } from '../db/cliente';
+import { naLista, type Db } from '../db/cliente';
 import { lerConfiguracao } from '../db/configuracoes';
 import { arquivos, notas } from '../db/schema';
 
@@ -76,7 +76,7 @@ export async function apagarFotosVencidas(db: Db, env: Env, agora = Date.now()) 
   for (const f of vencidas) porNota.set(f.notaId!, (porNota.get(f.notaId!) ?? 0) + 1);
   await db.batch([
     db.delete(arquivos).where(
-      inArray(
+      naLista(
         arquivos.id,
         vencidas.map((f) => f.id),
       ),

@@ -1,10 +1,10 @@
-import { and, asc, desc, eq, gte, isNull, like, ne, notLike, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, isNull, ne, notLike, or, sql, type SQL } from 'drizzle-orm';
 import { TIPOS_NOTA } from '@/shared/alertas';
 import { somenteDigitos } from '@/shared/cnpj';
 import type { FiltrosNotas } from '@/shared/lista-notas';
 import { codigoLancamento } from '@/shared/notas';
 import { diaParaMs, hojeEmBrasilia } from '@/shared/transferencias';
-import type { Db } from '../db/cliente';
+import { contemTexto, type Db } from '../db/cliente';
 import { lerConfiguracao } from '../db/configuracoes';
 import {
   arquivos,
@@ -65,10 +65,10 @@ function condicaoDosFiltros(
     const digitos = somenteDigitos(termo);
     condicoes.push(
       or(
-        like(fornecedores.razaoSocial, `%${termo}%`),
-        digitos ? like(sql`cast(${notas.numero} as text)`, `%${digitos}%`) : undefined,
-        digitos.length >= 3 ? like(fornecedores.cnpj, `%${digitos}%`) : undefined,
-        digitos.length >= 8 ? like(notas.chave, `%${digitos}%`) : undefined,
+        contemTexto(fornecedores.razaoSocial, termo),
+        digitos ? contemTexto(sql`cast(${notas.numero} as text)`, digitos) : undefined,
+        digitos.length >= 3 ? contemTexto(fornecedores.cnpj, digitos) : undefined,
+        digitos.length >= 8 ? contemTexto(notas.chave, digitos) : undefined,
       ),
     );
   }

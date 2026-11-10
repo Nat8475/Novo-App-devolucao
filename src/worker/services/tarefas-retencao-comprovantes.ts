@@ -1,7 +1,7 @@
-import { and, asc, count, eq, inArray, isNotNull, lte } from 'drizzle-orm';
+import { and, asc, count, eq, isNotNull, lte } from 'drizzle-orm';
 import { inicioDoPrazo } from '@/shared/retencao';
 import { registrarAuditoria } from '../db/auditoria';
-import type { Db } from '../db/cliente';
+import { naLista, type Db } from '../db/cliente';
 import { lerConfiguracao } from '../db/configuracoes';
 import { comprovantes, transferencias } from '../db/schema';
 import type { AppEnv } from '../tipos';
@@ -48,7 +48,7 @@ export async function apagarComprovantesVencidos(
   }
   await db.batch([
     db.delete(comprovantes).where(
-      inArray(
+      naLista(
         comprovantes.id,
         vencidos.map((c) => c.id),
       ),

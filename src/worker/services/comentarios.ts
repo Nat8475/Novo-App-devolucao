@@ -1,9 +1,9 @@
-import { and, asc, eq, inArray, isNull, like, or, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, or, sql } from 'drizzle-orm';
 import { mencoesNoTexto, type EntidadeComentario } from '@/shared/comentarios';
 import type { Permissao } from '@/shared/permissoes';
 import type { UsuarioLogado } from '../auth/sessoes';
 import { registrarAuditoria } from '../db/auditoria';
-import type { Db } from '../db/cliente';
+import { naLista, type Db } from '../db/cliente';
 import { comentarios, notas, transferencias, usuarios } from '../db/schema';
 
 /**
@@ -76,7 +76,7 @@ export async function listarComentarios(
     ? await db
         .select({ id: usuarios.id, nome: nomeUsuario })
         .from(usuarios)
-        .where(inArray(usuarios.id, idsMencionados.slice(0, 90)))
+        .where(naLista(usuarios.id, idsMencionados))
         .all()
     : [];
   const nomePorId = new Map(mencionados.map((m) => [m.id, m.nome]));
@@ -107,8 +107,8 @@ export async function sugerirUsuarios(db: Db, termo: string) {
       and(
         eq(usuarios.ativo, true),
         or(
-          like(sql`lower(${usuarios.nome})`, `${t}%`),
-          like(sql`lower(${usuarios.nome})`, `% ${t}%`),
+          sql`instr(lower(${usuarios.nome}), ${t}) = 1`,
+          sql`instr(lower(${usuarios.nome}), ${' ' + t}) > 0`,
         ),
       ),
     )
@@ -124,7 +124,7 @@ async function mencoesValidas(db: Db, texto: string, ids: number[]) {
   const pessoas = await db
     .select({ id: usuarios.id, nome: nomeUsuario })
     .from(usuarios)
-    .where(and(inArray(usuarios.id, unicos), eq(usuarios.ativo, true)))
+    .where(and(naLista(usuarios.id, unicos), eq(usuarios.ativo, true)))
     .all();
   return mencoesNoTexto(texto, pessoas);
 }
