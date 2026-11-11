@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, like, lt, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, lt, or, sql, type SQL } from 'drizzle-orm';
 import {
   codigoTransferencia,
   diaCurto,
@@ -18,7 +18,7 @@ import {
   type TipoComprovante,
 } from '@/shared/transferencias';
 import { registrarAuditoria, type RegistroAuditoria } from '../db/auditoria';
-import type { Db } from '../db/cliente';
+import { contemTexto, garantir, lotePerdeuCorrida, naLista, type Db } from '../db/cliente';
 import { lerConfiguracao } from '../db/configuracoes';
 import { dadosTransferencia, entregasWebhook } from './webhooks';
 import {
@@ -47,6 +47,7 @@ const falha = (status: 400 | 404 | 409 | 422, erro: string) => ({
 });
 
 const NAO_ENCONTRADA = 'Transferência não encontrada.';
+const JA_MUDOU = 'Esta transferência acabou de ser alterada por outra pessoa. Atualize a tela.';
 
 /** Limite de linhas da lista (o resto se acha pelos filtros). */
 export const LIMITE_LISTA_TRANSFERENCIAS = 300;
@@ -89,10 +90,10 @@ function condicaoDaBusca(termo: string): SQL | undefined {
   const codigo = /^tr-?0*(\d+)$/i.exec(termo);
   if (codigo) return eq(transferencias.id, Number(codigo[1]));
   return or(
-    like(transferencias.motorista, `%${termo}%`),
-    like(frotaTexto, `%${termo}%`),
-    like(fornecedores.razaoSocial, `%${termo}%`),
-    like(transferencias.transportadora, `%${termo}%`),
+    contemTexto(transferencias.motorista, termo),
+    contemTexto(frotaTexto, termo),
+    contemTexto(fornecedores.razaoSocial, termo),
+    contemTexto(transferencias.transportadora, termo),
   );
 }
 
@@ -363,7 +364,7 @@ export async function prepararTransferencia(
     const primeira = await db
       .select({ fornecedorId: notas.fornecedorId })
       .from(notas)
-      .where(and(inArray(notas.id, pedido.notas), isNull(notas.excluidoEm)))
+      .where(and(naLista(notas.id, pedido.notas), isNull(notas.excluidoEm)))
       .orderBy(asc(notas.id))
       .get();
     fornecedorId = primeira?.fornecedorId;
@@ -467,7 +468,7 @@ export async function criarTransferencia(
       fornecedorId: notas.fornecedorId,
     })
     .from(notas)
-    .where(and(inArray(notas.id, ids), isNull(notas.excluidoEm)));
+    .where(and(naLista(notas.id, ids), isNull(notas.excluidoEm)));
   if (encontradas.length !== ids.length) {
     return falha(404, 'Alguma nota não foi encontrada. Atualize a tela e escolha de novo.');
   }
@@ -517,13 +518,24 @@ export async function criarTransferencia(
 
   try {
     await db.batch([
-      db
-        .insert(transferenciasNotas)
-        .values(ids.map((notaId) => ({ transferenciaId: criada.id, notaId }))),
+      garantir(
+        db,
+        sql`(select count(*) from ${notas} where ${naLista(notas.id, ids)} and ${notas.status} = 'pendente' and ${notas.excluidoEm} is null) = ${ids.length}`,
+      ),
       db
         .update(notas)
         .set({ status: 'em-transferencia', atualizadoEm: new Date(agora) })
-        .where(and(inArray(notas.id, ids), eq(notas.status, 'pendente'))),
+        .where(and(naLista(notas.id, ids), eq(notas.status, 'pendente'))),
+      // 45 notas por comando: cada uma gasta 2 dos 100 parâmetros que o D1 aceita.
+      ...Array.from({ length: Math.ceil(ids.length / 45) }, (_, i) =>
+        db
+          .insert(transferenciasNotas)
+          .values(
+            ids
+              .slice(i * 45, i * 45 + 45)
+              .map((notaId) => ({ transferenciaId: criada.id, notaId })),
+          ),
+      ),
       registrarAuditoria(db, {
         ...autor,
         acao: 'transferencia.criada',
@@ -562,6 +574,9 @@ export async function criarTransferencia(
     ]);
   } catch (erro) {
     await db.delete(transferencias).where(eq(transferencias.id, criada.id));
+    if (lotePerdeuCorrida(erro)) {
+      return falha(409, 'Alguma NFD deixou de estar pendente. Atualize a tela e escolha de novo.');
+    }
     throw erro;
   }
   return { ok: true, id: criada.id };
@@ -683,57 +698,66 @@ export async function cancelarTransferencia(
   const ids = await idsDasNotas(db, id);
   const codigo = codigoTransferencia(id);
   const momento = new Date(agora);
-  await db.batch([
-    db
-      .update(transferencias)
-      .set({
-        status: 'cancelada',
-        canceladaEm: momento,
-        motivoCancelamento: motivo,
-        atualizadoEm: momento,
-      })
-      .where(eq(transferencias.id, id)),
-    ...(ids.length
-      ? [
-          db
-            .update(notas)
-            .set({ status: 'pendente', atualizadoEm: momento })
-            .where(and(inArray(notas.id, ids), eq(notas.status, 'em-transferencia'))),
-        ]
-      : []),
-    registrarAuditoria(db, {
-      ...autor,
-      acao: 'transferencia.cancelada',
-      entidade: 'transferencia',
-      entidadeId: String(id),
-      antes: { status: 'em-transferencia' },
-      depois: {
-        status: 'cancelada',
-        motivo,
-        detalhe: `motivo: ${motivo} · ${nfds(ids.length)} voltaram a Pendente`,
-      },
-    }),
-    ...ids.map((notaId) =>
+  try {
+    await db.batch([
+      garantir(
+        db,
+        sql`(select ${transferencias.status} from ${transferencias} where ${transferencias.id} = ${id}) = 'em-transferencia'`,
+      ),
+      db
+        .update(transferencias)
+        .set({
+          status: 'cancelada',
+          canceladaEm: momento,
+          motivoCancelamento: motivo,
+          atualizadoEm: momento,
+        })
+        .where(eq(transferencias.id, id)),
+      ...(ids.length
+        ? [
+            db
+              .update(notas)
+              .set({ status: 'pendente', atualizadoEm: momento })
+              .where(and(naLista(notas.id, ids), eq(notas.status, 'em-transferencia'))),
+          ]
+        : []),
       registrarAuditoria(db, {
         ...autor,
-        acao: 'nota.transferencia-cancelada',
-        entidade: 'nota',
-        entidadeId: String(notaId),
+        acao: 'transferencia.cancelada',
+        entidade: 'transferencia',
+        entidadeId: String(id),
         antes: { status: 'em-transferencia' },
         depois: {
-          status: 'pendente',
-          transferenciaId: id,
-          detalhe: `${codigo} cancelada · motivo: ${motivo}`,
+          status: 'cancelada',
+          motivo,
+          detalhe: `motivo: ${motivo} · ${nfds(ids.length)} voltaram a Pendente`,
         },
       }),
-    ),
-    ...(await entregasWebhook(db, autor, [
-      {
-        evento: 'transferencia.cancelada',
-        dados: await dadosTransferencia(db, id, ids, { motivo }),
-      },
-    ])),
-  ]);
+      ...ids.map((notaId) =>
+        registrarAuditoria(db, {
+          ...autor,
+          acao: 'nota.transferencia-cancelada',
+          entidade: 'nota',
+          entidadeId: String(notaId),
+          antes: { status: 'em-transferencia' },
+          depois: {
+            status: 'pendente',
+            transferenciaId: id,
+            detalhe: `${codigo} cancelada · motivo: ${motivo}`,
+          },
+        }),
+      ),
+      ...(await entregasWebhook(db, autor, [
+        {
+          evento: 'transferencia.cancelada',
+          dados: await dadosTransferencia(db, id, ids, { motivo }),
+        },
+      ])),
+    ]);
+  } catch (erro) {
+    if (lotePerdeuCorrida(erro)) return falha(409, JA_MUDOU);
+    throw erro;
+  }
   return { ok: true, notas: ids.length };
 }
 
@@ -786,73 +810,87 @@ export async function registrarEntrega(
       .filter(Boolean)
       .join(' · ');
 
-  await db.batch([
-    db
-      .update(transferencias)
-      .set({ status: 'concluida', entregueEm, recebedor: pedido.recebedor, atualizadoEm: momento })
-      .where(eq(transferencias.id, id)),
-    ...(ids.length
-      ? [
-          db
-            .update(notas)
-            .set({ status: 'devolvido', saidaEm: entregueEm, atualizadoEm: momento })
-            .where(and(inArray(notas.id, ids), eq(notas.status, 'em-transferencia'))),
-        ]
-      : []),
-    ...(arquivos
-      ? [
-          db.insert(comprovantes).values(
-            pedido.comprovantes.map((c) => ({
-              ...c,
-              transferenciaId: id,
-              confirmacaoId: pedido.confirmacaoId ?? null,
-              enviadoPor: autor.usuarioId ?? null,
-              enviadoEm: momento,
-            })),
-          ),
-        ]
-      : []),
-    registrarAuditoria(db, {
-      ...autor,
-      acao: 'transferencia.entregue',
-      entidade: 'transferencia',
-      entidadeId: String(id),
-      antes: { status: 'em-transferencia' },
-      depois: {
-        status: 'concluida',
-        entregueEm: pedido.entregueEm,
-        recebedor: pedido.recebedor,
-        observacao: pedido.observacao,
-        comprovantes: arquivos,
-        confirmacaoId: pedido.confirmacaoId ?? null,
-        detalhe,
-      },
-    }),
-    ...ids.map((notaId) =>
+  try {
+    await db.batch([
+      garantir(
+        db,
+        sql`(select ${transferencias.status} from ${transferencias} where ${transferencias.id} = ${id}) = 'em-transferencia'`,
+      ),
+      db
+        .update(transferencias)
+        .set({
+          status: 'concluida',
+          entregueEm,
+          recebedor: pedido.recebedor,
+          atualizadoEm: momento,
+        })
+        .where(eq(transferencias.id, id)),
+      ...(ids.length
+        ? [
+            db
+              .update(notas)
+              .set({ status: 'devolvido', saidaEm: entregueEm, atualizadoEm: momento })
+              .where(and(naLista(notas.id, ids), eq(notas.status, 'em-transferencia'))),
+          ]
+        : []),
+      ...(arquivos
+        ? [
+            db.insert(comprovantes).values(
+              pedido.comprovantes.map((c) => ({
+                ...c,
+                transferenciaId: id,
+                confirmacaoId: pedido.confirmacaoId ?? null,
+                enviadoPor: autor.usuarioId ?? null,
+                enviadoEm: momento,
+              })),
+            ),
+          ]
+        : []),
       registrarAuditoria(db, {
         ...autor,
-        acao: 'nota.devolvida',
-        entidade: 'nota',
-        entidadeId: String(notaId),
+        acao: 'transferencia.entregue',
+        entidade: 'transferencia',
+        entidadeId: String(id),
         antes: { status: 'em-transferencia' },
         depois: {
-          status: 'devolvido',
-          transferenciaId: id,
-          detalhe: `entregue pela ${codigo} em ${diaCurto(pedido.entregueEm)}`,
+          status: 'concluida',
+          entregueEm: pedido.entregueEm,
+          recebedor: pedido.recebedor,
+          observacao: pedido.observacao,
+          comprovantes: arquivos,
+          confirmacaoId: pedido.confirmacaoId ?? null,
+          detalhe,
         },
       }),
-    ),
-    ...(await entregasWebhook(db, autor, [
-      {
-        evento: 'entrega.registrada',
-        dados: await dadosTransferencia(db, id, ids, {
-          entregueEm: pedido.entregueEm,
-          pelaFilial: pedido.confirmacaoId != null,
-          comprovantes: arquivos,
+      ...ids.map((notaId) =>
+        registrarAuditoria(db, {
+          ...autor,
+          acao: 'nota.devolvida',
+          entidade: 'nota',
+          entidadeId: String(notaId),
+          antes: { status: 'em-transferencia' },
+          depois: {
+            status: 'devolvido',
+            transferenciaId: id,
+            detalhe: `entregue pela ${codigo} em ${diaCurto(pedido.entregueEm)}`,
+          },
         }),
-      },
-    ])),
-  ]);
+      ),
+      ...(await entregasWebhook(db, autor, [
+        {
+          evento: 'entrega.registrada',
+          dados: await dadosTransferencia(db, id, ids, {
+            entregueEm: pedido.entregueEm,
+            pelaFilial: pedido.confirmacaoId != null,
+            comprovantes: arquivos,
+          }),
+        },
+      ])),
+    ]);
+  } catch (erro) {
+    if (lotePerdeuCorrida(erro)) return falha(409, JA_MUDOU);
+    throw erro;
+  }
   return { ok: true, notas: ids.length };
 }
 
@@ -869,7 +907,7 @@ export async function registrarProtocolo(
   const encontradas = await db
     .select({ id: transferencias.id })
     .from(transferencias)
-    .where(and(inArray(transferencias.id, unicos), ativa));
+    .where(and(naLista(transferencias.id, unicos), ativa));
   if (encontradas.length !== unicos.length) {
     return falha(404, 'Alguma transferência não foi encontrada. Atualize a tela.');
   }

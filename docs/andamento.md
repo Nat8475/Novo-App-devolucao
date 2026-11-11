@@ -19,7 +19,7 @@ As listas de 20/10 entraram (ver "Pronto", 21/10 e 20/10 · PC). Sobras menores:
 
 ## Configuração e decisões pendentes
 
-1. **Ligar o login com Google de verdade** (falta só configuração): criar o app OAuth no Google Cloud (tipo Externo, publicado "Em produção"), pôr o `GOOGLE_CLIENT_ID` no `wrangler.jsonc`, o segredo `GOOGLE_CLIENT_SECRET` e o `ADMIN_INICIAL_EMAIL` com `wrangler secret put`, e trocar `LOGIN_MODO` para `google`.
+1. **Ligar o login com Google de verdade** (falta só configuração): o `GOOGLE_CLIENT_ID` e o `LOGIN_MODO=google` já estão no `wrangler.jsonc` (produção). Confirmar que o app OAuth está publicado "Em produção" no Google Cloud e que os segredos `GOOGLE_CLIENT_SECRET` e `ADMIN_INICIAL_EMAIL` estão gravados na produção (`wrangler secret put`).
 2. **Ligar o Gmail de verdade** (falta só configuração; passo a passo em `docs/deploy.md`, seção 0, passo 5): escopo `gmail.send` e o URI `/api/integracoes/gmail/retorno` no app OAuth, Gmail API ativa, e "Autorizar conta" em Painel Admin › Integrações em cada ambiente. No ambiente de testes, cadastrar os endereços que recebem. Conferir os e-mails no modo escuro em contas reais (design §11).
 3. **Lançamento e e-mails, próximas partes:**
    - **Decisões a confirmar com o usuário:** todas respondidas em 13/10. A **1** (destaques numa página própria do Admin) foi decidida depois da explicação: **ficam separadas** (Destaques globais com "Painel Admin"; Visões publicadas com "Publicar visões"), como já está.
@@ -39,6 +39,7 @@ Decisões tomadas durante a implementação que não estão nos requisitos. As p
 
 | Data | Decisão | Motivo |
 |---|---|---|
+| 10/11/2026 | Workflows do GitHub Actions fixos no `ubuntu-24.04` (não `ubuntu-latest`) | O `ubuntu-latest` virou Ubuntu 26.04, que o Playwright 1.56 não suporta: o `playwright install --with-deps` falhava no job "telas" do CI. Voltar para `latest` só quando o Playwright suportar o sistema novo |
 | 09/10/2026 | npm 11 como gerenciador de pacotes | npm 10 falha com `edgesOut` nesta combinação de pacotes |
 | 09/10/2026 | Testes da API com Vitest puro (`app.request()`), sem `@cloudflare/vitest-pool-workers` | O pool-workers traz wrangler e miniflare próprios e quebra a instalação |
 | 09/10/2026 | TypeScript 5.9 e react-router 7 | Compatibilidade com typescript-eslint e API conhecida |
@@ -93,6 +94,21 @@ Decisões tomadas durante a implementação que não estão nos requisitos. As p
 | 13/10/2026 | Publicação pelo GitHub Actions com `wrangler` (não pelo Workers Builds da Cloudflare): testes automático a cada push na `Main`, produção só manual e só da `Main` | Roda as migrações antes do código, usa o `CLOUDFLARE_ENV` certo no build e só publica depois do CI passar |
 
 ## Pronto
+
+- **10/11/2026 · PC** — **Listas com mais de 100 itens** (branch `local/limite-parametros-d1`). Sem migração.
+  - **Defeito:** o D1 aceita no máximo 100 parâmetros por consulta e o `inArray` gasta um por item. Davam erro 500: transferência com mais de 50 notas (criar) ou mais de 100 (cancelar, entregar); lançamento com mais de 100 notas, ou com 100 ou mais fotos e comunicados somados; marcar mais de 99 notificações como lidas; escolher mais de 100 notas para o e-mail de NFD ou para um documento; e a limpeza dos arquivos não lançados, que travava de vez com 100 ou mais arquivos vencidos.
+  - **Correção:** `naLista(coluna, valores)` em `src/worker/db/cliente.ts` manda a lista inteira num parâmetro só (JSON + `json_each`). Use em toda lista que vem da tela ou do banco; o `inArray` fica para listas fixas e subconsultas. As notas da transferência entram de 45 em 45 (2 parâmetros cada).
+  - **Teste:** `src/worker/limite-parametros.test.ts` (transferência e lançamento com 120 notas, 130 arquivos num lançamento, 150 arquivos na limpeza, 150 notificações, 120 notas no e-mail e no documento).
+  - **Conferência:** "peças fora da caixa" aceita até 100.000 peças e motivo de até 200 letras, como a API. Antes, um valor maior era recusado pela API e prendia a fila de leituras do aparelho para sempre.
+  - **Mais do mesmo defeito:** `emPartes`, `emBlocos` e os `slice(i, i + 90)` viraram `naLista`. Isso também tirou três cortes silenciosos em 90: menções em comentários, destinatários comerciais dos alertas e avisos de transferência vencida (quem passava de 90 ficava de fora).
+  - **Busca (D1 recusa `LIKE` com padrão de mais de 50 bytes, confirmado na [documentação da Cloudflare](https://developers.cloudflare.com/d1/platform/limits/)):** `contemTexto(coluna, termo)` (`instr` + `lower`) no lugar de `like(coluna, '%termo%')` na lista de notas, nas transferências, na busca rápida, no lançamento e na sugestão do `@`. Antes, colar uma chave de acesso com espaços (54 letras) na busca dava erro 500 em produção; no banco local não dava, porque o SQLite do teste não tem o limite. `escaparLike` saiu (não é mais preciso escapar `%` e `_`).
+  - **Duas pessoas ao mesmo tempo:** `garantir(db, condição)` + `lotePerdeuCorrida(erro)` (`src/worker/db/cliente.ts`) cancelam o lote inteiro se a transferência ou as notas mudaram desde a conferência. Valem em criar, cancelar e registrar entrega (resposta 409). Teste: `src/worker/corrida.test.ts`.
+  - **Assinatura do usuário desativado** sai do R2 junto com a coluna (requisitos §19.4). Teste em `usuarios.test.ts`.
+  - **Sininho a cada 30 s** (era 15 s): menos pedidos contra o limite de 100 mil por dia do plano grátis (cada aba aberta fazia 4 por minuto).
+  - **Gmail:** a fila de e-mails pede o token de acesso uma vez por execução (antes, um por e-mail). Cache só na execução (`CacheTokensGmail`), sem estado entre pedidos.
+  - **E-mails:** `linha`, `caixa`, `plural`, `tabela`, `documento` e `escaparHtml` estavam copiados em `modelo-nfd.ts` e `pecas.ts`; agora ficam em `src/shared/emails/base-html.ts`.
+  - **Regras novas no `CLAUDE.md` §6:** `naLista`, `contemTexto` e `garantir`.
+  - **Ainda aberto:** (1) o cron das 3h roda uns 20 trabalhos numa execução só. Pela [documentação](https://developers.cloudflare.com/workers/platform/limits/) o plano grátis permite 1.000 chamadas a serviços da Cloudflare (D1, R2) por execução, então deve caber; confirmar no log da primeira noite publicada. (2) Conferir no ambiente de testes publicado: lançamento e transferência com 100+ notas. (3) Comentários do `wrangler.jsonc` ainda dizem que os `database_id` são provisórios; confirmar com quem criou os bancos.
 
 - **22/10/2026 · PC** — **Documentação do projeto** (branch `local/documentacao`). Sem migração.
   - `README.md` reescrito (visão geral, telas, stack, pré-requisitos, instalação, variáveis do `.dev.vars`, guia rápido, pastas, comandos); `docs/arquitetura.md` (diagramas Mermaid e fluxos), `docs/api.md` (convenções e exemplos reais), `docs/api-rotas.md` (gerado) e `CONTRIBUTING.md`. Este arquivo só reorganizado (índice, seções em ordem, a nota "Fase 2 · Link da filial" movida de "Perguntas" para "Pronto", decisões técnicas em ordem de data).

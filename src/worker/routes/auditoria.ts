@@ -20,7 +20,7 @@ import {
 import { gerarCsv } from '@/shared/csv';
 import { formatarNumeroNota } from '@/shared/formatacao';
 import { registrarAuditoria } from '../db/auditoria';
-import { criarDb, type Db } from '../db/cliente';
+import { criarDb, naLista, type Db } from '../db/cliente';
 import {
   auditoria,
   cargos,
@@ -89,11 +89,7 @@ async function nomesDosRegistros(db: Db, linhas: Linha[]) {
     entidades: string[],
     consulta: (ids: number[]) => Promise<{ id: number; nome: string }[]>,
   ) => {
-    // D1 aceita até 100 valores por consulta.
-    const lista = ids(entidades);
-    const achados: { id: number; nome: string }[] = [];
-    for (let i = 0; i < lista.length; i += 90)
-      achados.push(...(await consulta(lista.slice(i, i + 90))));
+    const achados = await consulta(ids(entidades));
     return entidades.flatMap((e) => achados.map((a) => [`${e}:${a.id}`, a.nome] as const));
   };
   const pares = await Promise.all([
@@ -102,14 +98,14 @@ async function nomesDosRegistros(db: Db, linhas: Linha[]) {
         await db
           .select({ id: notas.id, numero: notas.numero })
           .from(notas)
-          .where(inArray(notas.id, lista))
+          .where(naLista(notas.id, lista))
       ).map((n) => ({ id: n.id, nome: formatarNumeroNota(n.numero) })),
     ),
     buscar(['fornecedor'], (lista) =>
       db
         .select({ id: fornecedores.id, nome: fornecedores.razaoSocial })
         .from(fornecedores)
-        .where(inArray(fornecedores.id, lista)),
+        .where(naLista(fornecedores.id, lista)),
     ),
     buscar(['filial'], (lista) =>
       db
@@ -118,13 +114,13 @@ async function nomesDosRegistros(db: Db, linhas: Linha[]) {
           nome: sql<string>`${filiais.codigo} || ' · ' || ${filiais.nome}`,
         })
         .from(filiais)
-        .where(inArray(filiais.id, lista)),
+        .where(naLista(filiais.id, lista)),
     ),
     buscar(['comercial'], (lista) =>
       db
         .select({ id: comerciais.id, nome: comerciais.nome })
         .from(comerciais)
-        .where(inArray(comerciais.id, lista)),
+        .where(naLista(comerciais.id, lista)),
     ),
     buscar(['usuario'], (lista) =>
       db
@@ -133,16 +129,16 @@ async function nomesDosRegistros(db: Db, linhas: Linha[]) {
           nome: sql<string>`coalesce(nullif(${usuarios.nome}, ''), ${usuarios.email})`,
         })
         .from(usuarios)
-        .where(inArray(usuarios.id, lista)),
+        .where(naLista(usuarios.id, lista)),
     ),
     buscar(['cargo'], (lista) =>
-      db.select({ id: cargos.id, nome: cargos.nome }).from(cargos).where(inArray(cargos.id, lista)),
+      db.select({ id: cargos.id, nome: cargos.nome }).from(cargos).where(naLista(cargos.id, lista)),
     ),
     buscar(['empresa-emissora'], (lista) =>
       db
         .select({ id: empresasEmissoras.id, nome: empresasEmissoras.razaoSocial })
         .from(empresasEmissoras)
-        .where(inArray(empresasEmissoras.id, lista)),
+        .where(naLista(empresasEmissoras.id, lista)),
     ),
   ]);
   return new Map(pares.flat());

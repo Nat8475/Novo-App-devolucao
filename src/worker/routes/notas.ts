@@ -1,9 +1,9 @@
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { validator } from 'hono/validator';
 import { filtrosNotasSchema } from '@/shared/lista-notas';
 import { adicionarFotosSchema } from '@/shared/notas';
-import { criarDb } from '../db/cliente';
+import { criarDb, naLista } from '../db/cliente';
 import { registrarAuditoria } from '../db/auditoria';
 import { arquivos, notas, xmlsNotas } from '../db/schema';
 import { exigirPermissao } from '../middleware/sessao';
@@ -134,7 +134,7 @@ export const rotasNotas = new Hono<AppEnv>()
       const usuario = c.get('usuario')!;
       const ids = [...new Set(c.req.valid('json').fotos)];
       const livres = and(
-        inArray(arquivos.id, ids),
+        naLista(arquivos.id, ids),
         eq(arquivos.enviadoPor, usuario.id),
         eq(arquivos.categoria, 'foto'),
         isNull(arquivos.notaId),

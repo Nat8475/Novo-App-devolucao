@@ -1,6 +1,6 @@
-import { and, asc, inArray, isNull, lt } from 'drizzle-orm';
+import { and, asc, isNull, lt } from 'drizzle-orm';
 import { registrarAuditoria } from '../db/auditoria';
-import type { Db } from '../db/cliente';
+import { naLista, type Db } from '../db/cliente';
 import { lerConfiguracao } from '../db/configuracoes';
 import { arquivos } from '../db/schema';
 import { AUTOR_TAREFA } from './tarefas-retencao-fotos';
@@ -32,7 +32,7 @@ export async function apagarArquivosNaoLancados(db: Db, env: Env, agora = Date.n
     .where(
       and(
         semNota,
-        inArray(
+        naLista(
           arquivos.id,
           candidatos.map((a) => a.id),
         ),

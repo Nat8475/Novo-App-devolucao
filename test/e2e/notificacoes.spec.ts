@@ -64,6 +64,8 @@ test('aviso novo aparece no sininho aberto e na contagem sem recarregar', async 
   page,
   browser,
 }) => {
+  // O sininho se atualiza a cada 30 s: o teste espera mais do que isso.
+  test.setTimeout(90_000);
   await entrar(page);
   const { usuario: admin } = (await (await page.request.get('/api/auth/sessao')).json()) as {
     usuario: { id: number; nome: string };
@@ -93,8 +95,8 @@ test('aviso novo aparece no sininho aberto e na contagem sem recarregar', async 
   });
   await outro.close();
 
-  // Sem recarregar: a lista aberta e a contagem se atualizam sozinhas (em até 15 s).
-  await expect(central).toContainText(texto, { timeout: 20_000 });
+  // Sem recarregar: a lista aberta e a contagem se atualizam sozinhas (em até 30 s).
+  await expect(central).toContainText(texto, { timeout: 40_000 });
   await page.keyboard.press('Escape');
   await expect(
     page.getByRole('button', { name: 'Notificações (2 não lidas)' }).first(),

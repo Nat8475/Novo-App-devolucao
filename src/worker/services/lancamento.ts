@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, isNull, sql } from 'drizzle-orm';
 import type { TipoNota } from '@/shared/alertas';
 import { raizCnpj } from '@/shared/cnpj';
 import { cadastroIncompleto } from '@/shared/fornecedores';
@@ -10,7 +10,7 @@ import {
   type lancamentoSchema,
 } from '@/shared/notas';
 import type { z } from 'zod';
-import type { Db } from '../db/cliente';
+import { naLista, type Db } from '../db/cliente';
 import { registrarAuditoria } from '../db/auditoria';
 import { lerConfiguracao } from '../db/configuracoes';
 import { arquivos, fornecedores, lancamentos, notas, usuarios, xmlsNotas } from '../db/schema';
@@ -62,7 +62,7 @@ export async function lancarNotas(
   const guardados = await db
     .select({ chave: xmlsNotas.chave, xml: xmlsNotas.xml })
     .from(xmlsNotas)
-    .where(inArray(xmlsNotas.chave, chaves))
+    .where(naLista(xmlsNotas.chave, chaves))
     .all();
   const xmlPorChave = new Map(guardados.map((g) => [g.chave, g.xml]));
   const regras = await lerConfiguracao(db, 'classificacaoNotas');
@@ -112,7 +112,7 @@ export async function lancarNotas(
     })
     .from(notas)
     .innerJoin(usuarios, eq(usuarios.id, notas.criadoPor))
-    .where(inArray(notas.chave, chaves))
+    .where(naLista(notas.chave, chaves))
     .all();
   if (duplicadas.length) {
     return {
@@ -186,7 +186,7 @@ export async function lancarNotas(
           .set({
             notaId: sql`(select ${notas.id} from ${notas} where ${notas.chave} = ${n.chave})`,
           })
-          .where(inArray(arquivos.id, [...n.fotos, ...n.comunicados])),
+          .where(naLista(arquivos.id, [...n.fotos, ...n.comunicados])),
       );
     // Uma nota por comando: o D1 aceita no máximo 100 parâmetros por consulta.
     const inserirNotas = valores.map((v) =>
@@ -388,7 +388,7 @@ export async function conferirArquivosEnviados<
     .select({ id: arquivos.id, categoria: arquivos.categoria })
     .from(arquivos)
     .where(
-      and(inArray(arquivos.id, ids), eq(arquivos.enviadoPor, usuarioId), isNull(arquivos.notaId)),
+      and(naLista(arquivos.id, ids), eq(arquivos.enviadoPor, usuarioId), isNull(arquivos.notaId)),
     )
     .all();
   const categoria = new Map(enviados.map((a) => [a.id, a.categoria]));

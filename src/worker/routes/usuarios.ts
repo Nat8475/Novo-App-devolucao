@@ -107,6 +107,7 @@ export const rotasUsuarios = new Hono<AppEnv>()
         cargoId: usuarios.cargoId,
         cargoNome: cargos.nome,
         cargoPermissoes: cargos.permissoes,
+        assinaturaArquivo: usuarios.assinaturaArquivo,
         admin: cargos.protegido,
       })
       .from(usuarios)
@@ -185,6 +186,9 @@ export const rotasUsuarios = new Hono<AppEnv>()
         ip: c.req.header('cf-connecting-ip') ?? null,
       }),
     ]);
+    // A imagem da assinatura sai do R2 junto com a coluna (requisitos §19.4).
+    if (desativando && atual.assinaturaArquivo)
+      await c.env.ARQUIVOS.delete(atual.assinaturaArquivo);
     return c.json({ ok: true });
   });
 

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, isNull } from 'drizzle-orm';
 import type { TipoEmailFixo } from '@/shared/emails-fixos';
 import {
   codigoVenda,
@@ -9,7 +9,7 @@ import {
 } from '@/shared/emails/modelo-movimentacoes';
 import { codigoTransferencia, msParaDia } from '@/shared/transferencias';
 import { nomesDosStatus } from '@/shared/status-config';
-import type { Db } from '../db/cliente';
+import { naLista, type Db } from '../db/cliente';
 import { lerConfiguracao } from '../db/configuracoes';
 import {
   auditoria,
@@ -76,14 +76,14 @@ async function fornecedoresDe(
         cnpj: fornecedores.cnpj,
       })
       .from(fornecedores)
-      .where(inArray(fornecedores.id, unicos))
+      .where(naLista(fornecedores.id, unicos))
       .orderBy(asc(fornecedores.razaoSocial))
       .all(),
     db
       .select({ fornecedorId: fornecedoresComerciais.fornecedorId, nome: comerciais.nome })
       .from(fornecedoresComerciais)
       .innerJoin(comerciais, eq(comerciais.id, fornecedoresComerciais.comercialId))
-      .where(and(inArray(fornecedoresComerciais.fornecedorId, unicos), eq(comerciais.ativo, true)))
+      .where(and(naLista(fornecedoresComerciais.fornecedorId, unicos), eq(comerciais.ativo, true)))
       .all(),
   ]);
   return lista.map((f) => ({
@@ -181,7 +181,7 @@ export async function enviarEmailVenda(
     .where(
       and(
         eq(emails.tipo, 'venda'),
-        inArray(
+        naLista(
           emailsNotas.notaId,
           lista.map((n) => n.id),
         ),
@@ -245,7 +245,7 @@ export async function enviarEmailReabertura(
   const lista = await db
     .select()
     .from(notas)
-    .where(and(inArray(notas.id, ids), isNull(notas.excluidoEm)))
+    .where(and(naLista(notas.id, ids), isNull(notas.excluidoEm)))
     .orderBy(asc(notas.numero))
     .all();
   if (lista.length !== ids.length) return { ok: false, status: 404, erro: 'Nota não encontrada.' };
@@ -262,7 +262,7 @@ export async function enviarEmailReabertura(
       and(
         eq(auditoria.entidade, 'nota'),
         eq(auditoria.acao, 'nota.reaberta'),
-        inArray(
+        naLista(
           auditoria.entidadeId,
           ids.map((id) => String(id)),
         ),
@@ -296,7 +296,7 @@ export async function enviarEmailReabertura(
     .select({ id: emails.id, criadoEm: emails.criadoEm, notaId: emailsNotas.notaId })
     .from(emails)
     .innerJoin(emailsNotas, eq(emailsNotas.emailId, emails.id))
-    .where(and(eq(emails.tipo, 'reabertura'), inArray(emailsNotas.notaId, ids)))
+    .where(and(eq(emails.tipo, 'reabertura'), naLista(emailsNotas.notaId, ids)))
     .all();
   if (ja.some((e) => e.criadoEm.getTime() >= reaberturas.get(e.notaId)!.ocorridoEm.getTime())) {
     return { ok: false, status: 409, erro: 'O e-mail desta reabertura já foi enviado.' };

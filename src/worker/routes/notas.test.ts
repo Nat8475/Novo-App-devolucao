@@ -62,6 +62,23 @@ describe('lista de notas', () => {
     expect(manuais.corpo.notas).toEqual([]);
   });
 
+  it('busca com texto longo (chave colada com espaços): o D1 recusa LIKE com mais de 50 bytes', async () => {
+    await lancarExemplos();
+    const comEspacos = CHAVE_FALTA.replace(/(\d{4})(?=\d)/g, '$1 ');
+    expect(comEspacos.length).toBeGreaterThan(48);
+    const achada = await get<Lista>(`/api/notas?busca=${encodeURIComponent(comEspacos)}`);
+    expect(achada.status).toBe(200);
+    // Os espaços só valem para o nome do fornecedor; a chave é achada pelos dígitos.
+    expect(achada.corpo.notas.map((n) => n.numero)).toEqual([3000001]);
+    const longo = await get<Lista>(`/api/notas?busca=${'a'.repeat(80)}`);
+    expect(longo.status).toBe(200);
+    expect(longo.corpo.notas).toEqual([]);
+    for (const rota of ['transferencias', 'lancamentos/fornecedores']) {
+      const r = await get(`/api/${rota}?busca=${'a'.repeat(80)}`);
+      expect(r.status).toBe(200);
+    }
+  });
+
   it('parada: passou do prazo do fornecedor (ou do padrão de 30 dias)', async () => {
     await lancarExemplos();
     // Entrada há 40 dias.

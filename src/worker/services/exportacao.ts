@@ -14,7 +14,7 @@ import { filtrosNotasSchema } from '@/shared/lista-notas';
 import { ROTULOS_STATUS_NOTA } from '@/shared/notas';
 import { codigoTransferencia } from '@/shared/transferencias';
 import type { CelulaXlsx } from '@/shared/xlsx';
-import type { Db } from '../db/cliente';
+import { naLista, type Db } from '../db/cliente';
 import {
   camposPersonalizados,
   comerciais,
@@ -34,17 +34,7 @@ import { condicaoDaListaDeNotas } from './notas';
  */
 
 const FUSO = 'America/Sao_Paulo';
-/** O D1 aceita até 100 parâmetros por comando. */
-const BLOCO = 90;
-
 const data = (d: Date | null | undefined) => (d ? formatarData(d, { timeZone: FUSO }) : null);
-
-async function emBlocos<T>(ids: number[], buscar: (bloco: number[]) => Promise<T[]>) {
-  const saida: T[] = [];
-  for (let i = 0; i < ids.length; i += BLOCO)
-    saida.push(...(await buscar(ids.slice(i, i + BLOCO))));
-  return saida;
-}
 
 export type TabelaExportada = {
   colunas: { rotulo: string; formato?: 'moeda' | 'numero' }[];
@@ -129,13 +119,11 @@ export async function montarExportacao(
   const comerciaisPorFornecedor = new Map<number, string[]>();
   if (usa('comerciais')) {
     const ids = [...new Set(lista.map((n) => n.fornecedorId))];
-    for (const c of await emBlocos(ids, (b) =>
-      db
-        .select({ fornecedorId: fornecedoresComerciais.fornecedorId, nome: comerciais.nome })
-        .from(fornecedoresComerciais)
-        .innerJoin(comerciais, eq(comerciais.id, fornecedoresComerciais.comercialId))
-        .where(inArray(fornecedoresComerciais.fornecedorId, b)),
-    )) {
+    for (const c of await db
+      .select({ fornecedorId: fornecedoresComerciais.fornecedorId, nome: comerciais.nome })
+      .from(fornecedoresComerciais)
+      .innerJoin(comerciais, eq(comerciais.id, fornecedoresComerciais.comercialId))
+      .where(naLista(fornecedoresComerciais.fornecedorId, ids))) {
       comerciaisPorFornecedor.set(c.fornecedorId, [
         ...(comerciaisPorFornecedor.get(c.fornecedorId) ?? []),
         c.nome,
@@ -147,20 +135,18 @@ export async function montarExportacao(
   type Tr = typeof transferencias.$inferSelect;
   const transferenciaDaNota = new Map<number, Tr>();
   if (usa('transferencia', 'frete', 'valorFrete', 'motoristaFrota', 'dataEntrega')) {
-    for (const t of await emBlocos(idsNotas, (b) =>
-      db
-        .select({ notaId: transferenciasNotas.notaId, t: transferencias })
-        .from(transferenciasNotas)
-        .innerJoin(transferencias, eq(transferencias.id, transferenciasNotas.transferenciaId))
-        .where(
-          and(
-            inArray(transferenciasNotas.notaId, b),
-            ne(transferencias.status, 'cancelada'),
-            isNull(transferencias.excluidoEm),
-          ),
-        )
-        .orderBy(asc(transferencias.id)),
-    )) {
+    for (const t of await db
+      .select({ notaId: transferenciasNotas.notaId, t: transferencias })
+      .from(transferenciasNotas)
+      .innerJoin(transferencias, eq(transferencias.id, transferenciasNotas.transferenciaId))
+      .where(
+        and(
+          naLista(transferenciasNotas.notaId, idsNotas),
+          ne(transferencias.status, 'cancelada'),
+          isNull(transferencias.excluidoEm),
+        ),
+      )
+      .orderBy(asc(transferencias.id))) {
       transferenciaDaNota.set(t.notaId, t.t);
     }
   }
@@ -168,9 +154,7 @@ export async function montarExportacao(
   const vendaPorId = new Map<number, typeof vendas.$inferSelect>();
   if (usa('vendaMotivo', 'vendaValor', 'vendaDocumento')) {
     const ids = [...new Set(lista.map((n) => n.vendaId).filter((v): v is number => v != null))];
-    for (const v of await emBlocos(ids, (b) =>
-      db.select().from(vendas).where(inArray(vendas.id, b)),
-    )) {
+    for (const v of await db.select().from(vendas).where(naLista(vendas.id, ids))) {
       vendaPorId.set(v.id, v);
     }
   }

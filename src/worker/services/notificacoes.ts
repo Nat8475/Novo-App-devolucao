@@ -10,7 +10,7 @@ import { cargoTemPermissao, type Permissao } from '@/shared/permissoes';
 import { resolverPreferencias } from '@/shared/preferencias';
 import { inicioDoPrazo } from '@/shared/retencao';
 import { codigoTransferencia, diaCurto } from '@/shared/transferencias';
-import { criarDb, type Db } from '../db/cliente';
+import { criarDb, naLista, type Db } from '../db/cliente';
 import { lerConfiguracao } from '../db/configuracoes';
 import {
   cargos,
@@ -85,17 +85,11 @@ export async function gravarNotificacoes(
     ...new Set(soma ? [...usuarioIds, ...escolhidos] : (escolhidos ?? usuarioIds)),
   ].filter((id) => id !== n.autorId);
   if (!ids.length) return 0;
-  const pessoas = [];
-  // O D1 aceita até 100 parâmetros por comando: busca em lotes de 90.
-  for (let i = 0; i < ids.length; i += 90) {
-    pessoas.push(
-      ...(await db
-        .select({ id: usuarios.id, preferencias: usuarios.preferencias })
-        .from(usuarios)
-        .where(and(inArray(usuarios.id, ids.slice(i, i + 90)), eq(usuarios.ativo, true)))
-        .all()),
-    );
-  }
+  const pessoas = await db
+    .select({ id: usuarios.id, preferencias: usuarios.preferencias })
+    .from(usuarios)
+    .where(and(naLista(usuarios.id, ids), eq(usuarios.ativo, true)))
+    .all();
   const destino = pessoas.filter((p) => {
     const canal = canalDoTipo(resolverPreferencias(p.preferencias).notificacoes, n.tipo);
     return canal.sistema || canal.email !== 'nao';
@@ -274,7 +268,7 @@ export async function notificarEmailsComFalha(db: Db, agora: number) {
     .where(
       and(
         eq(notificacoes.entidade, 'email'),
-        inArray(
+        naLista(
           notificacoes.entidadeId,
           falhos.map((f) => f.id),
         ),
@@ -361,11 +355,14 @@ export async function notificarPrazos(db: Db, agora: number) {
       .where(
         and(
           eq(notificacoes.tipo, 'transferencia-vencida'),
-          inArray(notificacoes.entidadeId, vencidas.map((t) => t.id).slice(0, 90)),
+          naLista(
+            notificacoes.entidadeId,
+            vencidas.map((t) => t.id),
+          ),
         ),
       )
       .all();
-    for (const t of vencidas.slice(0, 90).filter((t) => !avisadas.some((a) => a.id === t.id))) {
+    for (const t of vencidas.filter((t) => !avisadas.some((a) => a.id === t.id))) {
       gravadas += await gravarNotificacoes(db, [t.criadoPor], {
         tipo: 'transferencia-vencida',
         texto: `${codigoTransferencia(t.id)} (${t.razaoSocial}) passou da data agendada, ${diaCurto(t.dia)}, sem a entrega registrada.`,
@@ -413,7 +410,7 @@ export async function enviarNotificacoesPorEmail(db: Db, env: Bindings, agora: n
     .from(usuarios)
     .where(
       and(
-        inArray(usuarios.id, [...new Set(pendentes.map((p) => p.usuarioId))].slice(0, 90)),
+        naLista(usuarios.id, [...new Set(pendentes.map((p) => p.usuarioId))]),
         eq(usuarios.ativo, true),
       ),
     )
@@ -436,7 +433,7 @@ export async function enviarNotificacoesPorEmail(db: Db, env: Bindings, agora: n
       .update(notificacoes)
       .set({ enviadaPorEmailEm: new Date(agora) })
       .where(
-        inArray(
+        naLista(
           notificacoes.id,
           itens.map((i) => i.id),
         ),

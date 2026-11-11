@@ -1,7 +1,7 @@
-import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull } from 'drizzle-orm';
 import { codigoTransferencia } from '@/shared/transferencias';
 import type { DocumentoEmpresa } from '@/shared/empresas-emissoras';
-import type { Db } from '../db/cliente';
+import { naLista, type Db } from '../db/cliente';
 import { lerConfiguracao } from '../db/configuracoes';
 import {
   conferencias,
@@ -48,7 +48,7 @@ export async function empresasDoDocumento(db: Db, documento: DocumentoEmpresa) {
           email: empresasEmissoras.email,
         })
         .from(empresasEmissoras)
-        .where(inArray(empresasEmissoras.id, ids))
+        .where(naLista(empresasEmissoras.id, ids))
     : [];
   const achar = (id: number | null): EmpresaDocumento | null => {
     const empresa = lista.find((e) => e.id === id);
@@ -103,7 +103,7 @@ export type NotaDoDocumento = Awaited<ReturnType<typeof selecionarNotas>>[number
 
 /** Notas pedidas (as que estão na lixeira ficam de fora), por número. */
 export function notasPorId(db: Db, ids: number[]) {
-  return selecionarNotas(db, inArray(notas.id, ids));
+  return selecionarNotas(db, naLista(notas.id, ids));
 }
 
 const colunasTransferencia = {
@@ -131,7 +131,7 @@ export async function transferenciasPorId(db: Db, ids: number[]) {
     .from(transferencias)
     .innerJoin(fornecedores, eq(fornecedores.id, transferencias.fornecedorId))
     .leftJoin(filiais, eq(filiais.id, transferencias.filialId))
-    .where(and(inArray(transferencias.id, ids), isNull(transferencias.excluidoEm)))
+    .where(and(naLista(transferencias.id, ids), isNull(transferencias.excluidoEm)))
     .orderBy(asc(transferencias.agendadaPara), asc(transferencias.id));
   if (!lista.length) return [];
   const ligacoes = await db
@@ -141,7 +141,7 @@ export async function transferenciasPorId(db: Db, ids: number[]) {
     })
     .from(transferenciasNotas)
     .where(
-      inArray(
+      naLista(
         transferenciasNotas.transferenciaId,
         lista.map((t) => t.id),
       ),

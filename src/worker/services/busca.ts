@@ -1,13 +1,12 @@
 import { and, asc, count, desc, eq, isNull, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import {
-  escaparLike,
   interpretarBusca,
   LIMITE_FORNECEDORES_BUSCA,
   LIMITE_NOTAS_BUSCA,
   normalizarTexto,
 } from '@/shared/busca';
 import type { Permissao } from '@/shared/permissoes';
-import type { Db } from '../db/cliente';
+import { contemTexto, type Db } from '../db/cliente';
 import { fornecedores, notas } from '../db/schema';
 
 const DIA = 86_400_000;
@@ -37,11 +36,6 @@ function semAcento(coluna: SQLWrapper): SQL {
   return sql`${sql.raw(antes)}${coluna}${sql.raw(depois)}`;
 }
 
-/** `coluna like '%valor%'` com os curingas do texto escapados. */
-function contem(coluna: SQLWrapper, valor: string): SQL {
-  return sql`${coluna} like ${`%${escaparLike(valor)}%`} escape '\\'`;
-}
-
 const PERMISSOES_NOTAS: Permissao[] = ['consultar', 'lancarNfd', 'lancamentoManual'];
 const PERMISSOES_FORNECEDORES: Permissao[] = ['consultar', 'cadastrarFornecedores'];
 
@@ -65,12 +59,12 @@ export async function buscar(db: Db, texto: string, permissoes: Permissao[], ago
   } else if (termo.tipo === 'numero') {
     const { digitos } = termo;
     condicaoNota = or(
-      digitos.length <= 9 ? contem(sql`cast(${notas.numero} as text)`, digitos) : undefined,
-      digitos.length >= 8 ? contem(notas.chave, digitos) : undefined,
-      digitos.length >= 3 ? contem(fornecedores.cnpj, digitos) : undefined,
+      digitos.length <= 9 ? contemTexto(sql`cast(${notas.numero} as text)`, digitos) : undefined,
+      digitos.length >= 8 ? contemTexto(notas.chave, digitos) : undefined,
+      digitos.length >= 3 ? contemTexto(fornecedores.cnpj, digitos) : undefined,
     );
     condicaoFornecedor = or(
-      digitos.length >= 3 ? contem(fornecedores.cnpj, digitos) : undefined,
+      digitos.length >= 3 ? contemTexto(fornecedores.cnpj, digitos) : undefined,
       eq(fornecedores.codigoHavan, digitos),
     );
     // A nota com o número exato vem antes das que só contêm os dígitos.
@@ -79,7 +73,7 @@ export async function buscar(db: Db, texto: string, permissoes: Permissao[], ago
   } else {
     const palavras = termo.palavras.map(normalizarTexto);
     condicaoFornecedor = and(
-      ...palavras.map((p) => contem(semAcento(fornecedores.razaoSocial), p)),
+      ...palavras.map((p) => contemTexto(semAcento(fornecedores.razaoSocial), p)),
     );
     condicaoNota = condicaoFornecedor;
   }

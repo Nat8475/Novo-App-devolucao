@@ -1,4 +1,5 @@
-import { dataBrasilia, escaparHtml, horaBrasilia } from './modelo-nfd';
+import { caixa, documento, escaparHtml, linha, plural, tabela, type Coluna } from './base-html';
+import { dataBrasilia, horaBrasilia } from './modelo-nfd';
 
 /**
  * Peças de HTML comuns aos e-mails da Fase 2 (transferência, respostas na conversa, venda e
@@ -6,25 +7,13 @@ import { dataBrasilia, escaparHtml, horaBrasilia } from './modelo-nfd';
  * elemento e tema claro, para Gmail e Outlook.
  */
 
-export { escaparHtml };
+export { caixa, documento, escaparHtml, linha, plural, tabela, type Coluna };
 
 /** Ambiente de testes: para quem iria e para onde foi (rodada 6, "ambiente de testes"). */
 export type AmbienteTestesEmail = { destinatariosReais: string[]; redirecionadoPara: string[] };
 
 /** Endereços das imagens: `cid:` no e-mail enviado, endereço do sistema na prévia. */
 export type ImagensEmail = { logo: string; assinatura: string | null };
-
-export const plural = (n: number, um: string, varios: string) =>
-  `${n.toLocaleString('pt-BR')} ${n === 1 ? um : varios}`;
-
-export const linha = (conteudo: string, padding = '14px 22px 0') =>
-  `<tr><td style="padding:${padding}">${conteudo}</td></tr>`;
-
-export const caixa = (conteudo: string, fundo = '#F5F6FA', cor = '#1F2937') =>
-  linha(
-    `<div style="padding:10px 14px;border-radius:10px;background:${fundo};font-size:13px;line-height:20px;color:${cor}">${conteudo}</div>`,
-    '10px 22px 0',
-  );
 
 /** Texto puro com quebras de linha, escapado. */
 export const textoHtml = (texto: string) => escaparHtml(texto.trim()).replace(/\r?\n/g, '<br>');
@@ -125,36 +114,7 @@ export function dados(pares: [string, string][]): string {
   );
 }
 
-export type Coluna = { titulo: string; alinhar: 'left' | 'right'; classe?: string };
-
 /** Tabela de linhas cinza (mesmo desenho da tabela de notas do e-mail de NFD). */
-export function tabela(colunas: Coluna[], linhas: string[][]): string {
-  const cabecalho = colunas
-    .map(
-      (c) =>
-        `<th align="${c.alinhar}"${c.classe ? ` class="${c.classe}"` : ''} style="padding:0 12px 6px;font-size:11px;font-weight:normal;color:#6B7280">${c.titulo}</th>`,
-    )
-    .join('');
-  const corpo = linhas
-    .map((celulas) => {
-      const tds = celulas.map((conteudo, i) => {
-        const raio =
-          i === 0
-            ? 'border-radius:10px 0 0 10px;'
-            : i === celulas.length - 1
-              ? 'border-radius:0 10px 10px 0;'
-              : '';
-        const c = colunas[i];
-        return `<td align="${c.alinhar}" valign="top"${c.classe ? ` class="${c.classe}"` : ''} style="padding:10px 12px;background:#F5F6FA;border-bottom:4px solid #FFFFFF;${raio}font-size:13px;color:#1F2937">${conteudo}</td>`;
-      });
-      return `<tr>${tds.join('')}</tr>`;
-    })
-    .join('');
-  return linha(
-    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate"><tr>${cabecalho}</tr>${corpo}</table>`,
-  );
-}
-
 /** Botão (link da filial). */
 export function botao(url: string, texto: string): string {
   return linha(
@@ -182,28 +142,6 @@ export function assinatura(usuario: string, imagem: string | null): string {
 export function rodape(texto: string): string {
   const html = escaparHtml(texto).replace(/RMS · Controle de Devoluções Transben/, '<b>$&</b>');
   return `<tr><td align="center" style="padding:22px 22px 22px;font-size:11px;line-height:17px;color:#9CA3AF">${html}</td></tr>`;
-}
-
-export function documento(assunto: string, previa: string, linhas: string): string {
-  return `<!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light">
-<title>${escaparHtml(assunto)}</title>
-<style>
-  body{margin:0;padding:0;background:#F3F4F6}
-  @media (max-width:600px){
-    .card{width:100%!important;border-radius:0!important}
-    .kpi{display:inline-block!important;width:48%!important;box-sizing:border-box}
-    .hm{display:none!important}
-  }
-</style></head>
-<body style="margin:0;padding:0;background:#F3F4F6;font-family:Barlow,Arial,Helvetica,sans-serif">
-<span style="display:none!important;visibility:hidden;opacity:0;color:transparent;height:0;width:0;overflow:hidden">${escaparHtml(previa)}</span>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F3F4F6"><tr><td align="center" style="padding:16px 8px 32px">
-<table role="presentation" class="card" width="640" cellpadding="0" cellspacing="0" style="width:640px;max-width:640px;background:#FFFFFF;border-radius:18px;border-collapse:separate;overflow:hidden">
-${linhas}
-</table></td></tr></table>
-</body></html>`;
 }
 
 /** Aviso do ambiente de testes no texto puro. */

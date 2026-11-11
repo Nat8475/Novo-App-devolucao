@@ -16,6 +16,12 @@ export type Novidade = {
 /** Da mais recente para a mais antiga. */
 export const NOVIDADES: Novidade[] = [
   {
+    data: '2026-11-10',
+    titulo: 'Cargas grandes sem erro',
+    texto:
+      'Transferências com muitas notas, lançamentos com muitas fotos e a escolha de muitas notas para o e-mail agora funcionam sem o aviso "Erro inesperado". A busca também aceita textos longos, como a chave de acesso colada com espaços. Se duas pessoas mexem na mesma transferência ao mesmo tempo, o sistema avisa em vez de gravar duas vezes. Os avisos do sininho passam a se atualizar a cada 30 segundos.',
+  },
+  {
     data: '2026-10-22',
     titulo: 'Produtividade junto das metas',
     texto:

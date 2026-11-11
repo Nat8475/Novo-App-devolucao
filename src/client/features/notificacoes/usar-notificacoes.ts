@@ -3,7 +3,7 @@ import { FILTROS_NOTIFICACOES, type FiltroNotificacoes } from '@/shared/notifica
 import { api, lerResposta } from '@/client/lib/api';
 
 /** Avisos novos chegam sem recarregar a tela: contagem e lista aberta se atualizam neste ritmo. */
-const ATUALIZAR_A_CADA = 15_000;
+const ATUALIZAR_A_CADA = 30_000;
 
 /** Contagem do sininho: atualiza sozinha e ao voltar para a janela. */
 export function useContagemNotificacoes() {

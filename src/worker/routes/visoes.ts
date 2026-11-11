@@ -1,4 +1,4 @@
-import { and, asc, count, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
+import { and, asc, count, eq, isNull, ne, or, sql } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import {
   ajustesVisaoSchema,
@@ -11,7 +11,7 @@ import {
   renomearVisaoSchema,
 } from '@/shared/visoes';
 import { registrarAuditoria } from '../db/auditoria';
-import { criarDb, type Db } from '../db/cliente';
+import { criarDb, naLista, type Db } from '../db/cliente';
 import { cargos, usuarios, visoes, visoesUsuarios } from '../db/schema';
 import { exigirPermissao } from '../middleware/sessao';
 import { contarNotasPorFiltros } from '../services/notas';
@@ -218,7 +218,7 @@ export const rotasVisoes = new Hono<AppEnv>()
       ? await db
           .select({ id: visoes.id })
           .from(visoes)
-          .where(and(inArray(visoes.id, ids), visiveis(usuario)))
+          .where(and(naLista(visoes.id, ids), visiveis(usuario)))
       : [];
     const validos = new Set(permitidas.map((v) => v.id));
     const ordenados = ids.filter((id) => validos.has(id));

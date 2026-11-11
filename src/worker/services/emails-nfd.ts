@@ -18,7 +18,7 @@ import {
 } from '@/shared/emails/modelo-nfd';
 import { codigoLancamento } from '@/shared/notas';
 import { registrarAuditoria } from '../db/auditoria';
-import type { Db } from '../db/cliente';
+import { naLista, type Db } from '../db/cliente';
 import { lerConfiguracao } from '../db/configuracoes';
 import {
   arquivos,
@@ -39,6 +39,7 @@ import {
   juntarFluxos,
   MENSAGENS_FALHA_GMAIL,
   prepararGmail,
+  type CacheTokensGmail,
   type ClienteGmail,
 } from './gmail';
 import { inicioDoDia } from './lancamento';
@@ -105,8 +106,8 @@ export async function fornecedoresDoEmail(
   const fixos = await fixosDeNfd(db);
 
   const condicoes = [
-    filtro.ids?.length ? inArray(fornecedores.id, filtro.ids) : undefined,
-    filtro.cnpjs?.length ? inArray(fornecedores.cnpj, filtro.cnpjs) : undefined,
+    filtro.ids?.length ? naLista(fornecedores.id, filtro.ids) : undefined,
+    filtro.cnpjs?.length ? naLista(fornecedores.cnpj, filtro.cnpjs) : undefined,
   ].filter(Boolean);
   const cadastrados = condicoes.length
     ? await db
@@ -134,7 +135,7 @@ export async function fornecedoresDoEmail(
         .innerJoin(comerciais, eq(comerciais.id, fornecedoresComerciais.comercialId))
         .where(
           and(
-            inArray(
+            naLista(
               fornecedoresComerciais.fornecedorId,
               cadastrados.map((f) => f.id),
             ),
@@ -211,7 +212,7 @@ export async function anexosDasNotas(
       and(
         'lancamentoId' in filtro
           ? eq(notas.lancamentoId, filtro.lancamentoId)
-          : inArray(notas.id, filtro.notaIds),
+          : naLista(notas.id, filtro.notaIds),
         isNull(notas.excluidoEm),
       ),
     )
@@ -229,7 +230,7 @@ export async function anexosDasNotas(
         .from(arquivos)
         .where(
           and(
-            inArray(
+            naLista(
               arquivos.notaId,
               linhas.map((l) => l.notaId),
             ),
@@ -312,7 +313,7 @@ export async function notasJaEnviadas(db: Db, notaIds: number[]) {
     .innerJoin(usuarios, eq(usuarios.id, emails.criadoPor))
     .where(
       and(
-        inArray(emailsNotas.notaId, notaIds),
+        naLista(emailsNotas.notaId, notaIds),
         // Só os de NFD: os de transferência, venda e reabertura também ficam ligados às notas.
         eq(emails.tipo, 'nfd'),
         eq(emails.parte, 1),
@@ -363,7 +364,7 @@ export async function selecaoParaEmail(
   const linhas = await db
     .select()
     .from(notas)
-    .where(and(inArray(notas.id, notaIds), isNull(notas.excluidoEm)))
+    .where(and(naLista(notas.id, notaIds), isNull(notas.excluidoEm)))
     .all();
   const [anexos, jaEnviadas, destinatarios] = await Promise.all([
     anexosDasNotas(db, { notaIds }, config, danfeDisponivel),
@@ -383,7 +384,7 @@ export async function selecaoParaEmail(
           situacao: emails.situacao,
         })
         .from(emails)
-        .where(inArray(emails.id, idsConversas))
+        .where(naLista(emails.id, idsConversas))
         .all()
     : [];
   return anexos.map((grupo) => {
@@ -509,7 +510,7 @@ export async function criarEmailNfd(
     doFornecedor = await db
       .select()
       .from(notas)
-      .where(and(inArray(notas.id, ids), isNull(notas.excluidoEm)))
+      .where(and(naLista(notas.id, ids), isNull(notas.excluidoEm)))
       .orderBy(asc(notas.id))
       .all();
     if (doFornecedor.length !== ids.length) {
@@ -909,6 +910,7 @@ export async function enviarEmail(
   id: number,
   fetcher: typeof fetch = fetch,
   cliente?: ClienteGmail,
+  tokens?: CacheTokensGmail,
 ): Promise<ResultadoEnvio> {
   // Marca como "enviando" só se ainda estiver agendado: o envio imediato e a tarefa agendada
   // não mandam a mesma mensagem duas vezes.
@@ -953,7 +955,7 @@ export async function enviarEmail(
     cliente ??
     (email.modo === 'simulado'
       ? clienteGmailSimulado()
-      : await prepararGmail(db, env, false, fetcher));
+      : await prepararGmail(db, env, false, fetcher, tokens));
   if (email.modo === 'real' && gmail.modo !== 'real') {
     await marcarFalha(db, id, MENSAGENS_FALHA_GMAIL['nao-configurado']);
     return situacaoDoEnvio(db, id, 0);
@@ -1082,7 +1084,7 @@ async function arquivarFaltas(db: Db, email: typeof emails.$inferSelect): Promis
       .update(notas)
       .set({ status: 'arquivada', atualizadoEm: agora })
       .where(
-        inArray(
+        naLista(
           notas.id,
           faltas.map((f) => f.id),
         ),
@@ -1257,7 +1259,7 @@ export async function limparMensagensDeFalhas(db: Db, env: EnvEmails, agora = Da
   await db
     .update(emails)
     .set({ mensagemApagadaEm: new Date(agora) })
-    .where(inArray(emails.id, ids));
+    .where(naLista(emails.id, ids));
   return ids.length;
 }
 
@@ -1306,8 +1308,10 @@ export async function processarFilaDeEmails(
     .all();
   let enviados = 0;
   let falhas = 0;
+  // Um token de acesso do Gmail (vale 1 hora) serve a fila inteira.
+  const tokens: CacheTokensGmail = new Map();
   for (const { id } of prontos) {
-    const resultado = await enviarEmail(db, env, id, fetcher);
+    const resultado = await enviarEmail(db, env, id, fetcher, undefined, tokens);
     if (resultado.situacao === 'enviado') enviados++;
     if (resultado.situacao === 'falhou') falhas++;
   }

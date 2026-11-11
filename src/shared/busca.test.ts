@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contemPalavras, escaparLike, interpretarBusca, normalizarTexto } from './busca';
+import { contemPalavras, interpretarBusca, normalizarTexto } from './busca';
 import { calcularDigitoChave } from './nfe/chave-acesso';
 
 const base = '4225100000000000000155001000000123100000000';
@@ -46,9 +46,5 @@ describe('textos', () => {
   it('confere todas as palavras', () => {
     expect(contemPalavras('Têxtil Vale Azul Ltda', 'vale textil')).toBe(true);
     expect(contemPalavras('Têxtil Vale Azul Ltda', 'vale verde')).toBe(false);
-  });
-
-  it('escapa os curingas do LIKE', () => {
-    expect(escaparLike('50%_a\\b')).toBe('50\\%\\_a\\\\b');
   });
 });

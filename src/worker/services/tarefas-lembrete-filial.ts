@@ -1,6 +1,6 @@
 import { and, eq, gt, inArray, isNull, notExists } from 'drizzle-orm';
 import { precisaLembrete } from '@/shared/filial';
-import type { Db } from '../db/cliente';
+import { naLista, type Db } from '../db/cliente';
 import { lerConfiguracao } from '../db/configuracoes';
 import { confirmacoesFilial, linksFilial, transferencias } from '../db/schema';
 
@@ -92,7 +92,7 @@ export async function lembrarFiliais(
     await db
       .update(linksFilial)
       .set({ lembreteEm: new Date(agora) })
-      .where(inArray(linksFilial.id, marcar));
+      .where(naLista(linksFilial.id, marcar));
   }
   return { lembrados: marcar.length };
 }

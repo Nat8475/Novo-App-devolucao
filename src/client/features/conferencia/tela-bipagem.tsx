@@ -645,6 +645,7 @@ function FolhaPecasManuais({
           <Entrada
             id="motivo-manual"
             placeholder="Peças soltas no pallet"
+            maxLength={200}
             value={motivo}
             onChange={(e) => setMotivo(e.target.value)}
           />
@@ -655,7 +656,7 @@ function FolhaPecasManuais({
       </div>
       <Button
         className="mt-4 h-12 w-full"
-        disabled={pecas < 1}
+        disabled={pecas < 1 || pecas > 100_000}
         onClick={() => aoSomar(pecas, motivo)}
       >
         Somar {pecas} {pecas === 1 ? 'peça' : 'peças'}
