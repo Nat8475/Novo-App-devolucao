@@ -36,6 +36,7 @@ Regra de ouro: **sempre publique primeiro em testes, confira, e só então em pr
    | `ADMIN_INICIAL_EMAIL` | sim | sim | E-mail que entra como Administrador no primeiro login |
    | `GOOGLE_CLIENT_SECRET` | não | sim | Login com Google |
    | `LOGIN_SIMULADO_CHAVE` | sim | não | Chave pedida no login simulado do ambiente de testes publicado (sem ela, o login simulado fica indisponível lá). Use uma chave longa e aleatória |
+   | `LOGIN_VISITANTE_CHAVE` | opcional | não | Chave que entra só na conta do visitante, para apresentações ([dados de demonstração](#dados-de-demonstração)) |
    | `MEUDANFE_API_KEY` | opcional | opcional | Alternativa à chave cadastrada no Painel Admin |
    | `ERROS_GITHUB_TOKEN` | opcional | sim | Registro de erros (requisitos §19.6): token do GitHub que abre as issues dos erros. Fine-grained token só com o repositório das issues e a permissão **Issues: Read and write** |
    | `ERROS_GITHUB_REPOSITORIO` | opcional | sim | Repositório das issues, no formato `dono/repositorio` (ex.: `Nat8475/RMS-Returns-Management-System-`) |
@@ -111,6 +112,21 @@ Ao terminar, o `wrangler` mostra o endereço (`https://rms-transben-testes.<cont
 - [ ] a funcionalidade nova funciona;
 - [ ] Painel Admin › Cloudflare mostra o ambiente **testes**, o banco com as migrações em dia e os segredos definidos;
 - [ ] nada quebrou em lançamento e lista de notas.
+
+### Dados de demonstração
+
+Para apresentar o sistema a pessoas de fora sem passar a sua conta: dados fictícios (fornecedores, notas, transferências, conferências, vendas) e a conta `visitante@demonstracao.example`. O visitante usa a operação toda, mas não vê Painel Admin, usuários, auditoria nem backup.
+
+```
+node scripts/dados-demonstracao.mjs > demonstracao.sql
+npx wrangler d1 execute DB --remote --env testes --file demonstracao.sql
+npx wrangler secret put LOGIN_VISITANTE_CHAVE --env testes
+```
+
+- **Só no ambiente de testes**, nunca na produção. Rode uma vez: os ids começam em 1001 e o banco recusa a segunda gravação.
+- A `LOGIN_VISITANTE_CHAVE` só entra na conta do visitante. A `LOGIN_SIMULADO_CHAVE` entra em qualquer conta, inclusive a do administrador: **não passe a pessoas de fora**.
+- Para cortar o acesso: desative o Visitante em Usuários (derruba as sessões abertas) ou troque a chave.
+- O visitante vê tudo o que estiver no banco de testes, não só a demonstração.
 
 ## 3. Publicar em PRODUÇÃO
 

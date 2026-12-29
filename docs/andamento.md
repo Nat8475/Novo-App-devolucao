@@ -95,6 +95,9 @@ Decisões tomadas durante a implementação que não estão nos requisitos. As p
 
 ## Pronto
 
+- **29/12/2026 · PC** — **Dados de demonstração e acesso de visitante** (branch `local/demonstracao`). Sem migração.
+  - `scripts/dados-demonstracao.mjs` gera o SQL com 8 meses de dados fictícios para o ambiente de testes; uso em `docs/deploy.md`, "Dados de demonstração". Não inclui fotos, comprovantes nem o conteúdo dos e-mails (ficam no R2).
+  - Segredo novo `LOGIN_VISITANTE_CHAVE` (só testes): entra só na conta `visitante@demonstracao.example`, para não passar a `LOGIN_SIMULADO_CHAVE`, que abre qualquer conta.
 - **10/11/2026 · PC** — **Listas com mais de 100 itens** (branch `local/limite-parametros-d1`). Sem migração.
   - **Defeito:** o D1 aceita no máximo 100 parâmetros por consulta e o `inArray` gasta um por item. Davam erro 500: transferência com mais de 50 notas (criar) ou mais de 100 (cancelar, entregar); lançamento com mais de 100 notas, ou com 100 ou mais fotos e comunicados somados; marcar mais de 99 notificações como lidas; escolher mais de 100 notas para o e-mail de NFD ou para um documento; e a limpeza dos arquivos não lançados, que travava de vez com 100 ou mais arquivos vencidos.
   - **Correção:** `naLista(coluna, valores)` em `src/worker/db/cliente.ts` manda a lista inteira num parâmetro só (JSON + `json_each`). Use em toda lista que vem da tela ou do banco; o `inArray` fica para listas fixas e subconsultas. As notas da transferência entram de 45 em 45 (2 parâmetros cada).

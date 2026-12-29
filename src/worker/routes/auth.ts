@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { nomeCookie, opcoesCookie } from '../auth/cookies';
 import { concluirLogin, type ResultadoLogin } from '../auth/concluir-login';
 import { ErroLoginGoogle, montarUrlAutorizacao, trocarCodigoPorPerfil } from '../auth/google';
-import { chaveSimuladoConfere, exigeChaveSimulado, modoLogin } from '../auth/modo';
+import { ehVisitante, exigeChaveSimulado, modoLogin, podeEntrarSimulado } from '../auth/modo';
 import { encerrarSessao } from '../auth/sessoes';
 import { desafioPkce, gerarToken } from '../auth/token';
 import { registrarAuditoria } from '../db/auditoria';
@@ -123,14 +123,19 @@ export const auth = new Hono<AppEnv>()
     const dados = c.req.valid('json');
     if (
       exigeChaveSimulado(c.req.url) &&
-      !(await chaveSimuladoConfere(dados.chave ?? '', c.env.LOGIN_SIMULADO_CHAVE ?? ''))
+      !(await podeEntrarSimulado(c.env, dados.email, dados.chave ?? ''))
     ) {
       console.warn('Login simulado recusado: chave incorreta.');
       return c.json({ erro: 'Chave do ambiente de testes incorreta.' }, 403);
     }
     const resultado = await entrar(
       c,
-      { email: dados.email, nome: dados.nome || dados.email, fotoUrl: null },
+      {
+        email: dados.email,
+        // Conta compartilhada: quem entra não troca o nome que os outros veem.
+        nome: ehVisitante(dados.email) ? 'Visitante' : dados.nome || dados.email,
+        fotoUrl: null,
+      },
       dados.manterConectado,
     );
     return c.json({ destino: resultado.destino });

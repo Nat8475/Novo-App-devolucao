@@ -115,6 +115,30 @@ describe('login simulado', () => {
     expect(resposta.status).toBe(200);
   });
 
+  it('a chave do visitante entra só na conta do visitante', async () => {
+    amb.env.AMBIENTE = 'testes';
+    amb.env.LOGIN_SIMULADO_CHAVE = 'chave-do-ambiente-de-testes';
+    const url = 'https://testes.exemplo.com.br/api/auth/simulado';
+    const entrar = (email: string, chave?: string) =>
+      amb.requisitar(url, { method: 'POST', json: { email, nome: 'Outro nome', chave } });
+    const email = 'visitante@demonstracao.example';
+    await amb.db
+      .prepare("insert into usuarios (email, nome, cargo_id) values (?, 'Visitante', 1)")
+      .bind(email)
+      .run();
+
+    // Sem o segredo configurado, chave vazia ou qualquer não entra.
+    expect((await entrar(email, '')).status).toBe(403);
+    expect((await entrar(email)).status).toBe(403);
+
+    amb.env.LOGIN_VISITANTE_CHAVE = 'chave-do-visitante';
+    expect((await entrar('admin@exemplo.com.br', 'chave-do-visitante')).status).toBe(403);
+    expect((await entrar(email, 'chute')).status).toBe(403);
+    expect(await (await entrar(email, 'chave-do-visitante')).json()).toEqual({ destino: '/' });
+    const sessao = await amb.requisitar('https://testes.exemplo.com.br/api/auth/sessao');
+    expect(await sessao.json()).toMatchObject({ usuario: { email, nome: 'Visitante' } });
+  });
+
   it('no ambiente de testes publicado sem chave configurada, fica indisponível', async () => {
     amb.env.AMBIENTE = 'testes';
     const resposta = await amb.requisitar('https://testes.exemplo.com.br/api/auth/simulado', {
