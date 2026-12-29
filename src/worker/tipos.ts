@@ -15,6 +15,8 @@ type Segredos = {
   GOOGLE_CLIENT_SECRET?: string;
   /** Chave pedida no login simulado do ambiente de testes publicado. */
   LOGIN_SIMULADO_CHAVE?: string;
+  /** Entra só na conta do visitante (apresentações; ver podeEntrarSimulado). */
+  LOGIN_VISITANTE_CHAVE?: string;
   /**
    * Chave da API do Meu DANFE, se não estiver cadastrada no Painel Admin › Integrações
    * (a do painel tem prioridade).

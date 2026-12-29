@@ -37,7 +37,7 @@ export function exigeChaveSimulado(url: string): boolean {
 }
 
 /** Confere a chave do login simulado sem revelar, pelo tempo de resposta, quanto acertou. */
-export async function chaveSimuladoConfere(informada: string, esperada: string) {
+async function chaveSimuladoConfere(informada: string, esperada: string) {
   const [a, b] = await Promise.all(
     [informada, esperada].map(async (texto) => {
       const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto));
@@ -47,6 +47,33 @@ export async function chaveSimuladoConfere(informada: string, esperada: string) 
   let diferenca = 0;
   for (let i = 0; i < a.length; i++) diferenca |= a[i] ^ b[i];
   return diferenca === 0;
+}
+
+/** Conta usada nas apresentações: a única em que a LOGIN_VISITANTE_CHAVE entra. */
+export const EMAIL_VISITANTE = 'visitante@demonstracao.example';
+
+/**
+ * Confere a chave do login simulado publicado. A LOGIN_SIMULADO_CHAVE entra em qualquer conta
+ * cadastrada; a LOGIN_VISITANTE_CHAVE pode ser passada a pessoas de fora, porque só entra na
+ * conta do visitante.
+ */
+export async function podeEntrarSimulado(
+  env: { LOGIN_SIMULADO_CHAVE?: string; LOGIN_VISITANTE_CHAVE?: string },
+  email: string,
+  chave: string,
+) {
+  if (env.LOGIN_SIMULADO_CHAVE && (await chaveSimuladoConfere(chave, env.LOGIN_SIMULADO_CHAVE))) {
+    return true;
+  }
+  return (
+    ehVisitante(email) &&
+    Boolean(env.LOGIN_VISITANTE_CHAVE) &&
+    (await chaveSimuladoConfere(chave, env.LOGIN_VISITANTE_CHAVE!))
+  );
+}
+
+export function ehVisitante(email: string) {
+  return email.trim().toLowerCase() === EMAIL_VISITANTE;
 }
 
 function ehLocal(url: string) {

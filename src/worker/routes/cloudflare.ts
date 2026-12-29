@@ -140,6 +140,13 @@ export const rotasCloudflare = new Hono<AppEnv>()
           invalido: false,
         },
         {
+          nome: 'LOGIN_VISITANTE_CHAVE',
+          uso: 'Chave que entra só na conta do visitante, para apresentações no ambiente de testes',
+          obrigatorio: false,
+          definido: Boolean(env.LOGIN_VISITANTE_CHAVE),
+          invalido: false,
+        },
+        {
           nome: 'ERROS_GITHUB_TOKEN',
           uso: 'Registro de erros: token que abre issues no GitHub',
           obrigatorio: false,

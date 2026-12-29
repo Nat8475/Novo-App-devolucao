@@ -141,7 +141,7 @@ try {
 | `email` | string | sim | E-mail cadastrado (ou o `ADMIN_INICIAL_EMAIL`) |
 | `nome` | string | não | Nome no primeiro login |
 | `manterConectado` | boolean | não | Sessão longa, se o Admin permitir |
-| `chave` | string | só no ambiente de testes | Valor do segredo `LOGIN_SIMULADO_CHAVE` |
+| `chave` | string | só no ambiente de testes | Valor do segredo `LOGIN_SIMULADO_CHAVE` (ou, só para a conta do visitante, `LOGIN_VISITANTE_CHAVE`) |
 
 ```json
 // 200
